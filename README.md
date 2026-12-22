@@ -1,0 +1,27 @@
+# ALPHA
+
+Asistente local para Windows de GELA Engineering Lab. La primera versión es un prototipo pendiente de validación en MOONBIM.
+
+## Primer inicio
+
+1. Clona el repositorio privado o extrae el paquete de Windows en una carpeta local.
+2. Ejecuta `INICIAR_ALPHA.cmd`. La versión recomendada de Python es 3.12 de 64 bits.
+3. Abre **Equipo**. Comprueba el hardware y la disponibilidad de Ollama. Para una primera consulta sin modelo, escribe `/ducto 1395 300 300`.
+4. Para dictar y transcribir, instala las dependencias opcionales con `ACTIVAR_AUDIO.cmd`.
+
+Consulta la [guía de uso](LEEME.txt) para preparar los modelos, hacer copias de seguridad y cerrar la aplicación.
+
+## Desarrollo
+
+| Recurso | Para qué sirve |
+| --- | --- |
+| [Trabajo pendiente](https://github.com/glunabim-oss/ALPHA/issues) | Seguimiento de los hitos y sus resultados |
+| [Hoja de ruta](docs/ROADMAP.md) | Prioridades y criterios para pasar de una versión a la siguiente |
+| [Plan R00](docs/ALPHA_Plan_de_desarrollo_R00.pdf) | Alcance inicial, cronograma y supuestos originales |
+| [29 tareas originales](docs/ALPHA_Tareas_de_desarrollo_R00.md) | Identificadores A01 a A29 y horas de referencia |
+| [Forma de trabajo](docs/DESARROLLO.md) | Ramas, revisiones y empaquetado |
+| [Cambios por versión](CHANGELOG.md) | Qué recibió el usuario y qué falta validar |
+
+La aplicación activa se compone de `alpha.py`, `motor/`, `ui/` y los iniciadores de Windows. El código de `archive/csharp/` se reconstruyó a partir del borrador previo. Queda fuera del paquete y no se debe ejecutar contra la base de datos de la aplicación.
+
+Los datos de trabajo se mantienen en el perfil local de Windows. La base de datos, modelos, grabaciones, transcripciones, proyectos de clientes y credenciales no deben entrar al repositorio.
