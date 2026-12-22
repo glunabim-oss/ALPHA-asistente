@@ -1,0 +1,97 @@
+ALPHA 0.1.0   /   GELA Engineering Lab
+Edición inicial para MOONBIM, Windows 11 x64
+
+PRIMER INICIO
+
+1. Extrae la carpeta completa, por ejemplo en D:\ALPHA. No abras el
+   iniciador desde la vista previa del archivo ZIP.
+2. Haz doble clic en INICIAR_ALPHA.cmd. La consola debe seguir abierta.
+   El iniciador busca Python 3.11 a 3.14 de 64 bits. Si no lo encuentra,
+   te ofrece instalar Python 3.12 con WinGet. Confirma solo si lo deseas.
+   Si no tienes WinGet, instala Python 3.12 de 64 bits desde
+   https://www.python.org/downloads/windows/ y vuelve a abrir el iniciador.
+3. Se abrirá una pestaña en el navegador del PC. Si no aparece, usa el
+   enlace temporal de la consola en ese mismo PC. Mantén privado el enlace.
+   Si no aparece la ventana al abrir un segundo iniciador, cierra primero
+   la instancia anterior. Se recomienda usar una sola ventana.
+4. En Equipo, revisa el nombre del PC, CPU, memoria, GPU y discos. La
+   referencia de MOONBIM es i5-12400F, 24 GB de RAM y RTX 3060 de 12 GB.
+   Si deseas compartir las lecturas, usa «Descargar diagnóstico». El JSON
+   incluye nombre del equipo, hardware, espacio libre y motores disponibles.
+   No contiene tus mensajes ni notas. No se envía automáticamente.
+5. Cierra con «Cerrar ALPHA» o Ctrl+C en la consola. Cerrar únicamente la
+   pestaña deja el servicio activo. No se registra ningún inicio automático.
+
+SIN OLLAMA
+
+El signo + crea un proyecto independiente. En Asistente, prueba:
+    /ducto 1395 300 300
+    /nota Revisar el caudal de VEX-03
+    /notas
+    /ayuda
+
+En Ductos, ingresa el caudal en m³/h y las dos medidas interiores en mm.
+El valor por defecto es un ejemplo, no un criterio de diseño.
+En Reuniones puedes redactar tu propio borrador y descargarlo en Word.
+Con una voz local de español compatible podrás escuchar la última respuesta.
+
+ACTIVAR CONVERSACIÓN Y REDACCIÓN CON IA
+
+Abre Equipo. Si el motor está desconectado, sigue «Instalar Ollama» para
+descargar la aplicación oficial para Windows. Después ábrela y vuelve a
+ALPHA. Pulsa Actualizar y elige Qwen3 8B o 4B. Si el modelo no está
+disponible, pulsa Descargar modelo y confirma. La primera descarga requiere
+internet y varios GB libres. La opción 4B consume menos memoria.
+ALPHA se conecta únicamente a la API de Ollama en 127.0.0.1:11434 y usa
+los nombres locales qwen3:8b o qwen3:4b. No necesita una cuenta de ChatGPT
+ni una clave API. Si utilizas software externo para reenviar ese puerto
+debes revisar su configuración. Usa una instalación estándar de Ollama.
+No hay automatización de Windows ni ejecución libre de código por el modelo.
+
+AUDIO OPCIONAL
+
+1. Para preparar la voz, abre ACTIVAR_AUDIO.cmd y confirma la descarga.
+   Se recomienda Python 3.12. Usa un entorno virtual separado y descarga
+   faster-whisper 1.2.1, sus dependencias y el modelo multilingüe small.
+   Si falla, revisa el mensaje de la consola. Este paso requiere internet.
+2. En Equipo, pulsa Actualizar. El reconocimiento usa CPU con INT8 para
+   dejar espacio a la IA en la GPU. La primera transcripción puede tardar.
+   Windows y el navegador deben permitir el micrófono para dictar.
+3. Pulsa Dictar, habla y pulsa Detener. El dictado dura hasta 60 segundos.
+   Revisa lo escrito antes de enviarlo. El micrófono no permanece activo.
+4. Para reuniones autorizadas, abre una grabación WAV, MP3, M4A o WebM
+   de hasta 128 MB y pulsa Transcribir. El audio se procesa en memoria.
+   Para escuchar una referencia, haz doble clic en su línea de texto
+   mientras tengas abierto el mismo archivo. Si el formato no permite
+   reproducirlo en el navegador, conviértelo a WAV.
+5. Corrige nombres y unidades. Con el modelo local, pulsa Generar acta.
+   En grabaciones largas se generan tramos independientes. Comprueba cada
+   acuerdo con la grabación y descarga Word antes de pulsar Nueva reunión.
+   Hay un único borrador por proyecto. El acta no identifica hablantes.
+
+DATOS Y SOPORTE
+
+La consola muestra un enlace local temporal y siempre escucha en 127.0.0.1.
+No hay acceso desde otros dispositivos en esta versión. Los proyectos,
+los mensajes, la transcripción y el borrador se guardan en texto sin cifrar
+en %LOCALAPPDATA%\GELA\ALPHA\alpha.sqlite. Para respaldarlos cierra ALPHA
+y copia ese archivo. No compartas la base de datos ni el enlace temporal.
+El modelo de audio se guarda en esa carpeta, en whisper-small. Los modelos
+de Ollama se administran por separado en la ubicación que usa Ollama.
+La aplicación muestra los 80 últimos mensajes. Para responder usa solo los
+2.000 últimos caracteres del historial y los 1.350 últimos de la memoria.
+Para quitar el historial, usa Borrar conversación. Para borrar notas, vacía
+el cuadro en Memoria y guarda. Nueva reunión borra los dos textos del acta.
+
+El paquete incluye el código fuente de esta primera versión y los iniciadores.
+No incluye Python, Ollama ni los pesos de los modelos. La ejecución real en
+MOONBIM, rendimiento con Revit, lectura de audio y calidad de respuestas aún
+requieren comprobación allí. No habilita escucha permanente, control remoto,
+lectura de pantalla, generación DXF o integraciones BIM.
+
+Referencias técnicas
+https://docs.ollama.com/api/chat
+https://docs.ollama.com/api/pull
+https://github.com/SYSTRAN/faster-whisper
+https://pypi.org/project/faster-whisper/1.2.1/
+

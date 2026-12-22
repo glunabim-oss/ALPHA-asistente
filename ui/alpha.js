@@ -1,0 +1,339 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const secret=location.hash.slice(1)||sessionStorage.getItem('alpha-key')||'';
+sessionStorage.setItem('alpha-key',secret);
+history.replaceState(null,'','/');
+let current=null, info=null, dirty=0, saved=0, writing=null, timer;
+let blocked=false, record=null, lastAnswer='', voice=null, activeURL='', lastCalc;
+let statusTimer;
+function notice(msg='',error=false,delay=6000){
+  clearTimeout(statusTimer);
+  $('notice').hidden=!msg;
+  $('notice').classList.toggle('error',error);
+  $('notice').textContent=msg;
+  if(msg && delay) statusTimer=setTimeout(()=>notice(),delay);
+}
+function failure(e){notice(e.message||String(e),true,11000)}
+async function api(route,body={}){
+  let r;
+  const sound=route==='audio';
+  try{
+    r=await fetch('/api/'+route,{method:'POST',headers:{'X-Alpha':secret,
+      'Content-Type':sound?'application/octet-stream':'application/json'},body:sound?body:JSON.stringify(body)});
+  }catch(e){throw Error('Sin conexión al servicio local. Abre INICIAR_ALPHA.cmd y usa la ventana nueva.')}
+  if(!r.ok)throw Error((await r.json()).error||'La operación no se completó.');
+  return route==='word'?r.blob():r.json();
+}
+const textFields=['notes','source','minutes'];
+function edit(){
+  dirty++; $('saveState').textContent='Cambios pendientes';
+  clearTimeout(timer);timer=setTimeout(()=>flush().catch(failure),750);
+}
+async function flush(){
+  clearTimeout(timer);
+  if(writing)await writing;
+  if(!current || dirty===saved)return;
+  const count=dirty;
+  const data={id:current.id,revision:current.revision};
+  textFields.forEach(k=>data[k]=$(k).value);
+  writing=api('save',data).then(r=>{
+    current.revision=r.revision;saved=count;
+    $('saveState').textContent='Guardado en este PC';
+  });
+  try{await writing}finally{writing=null}
+  if(dirty!==saved)await flush();
+}
+textFields.forEach(k=>$(k).oninput=edit);
+function busy(on,msg=''){
+  blocked=on;
+  for (let id of ['projects','create','clear','send','query','make','model','fileBtn','clearMeeting','pull','refresh',
+    'addResult','export','mic','toText','quit','saveNotes','example','noteBtn'])$(id).disabled=on;
+  for(let id of textFields)$(id).readOnly=on;
+  $('mic').disabled=on && !record;
+  $('activity').hidden=!on;
+  $('activity').textContent=msg;
+  if(on)notice(msg,false,0);else notice();
+}
+async function task(msg,fn){
+  if(blocked)return;
+  busy(true,msg);
+  try{await flush();const note=await fn();busy(false);if(note)notice(note)}
+  catch(e){busy(false);failure(e)}
+}
+function page(id){
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===id));
+  document.querySelectorAll('aside [data-page]').forEach(b=>{
+    b.classList.toggle('on',b.dataset.page===id);
+    if(b.dataset.page===id)$('crumb').textContent=b.lastChild.textContent;
+  });
+  if(id==='chat')$('chatlog').scrollTop=$('chatlog').scrollHeight;
+}
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>page(b.dataset.page));
+$('connect').onclick=()=>page('device');
+function saveBlob(blob,name){
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+function filename(type,ext){
+  return type+'_'+current.name.replace(/[^a-zA-Z0-9_-]/g,'_')+'_'+new Date().toISOString().replace(/\D/g,'').slice(0,14)+'.'+ext;
+}
+function message(speaker,body,stamp){
+  const el=document.createElement('article');
+  if(speaker==='Tú')el.className='user';else lastAnswer=body;
+  const who=document.createElement('small');who.textContent=speaker+'   ·   '+stamp;
+  el.append(who,document.createTextNode(body));$('thread').append(el);$('welcome').hidden=true;
+  $('chatlog').scrollTop=$('chatlog').scrollHeight;
+}
+function unload(){
+  $('player').pause();$('player').removeAttribute('src');$('player').hidden=true;
+  if(activeURL)URL.revokeObjectURL(activeURL);activeURL='';
+  $('file').value='';$('fileName').textContent='';
+}
+function show(data){
+  if(current && current.id!==data.project.id){
+    unload();$('query').value='';$('responseTime').textContent='';$('result').hidden=true;
+    window.speechSynthesis?.cancel();
+  }
+  current=data.project;dirty=saved=0;
+  $('projects').replaceChildren(...data.projects.map(p=>new Option(p.name,p.id)));
+  $('projects').value=current.id;$('projectName').textContent=current.name;
+  for (let k of textFields)$(k).value=current[k];
+  $('welcome').hidden=false;$('thread').replaceChildren();lastAnswer='';
+  for(let x of data.history)message(x.speaker,x.body,x.stamp);
+  $('saveState').textContent='Guardado en este PC';
+}
+$('projects').onchange=()=>{
+  const id=Number($('projects').value);
+  $('projects').value=current.id;
+  task('Abriendo proyecto…',async()=>{show(await api('open',{id}))});
+};
+$('create').onclick=()=>{$('projectInput').value='';$('newProject').showModal();$('projectInput').focus()};
+$('dismiss').onclick=()=>$('newProject').close();
+$('createProject').onsubmit=e=>{
+  e.preventDefault();$('newProject').close();
+  task('Creando proyecto…',async()=>{show(await api('create',{name:$('projectInput').value}));page('chat')});
+};
+$('clear').onclick=()=>{
+  if(confirm('¿Borrar el historial de conversación de este proyecto? Se conservan tus notas y el acta.'))
+    task('Borrando historial…',async()=>{show(await api('clear',{id:current.id}));$('responseTime').textContent=''});
+};
+$('example').onclick=()=>{$('query').value='/ducto 1395 300 300';$('query').focus()};
+$('noteBtn').onclick=()=>{$('query').value='/nota ';$('query').focus()};
+$('query').onkeydown=e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('composer').requestSubmit()}
+};
+$('composer').onsubmit=async e=>{
+  e.preventDefault();const q=$('query').value.trim();if(!q||blocked)return;
+  if(['/equipo','/acta'].includes(q.toLowerCase())){
+    page(q.toLowerCase()==='/acta'?'meeting':'device');$('query').value='';return;
+  }
+  if(!q.startsWith('/')&&!info?.models.includes($('model').value)){
+    page('device');notice('Para conversar, activa el modelo local. Tu mensaje queda en el Asistente.',true);return;
+  }
+  await task('Procesando en este equipo…',async()=>{
+    const response=await api('chat',{id:current.id,model:$('model').value,question:q});
+    $('query').value='';show(await api('open',{id:current.id}));
+    $('responseTime').textContent=response.elapsed?$('model').value+' · '+response.elapsed+' s':'Herramienta local';
+  });
+  $('query').focus();
+};
+$('saveNotes').onclick=()=>task('Guardando…',async()=>'Notas guardadas en '+current.name);
+$('downloadNotes').onclick=()=>saveBlob(new Blob(['\ufeff',$('notes').value],{type:'text/plain;charset=utf-8'}),filename('Notas','txt'));
+
+function engineState(){
+  const installed=info?.models.includes($('model').value);
+  $('connect').classList.toggle('ready',!!installed);
+  $('modelStatus').textContent=installed?$('model').selectedOptions[0].text+' local':'Configurar IA';
+  $('greeting').textContent=installed?'Escríbeme una pregunta o usa una herramienta del proyecto.':'Las herramientas locales están listas. Para conversar, configura la IA en Equipo.';
+  $('engineInfo').textContent=!info?.online?'Ollama no responde. Instálalo o ábrelo y pulsa Actualizar.':
+    installed?'Modelo disponible. Ya puedes conversar en Asistente.':'Ollama está abierto. Descarga el modelo seleccionado para comenzar.';
+  $('pull').hidden=!!installed||!info?.online;
+}
+$('model').onchange=engineState;
+async function refresh(){
+  info=await api('diagnostic');
+  $('host').textContent=info.host;
+  const specs=$('specs');specs.replaceChildren();
+  const disk=Object.entries(info.disk).map(([d,n])=>d+' '+n+' GB libres').join('  ·  ');
+  for(const [k,v] of [['Procesador',info.cpu],['RAM',info.ram],['GPU',info.gpu],['Discos',disk||'Sin lectura'],['Datos locales',info.path]]){
+    const dt=document.createElement('dt'),dd=document.createElement('dd');
+    dt.textContent=k;dd.textContent=v;specs.append(dt,dd);
+  }
+  if(info.models.length&&!info.models.includes($('model').value))$('model').value=info.models[0];
+  $('audioInfo').textContent=info.audio?'Transcripción preparada en CPU. Usa Dictar o importa un archivo en Reuniones.':
+     'Para dictar y transcribir, ejecuta ACTIVAR_AUDIO.cmd una vez en la carpeta de ALPHA. Después pulsa Actualizar.';
+  engineState();
+}
+$('refresh').onclick=()=>task('Leyendo equipo…',refresh);
+$('report').onclick=()=>{
+  if(!info)return;
+  const {path,...diag}=info;
+  saveBlob(new Blob([JSON.stringify(diag,null,2)],{type:'application/json'}),'ALPHA_Diagnostico.json');
+};
+$('pull').onclick=()=>{
+  const model=$('model').value;
+  if(confirm('¿Descargar '+model+' desde Ollama? Se necesitan varios GB de espacio y conexión a internet.')){
+    task('Descargando '+model+' en Ollama. Puede tardar varios minutos…',async()=>{
+      await api('pull',{model});await refresh();
+      return info.models.includes(model)?'Modelo disponible en este equipo.':'Comprueba el modelo en Ollama y actualiza.';
+    });
+  }
+};
+
+function audioReady(){
+  if(!info?.audio){page('device');notice('Falta preparar el reconocimiento de voz. Revisa Entrada y salida de voz.');return false}
+  return true;
+}
+function voices(){
+  voice=window.speechSynthesis?.getVoices().find(v=>v.localService&&/^es[-_]/i.test(v.lang));
+  $('voiceInfo').textContent=voice?'Voz local de lectura · '+voice.name:'No se encontró una voz local en español en este navegador.';
+}
+if(window.speechSynthesis)window.speechSynthesis.onvoiceschanged=voices;
+voices();
+$('read').onclick=()=>{
+  if(window.speechSynthesis?.speaking){speechSynthesis.cancel();$('read').textContent='Leer respuesta';return}
+  voices();
+  if(!voice){notice('Instala una voz en español en Windows y abre ALPHA en Edge.',true);return}
+  if(!lastAnswer){notice('Aún no hay una respuesta para leer.');return}
+  const u=new SpeechSynthesisUtterance(lastAnswer.slice(0,3000));
+  u.voice=voice;u.lang=voice.lang;
+  u.onend=u.onerror=()=>{$('read').textContent='Leer respuesta'};
+  $('read').textContent='Detener voz';speechSynthesis.speak(u);
+};
+function stampText(s){return s.replace(/^\[\d\d:\d\d:\d\d\]\s*/gm,'').replace(/\n/g,' ')}
+$('mic').onclick=async()=>{
+  if(record){if(record.state==='recording')record.stop();return}
+  if(!audioReady()||blocked)return;
+  let stream;
+  try{
+    busy(true,'Solicitando acceso al micrófono…');
+    window.speechSynthesis?.cancel();
+    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const rec=new MediaRecorder(stream);record=rec;
+    const chunks=[];
+    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    rec.onstop=async()=>{
+      clearTimeout(stopAfter);stream.getTracks().forEach(t=>t.stop());record=null;
+      $('mic').textContent='Dictar';$('mic').classList.remove('live');busy(false);
+      await task('Transcribiendo dictado en este PC…',async()=>{
+        const out=await api('audio',new Blob(chunks,{type:rec.mimeType}));
+        $('query').value=($('query').value+' '+stampText(out.text)).trim();
+        page('chat');return 'Revisa el dictado antes de enviarlo.';
+      });
+    };
+    const stopAfter=setTimeout(()=>{if(rec.state==='recording')rec.stop()},60000);
+    rec.start();$('mic').textContent='Detener';$('mic').classList.add('live');
+    busy(true,'Grabando hasta 60 s · Pulsa Detener para transcribir.');
+  }catch(e){
+    stream?.getTracks().forEach(t=>t.stop());record=null;busy(false);
+    notice('No se pudo grabar. Comprueba el micrófono y el permiso del navegador.',true);
+  }
+};
+$('fileBtn').onclick=()=>$('file').click();
+$('file').onchange=()=>{
+  const f=$('file').files[0];if(!f)return;
+  if(activeURL)URL.revokeObjectURL(activeURL);
+  activeURL=URL.createObjectURL(f);$('player').src=activeURL;$('player').hidden=false;
+  $('fileName').textContent=f.name;
+};
+$('toText').onclick=()=>{
+  if(!audioReady())return;
+  const f=$('file').files[0];
+  if(!f){notice('Selecciona una grabación primero.');return}
+  if(f.size>128*1024*1024){notice('Divide el audio en archivos de hasta 128 MB.',true);return}
+  if($('source').value.trim()&&!confirm('¿Reemplazar solo la transcripción actual? El acta anterior se mantendrá hasta generar otra.'))return;
+  task('Transcribiendo en CPU. Mantén esta ventana abierta…',async()=>{
+    const out=await api('audio',f);$('source').value=out.text;edit();await flush();
+    return 'Transcripción guardada. Revisa cifras, códigos y nombres.';
+  });
+};
+$('source').ondblclick=()=>{
+  if(!activeURL)return;
+  const pos=$('source').selectionStart;
+  const line=$('source').value.slice(0,pos).split('\n').length-1;
+  const m=$('source').value.split('\n')[line].match(/^\[(\d+):(\d+):(\d+)\]/);
+  if(m){$('player').currentTime=(+m[1])*3600+(+m[2])*60+(+m[3]);$('player').play().catch(failure)}
+};
+$('make').onclick=()=>{
+  if(!info?.models.includes($('model').value)){page('device');notice('Configura un modelo local para redactar el acta.');return}
+  if($('minutes').value.trim()&&!confirm('¿Reemplazar el borrador del acta al terminar la generación?'))return;
+  task('Redactando el acta con Qwen…',async()=>{
+    const out=await api('minutes',{model:$('model').value,source:$('source').value});
+    $('minutes').value=out.text;edit();await flush();return 'Borrador guardado. Comprueba el texto con el audio.';
+  });
+};
+$('clearMeeting').onclick=()=>{
+  if(!confirm('Se borrarán el acta y la transcripción de este proyecto. ¿Ya descargaste lo que necesitas?'))return;
+  task('Preparando reunión…',async()=>{unload();$('source').value='';$('minutes').value='';edit();await flush()});
+};
+$('export').onclick=()=>task('Preparando Word…',async()=>{
+  saveBlob(await api('word',{id:current.id}),filename('Acta','docx'));
+});
+$('duct').oninput=()=>{$('result').hidden=true};
+$('duct').onsubmit=async e=>{
+  e.preventDefault();
+  try{
+    const values=['flow','width','height'].map(k=>$(k).value);
+    lastCalc=await api('speed',{values});
+    $('speed').textContent=lastCalc.value.toLocaleString('es-CL',{minimumFractionDigits:2,maximumFractionDigits:2})+' m/s';
+    $('area').textContent='Área libre de '+lastCalc.area.toLocaleString('es-CL',{maximumFractionDigits:6})+' m²   ·   v = (Q / 3600) / A';
+    $('result').hidden=false;
+  }catch(e){failure(e)}
+};
+$('addResult').onclick=()=>task('Actualizando memoria…',async()=>{
+  $('notes').value=($('notes').value+'\n\n'+lastCalc.text).trim();edit();await flush();return 'Cálculo guardado en '+current.name;
+});
+$('quit').onclick=()=>task('Cerrando…',async()=>{
+  window.speechSynthesis?.cancel();await api('quit');
+  document.body.replaceChildren();const h=document.createElement('h3');
+  h.textContent='ALPHA se cerró. Puedes cerrar esta pestaña.';document.body.append(h);
+});
+window.addEventListener('beforeunload',e=>{if(dirty!==saved||blocked){e.preventDefault();e.returnValue=''}});
+async function start(){
+  if(!secret){notice('Abre INICIAR_ALPHA.cmd y usa la pestaña nueva.',true,0);return}
+  busy(true,'Abriendo tus proyectos…');
+  try{
+    show(await api('open',{id:1}));await refresh();busy(false);
+  }catch(e){busy(false);failure(e)}
+}
+start();
+
+// Superficie luminosa que responde a la captura y al cálculo.
+const canvas=$('core'),ctx=canvas.getContext('2d');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let last=0;
+function paint(now){
+  if(!still)requestAnimationFrame(paint);
+  if(!still&&(!canvas.offsetWidth||now-last<40))return;
+  last=now;
+  const t=now*.00055, tau=2*Math.PI;
+  ctx.clearRect(0,0,740,440);
+  ctx.save();ctx.translate(370,220);
+  const halo=ctx.createRadialGradient(0,0,16,0,0,215);
+  halo.addColorStop(0,'#142753');halo.addColorStop(.67,'#12395496');halo.addColorStop(1,'#0b101800');
+  ctx.fillStyle=halo;ctx.fillRect(-230,-220,460,440);
+  ctx.globalCompositeOperation='lighter';
+  ctx.rotate(-.38+.12*Math.sin(t*.8));
+  for(let j=0;j<93;j++){
+    const lat=(j/92-.5)*Math.PI,cl=Math.cos(lat),sl=Math.sin(lat);
+    const color=record?'255,123,94':j<42?'85,164,255':'48,227,218';
+    const r=158+3*Math.sin(t*1.8)+(record?12:blocked?6:1)*Math.sin(j*.19+t*9);
+    ctx.beginPath();
+    for(let k=0;k<=154;k++){
+      const a=k*tau/154+t*.15, wave=Math.sin(3*a+lat*4+t*1.3);
+      const x=r*cl*Math.cos(a),z=r*cl*Math.sin(a);
+      const y=(r*sl+cl*cl*(23*wave+12*Math.sin(2*a-lat*4-t)))*.86+z*.51;
+      if(k===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+    }
+    ctx.lineWidth=.88;ctx.strokeStyle='rgba('+color+','+(.12+.18*cl)+')';ctx.stroke();
+  }
+  for(let i=0;i<550;i++){
+    const a=i*2.39996+t*.09,r=160+21*Math.sin(i*19.4+t)+7*Math.cos(i*3.7);
+    const q=i%6===0?2.3:1.25;
+    ctx.fillStyle='rgba(95,219,255,'+(.25+.21*Math.cos(i+t))+')';
+    ctx.fillRect(Math.cos(a)*r,Math.sin(a)*r,q,q);
+  }
+  ctx.restore();
+}
+paint(0);
+

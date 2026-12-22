@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ALPHA · GELA Engineering Lab</title>
+<link rel="stylesheet" href="/ui.css">
+<script defer src="/alpha.js"></script>
+</head>
+<body>
+<aside>
+  <div class="brand"><span class="mark">α</span>ALPHA</div>
+  <div class="switch"><select aria-label="Proyecto" id="projects"></select><button id="create" title="Nuevo proyecto" aria-label="Nuevo proyecto">+</button></div>
+  <nav>
+    <button data-page="chat" class="on"><i>◉</i>Asistente</button>
+    <button data-page="meeting"><i>≋</i>Reuniones</button>
+    <button data-page="memory"><i>▤</i>Memoria</button>
+    <button data-page="hvac"><i>⌗</i>Ductos</button>
+  </nav>
+  <div class="bottom">
+    <button data-page="device"><i>⚙</i>Equipo</button>
+    <button id="quit"><i>⏻</i>Cerrar ALPHA</button>
+    <small>GELA Engineering Lab</small>
+  </div>
+</aside>
+<main>
+  <header><div><span id="crumb">Asistente</span><span class="slash">/</span><strong id="projectName"></strong></div>
+    <button id="connect"><b class="dot"></b><span id="modelStatus">Comprobando motor</span></button></header>
+  <div id="notice" role="status" hidden></div>
+  <section id="chat" class="active">
+    <div id="chatlog">
+      <div id="welcome">
+        <canvas id="core" width="740" height="440" aria-hidden="true"></canvas>
+        <h1>¿En qué trabajamos?</h1>
+        <p id="greeting">Asistente local de ingeniería</p>
+        <div class="prompts"><button id="example">Calcular velocidad</button><button data-page="meeting">Preparar un acta</button><button id="noteBtn">Guardar una nota</button></div>
+      </div>
+      <div id="thread" role="log"></div>
+    </div>
+    <div class="chatfoot">
+      <div id="activity" hidden></div>
+      <form id="composer"><textarea id="query" rows="2" maxlength="3000" placeholder="Escribe a ALPHA o usa /ayuda" aria-label="Mensaje"></textarea>
+        <div class="row"><button type="button" id="mic" title="Pulsa para grabar y vuelve a pulsar para transcribir">Dictar</button>
+          <button type="button" id="read">Leer respuesta</button><span class="spacer"></span>
+          <button type="submit" class="primary" id="send">Enviar ↑</button>
+        </div>
+      </form>
+      <div class="foot"><span id="responseTime"></span><button id="clear">Borrar conversación</button></div>
+    </div>
+  </section>
+  <section id="meeting" class="panel">
+    <h1>Reuniones</h1><p>Importa un audio autorizado o pega la transcripción. Puedes editar ambos textos antes de exportar.</p>
+    <div class="toolbar"><button id="fileBtn">Abrir audio</button><input hidden type="file" id="file" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.flac">
+      <button id="toText">Transcribir</button><span id="fileName"></span></div>
+    <audio id="player" controls hidden></audio>
+    <div class="duo"><div><label for="source">Transcripción o apuntes</label>
+        <textarea id="source" maxlength="500000" placeholder="[00:02:14] Se acuerda revisar el caudal de VEX-03…"></textarea></div>
+      <div><label for="minutes">Borrador del acta</label>
+        <textarea id="minutes" maxlength="500000" placeholder="Acuerdos, responsables y pendientes"></textarea></div></div>
+    <div class="toolbar"><button id="make" class="primary">Generar acta</button><button id="export">Descargar Word</button>
+    <button id="clearMeeting">Nueva reunión</button></div>
+    <p class="muted">Un borrador por proyecto. Revisa las cifras y los acuerdos, y descarga el Word antes de empezar otra reunión.</p>
+  </section>
+  <section id="memory" class="panel">
+    <h1>Memoria del proyecto</h1><p>ALPHA incluye los últimos 1.350 caracteres de estas notas en cada consulta al modelo local.</p>
+    <label for="notes">Notas y criterios</label>
+    <textarea id="notes" maxlength="500000" placeholder="Agrega criterios de diseño, referencias de equipo o decisiones del proyecto."></textarea>
+    <div class="toolbar"><button id="saveNotes" class="primary">Guardar notas</button><button id="downloadNotes">Descargar TXT</button></div>
+  </section>
+  <section id="hvac" class="panel">
+    <h1>Velocidad en ductos</h1><p>Sección rectangular libre. Usa las dimensiones interiores y el caudal de diseño.</p>
+    <form id="duct">
+      <div class="inputs">
+        <label>Caudal · m³/h<input required id="flow" value="1395" inputmode="decimal"></label>
+        <label>Ancho · mm<input required id="width" value="300" inputmode="decimal"></label>
+        <label>Alto · mm<input required id="height" value="300" inputmode="decimal"></label>
+      </div>
+      <button class="primary">Calcular velocidad</button>
+    </form>
+    <div id="result" hidden><small>VELOCIDAD MEDIA</small><h2 id="speed"></h2><p id="area"></p>
+      <button id="addResult">Guardar en memoria</button></div>
+  </section>
+  <section id="device" class="panel">
+    <h1>Equipo</h1>
+    <p>Información de la máquina que está ejecutando ALPHA.</p>
+    <div class="card"><div class="row"><h3 id="host">Equipo local</h3><span class="spacer"></span><button id="refresh">Actualizar</button></div>
+      <dl id="specs"></dl><button id="report">Descargar diagnóstico</button></div>
+    <div class="card"><h3>Conversación local</h3>
+      <p id="engineInfo"></p>
+      <div class="toolbar"><a href="https://ollama.com/download/windows" rel="noreferrer" target="_blank">Instalar Ollama ↗</a>
+      <select id="model" aria-label="Modelo de conversación"><option value="qwen3:8b">Qwen3 8B</option><option value="qwen3:4b">Qwen3 4B</option></select>
+      <button class="primary" id="pull">Descargar modelo</button></div>
+      <p class="muted">La descarga necesita internet. Después, ALPHA consulta el modelo en este equipo.</p>
+    </div>
+    <div class="card"><h3>Entrada y salida de voz</h3><p id="audioInfo"></p>
+      <p id="voiceInfo" class="muted"></p></div>
+  </section>
+  <footer><span id="saveState" aria-live="polite"></span><span>ALPHA 0.1.0</span></footer>
+</main>
+<dialog id="newProject"><form id="createProject"><h3>Nuevo proyecto</h3><label for="projectInput">Nombre del proyecto</label>
+  <input id="projectInput" maxlength="70" required placeholder="Por ejemplo, Hotel Passmar"><div class="toolbar"><button type="button" id="dismiss">Cancelar</button>
+  <button class="primary">Crear</button></div></form></dialog>
+</body></html>
