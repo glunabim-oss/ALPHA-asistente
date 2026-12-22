@@ -1,0 +1,170 @@
+"""Contrato visto desde un cliente HTTP. No se toca el perfil de Windows."""
+from contextlib import closing
+from http.client import HTTPConnection
+from io import BytesIO
+import json
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+from zipfile import ZipFile
+
+from motor.audit import Audit
+from motor.contracts import Problem
+from motor.harness import Harness
+from motor.projects import Projects
+from motor.server import LocalServer
+from motor.services import Assistant, Engines
+
+
+class ClientTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.started = threading.Event()
+        self.release = threading.Event()
+
+        def transcribe(data, *, dictate):
+            if data == b"fail":
+                raise Problem("Fallo simulado.", "VOICE_DECODE", 422)
+            if data == b"wait":
+                self.started.set()
+                if not self.release.wait(5):
+                    raise RuntimeError()
+            return "[00:00:01] " + ("dictado" if dictate else "reunion")
+
+        def complete(model, system, prompt, *args):
+            if model == "error":
+                raise RuntimeError("RUTA_PRIVADA")
+            return "/nota RESPUESTA_PRIVADA", 0.1
+
+        engines = Engines(lambda: {"online": False}, lambda name: {"ready": True},
+                          complete, transcribe, lambda: {"ready": True})
+        assistant = Assistant(Projects(self.root), engines)
+        self.server = LocalServer(Harness(assistant, Audit(self.root)))
+        self.addCleanup(self.server.server_close)
+        thread = threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 2)
+        self.addCleanup(self.server.shutdown)
+        self.addCleanup(self.release.set)
+
+    def request(self, route, data=None, **headers):
+        body = data if isinstance(data, bytes) else json.dumps({} if data is None else data).encode()
+        defaults = {"X-Alpha": self.server.key, "Origin": self.server.origin}
+        with closing(HTTPConnection("127.0.0.1", self.server.server_port, timeout=8)) as c:
+            c.request("POST", "/api/" + route, body, defaults | headers)
+            reply = c.getresponse()
+            content = reply.read()
+            if reply.headers.get_content_type() == "application/json":
+                content = json.loads(content)
+            return reply.status, content, reply.getheader("X-Alpha-Run")
+
+    def ok(self, route, data=None):
+        status, content, run_id = self.request(route, data)
+        self.assertEqual(status, 200, content)
+        self.assertRegex(run_id, "^[a-f0-9]{32}$")
+        return content
+
+    def test_loopback_requires_host_origin_and_key(self):
+        for headers in ({"Host": "example.invalid"}, {"Origin": "https://example.invalid"},
+                        {"X-Alpha": "wrong"}):
+            status, _, run = self.request("create", {"name": "DENIED"}, **headers)
+            self.assertEqual((status, run), (403, None))
+        self.assertEqual(len(self.ok("open", {"id": 1})["projects"]), 1)
+
+    def test_rejection_precedes_tool_execution(self):
+        for route, data, code in (
+            ("arbitrary_payload", {}, "TOOL_DENIED"),
+            ("open", {"id": True}, "BAD_TYPE"),
+            ("open", {"id": -1}, "BAD_NUMBER"),
+            ("create", {"name": "x", "extra": 2}, "BAD_FIELDS"),
+            ("open", b"[", "BAD_JSON"),
+            ("dictate", b"", "VOICE_EMPTY"),
+        ):
+            status, body, run_id = self.request(route, data)
+            self.assertIn(status, (400, 404))
+            self.assertEqual((body["code"], body["run_id"]), (code, run_id))
+            log = self.ok("audit")["events"]
+            self.assertEqual([e["phase"] for e in log if e["run_id"] == run_id], ["START", "REJECT"])
+            self.assertNotIn("arbitrary_payload", str(log))
+
+    def test_exported_head_matches_snapshot(self):
+        self.ok("open", {"id": 1})
+        result = self.ok("audit")
+        self.assertEqual(result["events"][-1]["hash"], result["head"])
+        self.assertEqual(result["events"][-1]["seq"], result["count"])
+        for before, after in zip(result["events"], result["events"][1:]):
+            self.assertEqual(before["hash"], after["previous"])
+
+    def test_invalid_size_does_not_read_body(self):
+        status, body, _ = self.request("dictate", b"", **{"Content-Length": "999999999"})
+        self.assertEqual((status, body["code"]), (413, "SIZE_LIMIT"))
+
+    def test_workspace_isolation_revision_and_docx(self):
+        second = self.ok("create", {"name": "Ensayo"})["project"]["id"]
+        update = dict(id=second, revision=0, notes="abc", source="audio", minutes="Texto & ángulo")
+        self.assertEqual(self.ok("save", update)["revision"], 1)
+        status, body, _ = self.request("save", {**update, "notes": "obsoleto"})
+        self.assertEqual((status, body["code"]), (409, "REVISION_CONFLICT"))
+        self.assertEqual(self.ok("open", {"id": second})["project"]["notes"], "abc")
+        self.assertEqual(self.ok("open", {"id": 1})["project"]["notes"], "")
+        with ZipFile(BytesIO(self.ok("word", {"id": second}))) as doc:
+            self.assertIsNone(doc.testzip())
+            self.assertIn("Texto &amp; ángulo", doc.read("word/document.xml").decode())
+
+    def test_deterministic_duct_velocity(self):
+        self.assertAlmostEqual(self.ok("speed", {"values": ["1395", "300", "300"]})["value"],
+                               1395 / 3600 / 0.09)
+        self.assertEqual(self.request("speed", {"values": ["0", "300", "300"]})[0], 400)
+
+    def test_model_output_is_never_executed(self):
+        data = dict(id=1, model="fake", question="PREGUNTA_PRIVADA")
+        self.assertTrue(self.ok("chat", data)["answer"].startswith("/nota"))
+        self.assertEqual(self.ok("open", {"id": 1})["project"]["notes"], "")
+        self.ok("chat", {**data, "question": "/nota NOTA_PRIVADA"})
+        self.assertEqual(self.ok("open", {"id": 1})["project"]["notes"], "NOTA_PRIVADA")
+        events = self.ok("audit")["events"]
+        self.assertIn("note_add", [e["action"] for e in events])
+        self.assertNotIn("PRIVADA", str(events))
+        self.assertNotIn(self.server.key, str(events))
+
+    def test_voice_routes_and_safe_error(self):
+        self.assertTrue(self.ok("probe")["ready"])
+        self.assertIn("dictado", self.ok("dictate", b"AUDIO_PRIVADO")["text"])
+        self.assertIn("reunion", self.ok("audio", b"AUDIO_PRIVADO")["text"])
+        status, body, run = self.request("dictate", b"fail")
+        self.assertEqual((status, body["code"]), (422, "VOICE_DECODE"))
+        report = self.ok("audit")
+        self.assertTrue(report["verified"])
+        self.assertEqual(report["unfinished"], [])
+        events = [e for e in report["events"] if e["run_id"] == run]
+        self.assertEqual([e["phase"] for e in events], ["START", "RUN", "ERROR"])
+        self.assertEqual(events[-1]["code"], "VOICE_DECODE")
+        self.assertNotIn("AUDIO_PRIVADO", str(report))
+
+    def test_internal_errors_are_redacted_and_release_slot(self):
+        status, body, _ = self.request("chat", dict(id=1, model="error", question="hola"))
+        self.assertEqual((status, body["code"]), (500, "INTERNAL"))
+        self.assertNotIn("RUTA_PRIVADA", str(body) + str(self.ok("audit")))
+        self.ok("dictate", b"retry")
+
+    def test_heavy_jobs_and_exit_cannot_interrupt_each_other(self):
+        completed = []
+        job = threading.Thread(target=lambda: completed.append(self.request("audio", b"wait")))
+        job.start()
+        try:
+            self.assertTrue(self.started.wait(2))
+            for route, payload in (("quit", {}), ("dictate", b"other")):
+                status, body, _ = self.request(route, payload)
+                self.assertEqual((status, body["code"]), (409, "BUSY"))
+            self.ok("open", {"id": 1})
+        finally:
+            self.release.set()
+            job.join(3)
+        self.assertEqual(completed[0][0], 200)
+        self.assertEqual(self.ok("audit")["unfinished"], [])
+
+    def test_quit(self):
+        self.assertEqual(self.ok("quit"), {"done": True})

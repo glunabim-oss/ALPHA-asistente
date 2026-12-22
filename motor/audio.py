@@ -1,31 +1,89 @@
-"""Worker aislado para no reservar RAM al terminar una grabación."""
-import sys
+"""Proceso efímero de voz. Se ejecuta con -I en el entorno virtual de Windows."""
+import io
 import os
-import pathlib
+from pathlib import Path
+import sys
+import wave
 
-root = pathlib.Path(os.environ["LOCALAPPDATA"]) / "GELA" / "ALPHA"
-model = root / "whisper-small"
-setup = sys.argv[1:] == ["--preparar"]
-os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
-if not setup:
-    os.environ["HF_HUB_OFFLINE"] = "1"
-from faster_whisper import WhisperModel
-from faster_whisper.utils import download_model
 
-if setup:
-    download_model("small", output_dir=str(model))
-engine = WhisperModel(str(model), device="cpu", compute_type="int8", cpu_threads=4,
-                      local_files_only=True)
-if setup:
-    (model / "listo").write_text("small CPU int8", encoding="utf-8")
-else:
-    import io
-    media = io.BytesIO(sys.stdin.buffer.read())
-    pieces, _ = engine.transcribe(media, language="es", vad_filter=True, beam_size=3,
-                                  condition_on_previous_text=False)
-    for part in pieces:
-        h, rest = divmod(int(part.start), 3600)
-        m, s = divmod(rest, 60)
-        line = f"[{h:02}:{m:02}:{s:02}] {part.text.strip()}\n"
-        sys.stdout.buffer.write(line.encode("utf-8"))
+def mark(stage, detail=""):
+    print("ALPHA_STEP", stage, *([detail] if detail else []), file=sys.stderr, flush=True)
 
+
+def samples(data, np):
+    """Evitar el decodificador multimedia para WAV PCM de 16 kHz, incluso en Reuniones."""
+    if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        try:
+            with wave.open(io.BytesIO(data), "rb") as wav:
+                if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) == (1, 2, 16000):
+                    pcm = wav.readframes(wav.getnframes())
+                    return np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
+        except (wave.Error, EOFError):
+            pass
+    from faster_whisper.audio import decode_audio
+    return decode_audio(io.BytesIO(data), sampling_rate=16000)
+
+
+def main():
+    setup = sys.argv[1:] == ["--preparar"]
+    dictate = sys.argv[1:] == ["--dictar"]
+    probe = sys.argv[1:] == ["--probar"]
+    os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+    if not setup:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+    stage = "IMPORT"
+    mark(stage)
+    try:
+        import numpy as np
+        from faster_whisper import WhisperModel
+        model = Path(os.environ["LOCALAPPDATA"]) / "GELA" / "ALPHA" / "whisper-small"
+        if setup:
+            from faster_whisper.utils import download_model
+            download_model("small", output_dir=str(model))
+        elif probe:
+            audio = np.zeros(16000, dtype=np.float32)
+        else:
+            stage = "DECODE"
+            mark(stage)
+            audio = samples(sys.stdin.buffer.read(), np)
+            if len(audio) < 4000:
+                mark("SHORT")
+                return 2
+            if dictate and np.max(np.abs(audio)) < 0.001:
+                mark("SILENCE")
+                return 2
+        stage = "MODEL"
+        mark(stage)
+        engine = WhisperModel(str(model), device="cpu", compute_type="int8", cpu_threads=4,
+                              local_files_only=True)
+        if setup:
+            (model / "listo").write_text("small CPU int8", encoding="utf-8")
+            return 0
+        stage = "INFER"
+        mark(stage)
+        pieces, _ = engine.transcribe(audio, language="es", vad_filter=not (dictate or probe),
+                                      beam_size=3, condition_on_previous_text=False)
+        # El motor produce un generador. La inferencia también puede fallar al iterar.
+        for part in pieces:
+            if probe:
+                continue
+            text = part.text.strip()
+            if text:
+                h, rest = divmod(int(part.start), 3600)
+                m, s = divmod(rest, 60)
+                sys.stdout.buffer.write(f"[{h:02}:{m:02}:{s:02}] {text}\n".encode("utf-8"))
+        stage = "OUTPUT"
+        mark(stage)
+        if probe:
+            sys.stdout.buffer.write(b"ALPHA_PROBE_OK\n")
+        sys.stdout.buffer.flush()
+        return 0
+    except Exception as exc:
+        if setup:
+            raise
+        mark("MEMORY" if isinstance(exc, MemoryError) else stage, type(exc).__name__)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

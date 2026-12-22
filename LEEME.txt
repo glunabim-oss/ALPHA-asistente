@@ -1,5 +1,47 @@
-ALPHA 0.1.0   /   GELA Engineering Lab
-Edición inicial para MOONBIM, Windows 11 x64
+ALPHA 0.1.1-rc1   /   GELA Engineering Lab
+Versión de prueba para MOONBIM, Windows 11 x64
+
+SI YA TIENES ALPHA 0.1.0
+
+1. Pulsa Cerrar ALPHA. Conserva la carpeta anterior.
+2. Extrae el ZIP completo en una carpeta nueva y ejecuta INICIAR_ALPHA.cmd.
+   Se conserva la base de proyectos. No hace falta descargar Qwen ni volver
+   a instalar Whisper si ya estaba preparado.
+3. En Equipo, pulsa Probar Whisper. El motor procesa un segundo de silencio
+   sintético en CPU y no enciende el micrófono. Esto comprueba la carga y
+   la inferencia. La calidad del reconocimiento se verifica aparte.
+4. Ve a Asistente, pulsa Dictar y di «Revisar el caudal de extracción de la
+   sala de reuniones». Pulsa Detener. Debe quedar texto editable sin enviar.
+5. Si falla, conserva el código entre corchetes. En Equipo, pulsa Verificar
+   bitácora para consultar la operación. No compartas el enlace de la consola.
+
+COMPROBACIONES Y RECUPERACIÓN
+
+COMPROBAR_ALPHA.cmd abre un banco de pruebas con proyectos temporales y
+motores simulados. Las pruebas de JavaScript requieren Node.js reciente.
+Las de PCM requieren NumPy, incluido en el entorno de voz. El resultado
+informa las pruebas omitidas si faltan componentes. El banco no evalúa tu
+micrófono, la calidad de la transcripción ni el rendimiento de MOONBIM.
+
+Equipo > Caja negra > Verificar bitácora recorre la cadena local completa.
+El archivo descargable incluye los últimos 100 eventos como máximo. Para
+poder detectar un reemplazo de la base, guarda una copia independiente del
+JSON. Desde la carpeta de ALPHA, puedes contrastarla en modo solo lectura
+con este comando, cambiando la ruta por la de tu archivo.
+
+    py -3.12 -m motor.verify "D:\Respaldo\ALPHA_Bitacora_ejemplo.json"
+
+La bitácora técnica guarda fechas, duración, versión, operación, estado,
+códigos e identificadores. No guarda audio ni contenido del proyecto. El
+historial y los borradores de trabajo siguen guardándose en alpha.sqlite.
+La bitácora no tiene purga automática en esta edición.
+
+Si aparece AUDIT_UNAVAILABLE, detén ALPHA, revisa espacio y permisos de
+%LOCALAPPDATA%\GELA\ALPHA y respalda la carpeta. Conserva audit.sqlite y
+alpha.sqlite con sus archivos auxiliares. Evita repetir una acción si
+falló el registro final. Primero revisa si ya quedó aplicada. Para volver
+a 0.1.0, cierra esta versión e inicia la carpeta anterior. La versión
+anterior no registra sus operaciones en la caja negra.
 
 PRIMER INICIO
 
@@ -83,7 +125,7 @@ La aplicación muestra los 80 últimos mensajes. Para responder usa solo los
 Para quitar el historial, usa Borrar conversación. Para borrar notas, vacía
 el cuadro en Memoria y guarda. Nueva reunión borra los dos textos del acta.
 
-El paquete incluye el código fuente de esta primera versión y los iniciadores.
+El paquete incluye el código fuente de esta versión de prueba y los iniciadores.
 No incluye Python, Ollama ni los pesos de los modelos. La ejecución real en
 MOONBIM, rendimiento con Revit, lectura de audio y calidad de respuestas aún
 requieren comprobación allí. No habilita escucha permanente, control remoto,

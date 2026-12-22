@@ -13,15 +13,20 @@ function notice(msg='',error=false,delay=6000){
   $('notice').textContent=msg;
   if(msg && delay) statusTimer=setTimeout(()=>notice(),delay);
 }
-function failure(e){notice(e.message||String(e),true,11000)}
+function failure(e){notice(e.message||String(e),true,0)}
 async function api(route,body={}){
   let r;
-  const sound=route==='audio';
+  const sound=route==='audio'||route==='dictate';
   try{
     r=await fetch('/api/'+route,{method:'POST',headers:{'X-Alpha':secret,
       'Content-Type':sound?'application/octet-stream':'application/json'},body:sound?body:JSON.stringify(body)});
   }catch(e){throw Error('Sin conexión al servicio local. Abre INICIAR_ALPHA.cmd y usa la ventana nueva.')}
-  if(!r.ok)throw Error((await r.json()).error||'La operación no se completó.');
+  if(!r.ok){
+    const data=await r.json();
+    const id=data.run_id?' · '+data.run_id.slice(0,8):'';
+    const tag=data.code?' ['+data.code+id+']':'';
+    throw Error((data.error||'La operación no se completó.')+tag);
+  }
   return route==='word'?r.blob():r.json();
 }
 const textFields=['notes','source','minutes'];
@@ -47,7 +52,7 @@ textFields.forEach(k=>$(k).oninput=edit);
 function busy(on,msg=''){
   blocked=on;
   for (let id of ['projects','create','clear','send','query','make','model','fileBtn','clearMeeting','pull','refresh',
-    'addResult','export','mic','toText','quit','saveNotes','example','noteBtn'])$(id).disabled=on;
+    'probeVoice','verifyAudit','addResult','export','mic','toText','quit','saveNotes','example','noteBtn'])$(id).disabled=on;
   for(let id of textFields)$(id).readOnly=on;
   $('mic').disabled=on && !record;
   $('activity').hidden=!on;
@@ -160,7 +165,7 @@ async function refresh(){
     dt.textContent=k;dd.textContent=v;specs.append(dt,dd);
   }
   if(info.models.length&&!info.models.includes($('model').value))$('model').value=info.models[0];
-  $('audioInfo').textContent=info.audio?'Transcripción preparada en CPU. Usa Dictar o importa un archivo en Reuniones.':
+  $('audioInfo').textContent=info.audio?'Instalación de voz detectada. Prueba Whisper sin encender el micrófono.':
      'Para dictar y transcribir, ejecuta ACTIVAR_AUDIO.cmd una vez en la carpeta de ALPHA. Después pulsa Actualizar.';
   engineState();
 }
@@ -178,6 +183,60 @@ $('pull').onclick=()=>{
       return info.models.includes(model)?'Modelo disponible en este equipo.':'Comprueba el modelo en Ollama y actualiza.';
     });
   }
+};
+
+$('probeVoice').onclick=()=>task('Comprobando Whisper con una señal sintética…',async()=>{
+  $('probeResult').textContent='Cargando el modelo local…';
+  try{
+    await api('probe');
+    $('probeResult').textContent='Whisper completó la prueba en CPU. Falta comprobar el micrófono con Dictar.';
+    return 'Motor de voz comprobado. Ya puedes probar el dictado.';
+  }catch(e){
+    $('probeResult').textContent=e.message;
+    throw e;
+  }
+});
+let auditSnapshot=null;
+$('verifyAudit').onclick=()=>task('Verificando la bitácora local…',async()=>{
+  $('auditDownload').disabled=true;
+  $('auditInfo').textContent='Verificando…';
+  $('auditList').replaceChildren();
+  auditSnapshot=null;
+  try{
+    const report=await api('audit');
+    auditSnapshot=report;
+    $('auditInfo').textContent='Cadena verificada · '+report.count+' registros · '+
+      report.unfinished.length+' operaciones sin cierre.';
+    const rows=report.events.filter(e=>['OK','ERROR','REJECT'].includes(e.phase)
+      && e.action!=='audit').reverse().slice(0,8);
+    const labels={chat:'Consulta',dictate:'Dictado',audio:'Reunión',open:'Abrir proyecto',
+      diagnostic:'Equipo',probe:'Prueba de voz',clear:'Borrar conversación',save:'Guardar',word:'Word',speed:'Velocidad',
+      create:'Nuevo proyecto',minutes:'Acta',pull:'Descarga',note_add:'Nota',help:'Ayuda',
+      notes_read:'Lectura de notas',duct_calc:'Ductos',quit:'Cierre',unknown:'No admitida'};
+    for(const e of rows){
+      const row=document.createElement('li');
+      if(e.phase!=='OK')row.className='failed';
+      const title=document.createElement('strong');
+      title.textContent=labels[e.action]||e.action;
+      const stamp=new Date(e.utc).toLocaleString('es-CL',{dateStyle:'short',timeStyle:'medium'});
+      const detail=document.createElement('span');
+      detail.textContent=stamp+' · '+e.elapsed_ms+' ms · '+e.run_id.slice(0,8);
+      const result=document.createElement('code');
+      result.textContent=e.phase==='OK'?'Correcto':e.code;
+      row.append(title,detail,result);
+      $('auditList').append(row);
+    }
+    $('auditDownload').disabled=false;
+    return 'Se verificó la cadena de registros de ALPHA.';
+  }catch(e){
+    $('auditInfo').textContent='No se pudo verificar la bitácora. Conserva los archivos originales.';
+    throw e;
+  }
+});
+$('auditDownload').onclick=()=>{
+  if(!auditSnapshot)return;
+  saveBlob(new Blob([JSON.stringify(auditSnapshot,null,2)],{type:'application/json'}),
+    'ALPHA_Bitacora_'+new Date().toISOString().replace(/\D/g,'').slice(0,14)+'.json');
 };
 
 function audioReady(){
@@ -204,29 +263,53 @@ function stampText(s){return s.replace(/^\[\d\d:\d\d:\d\d\]\s*/gm,'').replace(/\
 $('mic').onclick=async()=>{
   if(record){if(record.state==='recording')record.stop();return}
   if(!audioReady()||blocked)return;
-  let stream;
+  let stream, stopAfter;
+  function reset(){
+    clearTimeout(stopAfter);
+    stream?.getTracks().forEach(t=>t.stop());
+    record=null;
+    $('mic').textContent='Dictar';
+    $('mic').classList.remove('live');
+    busy(false);
+  }
   try{
     busy(true,'Solicitando acceso al micrófono…');
     window.speechSynthesis?.cancel();
-    stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    const rec=new MediaRecorder(stream);record=rec;
+    if(!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder){
+      throw Error('MIC_UNSUPPORTED');
+    }
+    stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1}});
+    const rec=new MediaRecorder(stream);
+    record=rec;
     const chunks=[];
     rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    rec.onerror=()=>{
+      rec.onstop=null;
+      reset();
+      notice('El navegador interrumpió la grabación. Revisa el micrófono. [MIC_RECORD]',true,0);
+    };
     rec.onstop=async()=>{
-      clearTimeout(stopAfter);stream.getTracks().forEach(t=>t.stop());record=null;
-      $('mic').textContent='Dictar';$('mic').classList.remove('live');busy(false);
+      reset();
       await task('Transcribiendo dictado en este PC…',async()=>{
-        const out=await api('audio',new Blob(chunks,{type:rec.mimeType}));
+        const clip=new Blob(chunks,{type:rec.mimeType});
+        if(!clip.size)throw Error('El navegador entregó una grabación vacía. [MIC_EMPTY]');
+        const out=await api('dictate',await AlphaVoice.prepare(clip));
         $('query').value=($('query').value+' '+stampText(out.text)).trim();
         page('chat');return 'Revisa el dictado antes de enviarlo.';
       });
     };
-    const stopAfter=setTimeout(()=>{if(rec.state==='recording')rec.stop()},60000);
-    rec.start();$('mic').textContent='Detener';$('mic').classList.add('live');
+    rec.start();
+    stopAfter=setTimeout(()=>{if(rec.state==='recording')rec.stop()},60000);
+    $('mic').textContent='Detener';$('mic').classList.add('live');
     busy(true,'Grabando hasta 60 s · Pulsa Detener para transcribir.');
   }catch(e){
-    stream?.getTracks().forEach(t=>t.stop());record=null;busy(false);
-    notice('No se pudo grabar. Comprueba el micrófono y el permiso del navegador.',true);
+    reset();
+    const messages={
+      NotAllowedError:'Permite el acceso al micrófono en Windows y en el navegador. [MIC_PERMISSION]',
+      NotFoundError:'No se encontró un micrófono activo. [MIC_MISSING]',
+      NotReadableError:'No se pudo abrir el micrófono. Revisa si otra aplicación lo está usando. [MIC_BUSY]'
+    };
+    notice(messages[e.name]||'No se pudo grabar en este navegador. Prueba con Edge. [MIC_START]',true,0);
   }
 };
 $('fileBtn').onclick=()=>$('file').click();
