@@ -146,17 +146,38 @@ $('saveNotes').onclick=()=>task('Guardando…',async()=>'Notas guardadas en '+cu
 $('downloadNotes').onclick=()=>saveBlob(new Blob(['\ufeff',$('notes').value],{type:'text/plain;charset=utf-8'}),filename('Notas','txt'));
 
 function engineState(){
-  const installed=info?.models.includes($('model').value);
-  $('connect').classList.toggle('ready',!!installed);
-  $('modelStatus').textContent=installed?$('model').selectedOptions[0].text+' local':'Configurar IA';
-  $('greeting').textContent=installed?'Escríbeme una pregunta o usa una herramienta del proyecto.':'Las herramientas locales están listas. Para conversar, configura la IA en Equipo.';
-  $('engineInfo').textContent=!info?.online?'Ollama no responde. Instálalo o ábrelo y pulsa Actualizar.':
+  const installed=!!info?.models.includes($('model').value);
+  $('connect').classList.toggle('ready',installed);
+  $('pull').hidden=!info?.online||installed;
+  $('modelStatus').textContent=installed?$('model').selectedOptions[0].text+' local':
+    info?.online?'Configurar IA':'IA sin verificar';
+  $('greeting').textContent=installed?'Escríbeme una pregunta o usa una herramienta del proyecto.':
+    'Las herramientas locales están disponibles. Revisa la conversación en Equipo.';
+  $('engineInfo').textContent=!info?'Pulsa Actualizar para comprobar los modelos instalados.':
+    !info.online?'No se pudo consultar la lista de modelos. Revisa Ollama y pulsa Actualizar. ['+info.model_error+']':
     installed?'Modelo disponible. Ya puedes conversar en Asistente.':'Ollama está abierto. Descarga el modelo seleccionado para comenzar.';
-  $('pull').hidden=!!installed||!info?.online;
 }
 $('model').onchange=engineState;
 async function refresh(){
-  info=await api('diagnostic');
+  $('pull').hidden=true;
+  $('report').disabled=true;
+  try{
+    info=await api('diagnostic');
+  }catch(e){
+    info=null;
+    $('host').textContent='Equipo local';
+    $('specs').replaceChildren();
+    $('hardwareStatus').hidden=false;
+    $('hardwareStatus').textContent='No se completó la lectura. Pulsa Actualizar para reintentar.';
+    $('audioInfo').textContent='Estado de voz sin verificar. Puedes probar Whisper directamente.';
+    engineState();
+    throw e;
+  }
+  $('report').disabled=false;
+  const labels={DIAG_CPU:'procesador',DIAG_RAM:'RAM',DIAG_GPU:'GPU',DIAG_DISK_C:'disco C',
+    DIAG_DISK_D:'disco D',DIAG_VOICE:'instalación de voz'};
+  $('hardwareStatus').hidden=!info.warnings.length;
+  $('hardwareStatus').textContent='Lectura pendiente de '+info.warnings.map(code=>labels[code]||code).join(', ')+'.';
   $('host').textContent=info.host;
   const specs=$('specs');specs.replaceChildren();
   const disk=Object.entries(info.disk).map(([d,n])=>d+' '+n+' GB libres').join('  ·  ');
@@ -165,7 +186,8 @@ async function refresh(){
     dt.textContent=k;dd.textContent=v;specs.append(dt,dd);
   }
   if(info.models.length&&!info.models.includes($('model').value))$('model').value=info.models[0];
-  $('audioInfo').textContent=info.audio?'Instalación de voz detectada. Prueba Whisper sin encender el micrófono.':
+  $('audioInfo').textContent=info.audio===null?'No se pudo leer el estado de voz. Prueba Whisper directamente.':
+    info.audio?'Instalación de voz detectada. Prueba Whisper sin encender el micrófono.':
      'Para dictar y transcribir, ejecuta ACTIVAR_AUDIO.cmd una vez en la carpeta de ALPHA. Después pulsa Actualizar.';
   engineState();
 }
@@ -177,6 +199,7 @@ $('report').onclick=()=>{
 };
 $('pull').onclick=()=>{
   const model=$('model').value;
+  if(!info?.online||info.models.includes(model))return;
   if(confirm('¿Descargar '+model+' desde Ollama? Se necesitan varios GB de espacio y conexión a internet.')){
     task('Descargando '+model+' en Ollama. Puede tardar varios minutos…',async()=>{
       await api('pull',{model});await refresh();
@@ -189,6 +212,7 @@ $('probeVoice').onclick=()=>task('Comprobando Whisper con una señal sintética�
   $('probeResult').textContent='Cargando el modelo local…';
   try{
     await api('probe');
+    if(info)info.audio=true;
     $('probeResult').textContent='Whisper completó la prueba en CPU. Falta comprobar el micrófono con Dictar.';
     return 'Motor de voz comprobado. Ya puedes probar el dictado.';
   }catch(e){
@@ -240,7 +264,8 @@ $('auditDownload').onclick=()=>{
 };
 
 function audioReady(){
-  if(!info?.audio){page('device');notice('Falta preparar el reconocimiento de voz. Revisa Entrada y salida de voz.');return false}
+  if(!info){page('device');notice('Pulsa Actualizar en Equipo para comprobar la voz.');return false}
+  if(info.audio===false){page('device');notice('Falta preparar el reconocimiento de voz. Revisa Entrada y salida de voz.');return false}
   return true;
 }
 function voices(){

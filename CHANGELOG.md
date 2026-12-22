@@ -4,6 +4,13 @@
 
 Organización del repositorio, archivo del prototipo inicial en C#, plan, criterios de validación y plantillas de seguimiento.
 
+## 0.1.1-rc2 · 22 de diciembre de 2026
+
+- Se corrigió un fallo de inicio del diagnóstico de Windows al buscar nvidia-smi.exe. Faltaba importar pathlib en rc1.
+- Las lecturas de CPU, memoria, gráfica y discos se realizan por separado. Una lectura no disponible se indica en Equipo.
+- Se oculta la descarga de modelos hasta comprobar el inventario de Ollama. Probar Whisper queda junto a los datos del equipo.
+- Se incorporaron pruebas de diagnóstico con interfaces de Windows simuladas. La prueba de sonido en MOONBIM sigue pendiente.
+
 ## 0.1.1-rc1 · 22 de diciembre de 2026
 
 - Registro cerrado de herramientas, validación de solicitudes y control de concurrencia.

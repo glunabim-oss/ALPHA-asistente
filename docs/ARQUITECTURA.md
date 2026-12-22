@@ -1,6 +1,6 @@
 # Arquitectura de ALPHA
 
-**Decisión 001 · 22 de diciembre de 2026 · Propuesta para 0.1.1-rc1**
+**Decisión 001 · 22 de diciembre de 2026 · Propuesta para 0.1.1-rc2**
 
 ALPHA funciona en un PC con un único usuario de Windows. El proceso local atiende la interfaz y coordina herramientas. La transcripción se ejecuta en otro proceso para liberar memoria al terminar. El modelo de conversación recibe texto y devuelve texto. El usuario elige las acciones desde la interfaz.
 
@@ -27,7 +27,7 @@ flowchart TD
 | Cara y canales · `ui/` | Chat, notas, reuniones, micrófono y presentación de resultados | El usuario revisa el dictado antes de enviarlo. |
 | Arnés · `motor/harness.py` | Registro cerrado, validación de campos y tamaños, exclusión de tareas pesadas, trazabilidad y tratamiento de fallos | No admite nombres de módulos ni comandos de sistema procedentes de un modelo. |
 | Casos de uso · `motor/services.py` | Conversación, comandos escritos por el usuario, documentos y actas | Inyecta adaptadores intercambiables mediante `Engines`. |
-| Cerebro y voz · `motor/local.py`, `voice.py` y `audio.py` | Adaptadores de Ollama, diagnóstico y proceso local de Whisper | La instalación y las descargas requieren red. El audio no se envía a Ollama. |
+| Cerebro y voz · `motor/local.py`, `hardware.py`, `voice.py` y `audio.py` | Adaptadores de Ollama, diagnóstico y proceso local de Whisper | La instalación y las descargas requieren red. El audio no se envía a Ollama. |
 | Ingeniería · `motor/ducts.py` y `document.py` | Cálculo verificable y exportación DOCX en memoria | No ejecutan acciones sugeridas por el modelo. |
 | Persistencia · `motor/projects.py` | Proyectos, revisión de cambios y conversaciones | Mantiene el esquema SQLite de 0.1.0. |
 | Auditoría · `motor/audit.py` y `verify.py` | Registro de operaciones y contraste de comprobantes | Usa un archivo separado de la base de proyectos. |
@@ -65,7 +65,7 @@ Una persona con control del perfil puede reemplazar el archivo y recalcular una 
 
 ```powershell
 python -E -s -B -m unittest discover -s tests -v
-node --test tests/voice.test.js
+node --test tests/voice.test.js tests/device.test.js
 ```
 
 Los clientes de caja negra usan el servidor HTTP y SQLite reales en una carpeta temporal. Los motores externos se sustituyen por simuladores. Se cubren conflictos de revisión, proyectos independientes, contenido del DOCX, rechazo de entradas, fugas de información, cierre concurrente, alteración de registros y contraste de comprobantes. La prueba de JavaScript proporciona un contexto de audio sintético. Estas pruebas dejan pendiente la captura real con el navegador, la calidad de Whisper y la experiencia en Windows.

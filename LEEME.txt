@@ -1,7 +1,7 @@
-ALPHA 0.1.1-rc1   /   GELA Engineering Lab
+ALPHA 0.1.1-rc2   /   GELA Engineering Lab
 Versión de prueba para MOONBIM, Windows 11 x64
 
-SI YA TIENES ALPHA 0.1.0
+SI YA TIENES ALPHA 0.1.0 O 0.1.1-rc1
 
 1. Pulsa Cerrar ALPHA. Conserva la carpeta anterior.
 2. Extrae el ZIP completo en una carpeta nueva y ejecuta INICIAR_ALPHA.cmd.

@@ -2,7 +2,7 @@
 <html lang="es-CL">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ALPHA 0.1.1-rc1 · GELA Engineering Lab</title>
+<title>ALPHA 0.1.1-rc2 · GELA Engineering Lab</title>
 <link rel="stylesheet" href="/ui.css">
 <script defer src="/voice.js"></script>
 <script defer src="/alpha.js"></script>
@@ -84,7 +84,12 @@
     <h1>Equipo</h1>
     <p>Información de la máquina que está ejecutando ALPHA.</p>
     <div class="card"><div class="row"><h3 id="host">Equipo local</h3><span class="spacer"></span><button id="refresh">Actualizar</button></div>
-      <dl id="specs"></dl><button id="report">Descargar diagnóstico</button></div>
+      <dl id="specs"></dl><p id="hardwareStatus" aria-live="polite" hidden></p>
+      <button id="report" disabled>Descargar diagnóstico</button></div>
+    <div class="card"><h3>Entrada y salida de voz</h3><p id="audioInfo"></p>
+      <button id="probeVoice">Probar Whisper</button>
+      <p id="probeResult" aria-live="polite"></p>
+      <p id="voiceInfo" class="muted"></p></div>
     <div class="card"><h3>Caja negra</h3>
       <p id="auditInfo" aria-live="polite">Verifica los registros de ALPHA y revisa las últimas operaciones. La bitácora excluye mensajes, archivos y audios.</p>
       <div class="toolbar"><button id="verifyAudit" class="primary">Verificar bitácora</button>
@@ -96,15 +101,11 @@
       <p id="engineInfo"></p>
       <div class="toolbar"><a href="https://ollama.com/download/windows" rel="noreferrer" target="_blank">Instalar Ollama ↗</a>
       <select id="model" aria-label="Modelo de conversación"><option value="qwen3:8b">Qwen3 8B</option><option value="qwen3:4b">Qwen3 4B</option></select>
-      <button class="primary" id="pull">Descargar modelo</button></div>
+      <button class="primary" id="pull" hidden>Descargar modelo</button></div>
       <p class="muted">La descarga necesita internet. Después, ALPHA consulta el modelo en este equipo.</p>
     </div>
-    <div class="card"><h3>Entrada y salida de voz</h3><p id="audioInfo"></p>
-      <button id="probeVoice">Probar Whisper</button>
-      <p id="probeResult" aria-live="polite"></p>
-      <p id="voiceInfo" class="muted"></p></div>
   </section>
-  <footer><span id="saveState" aria-live="polite"></span><span>ALPHA 0.1.1-rc1</span></footer>
+  <footer><span id="saveState" aria-live="polite"></span><span>ALPHA 0.1.1-rc2</span></footer>
 </main>
 <dialog id="newProject"><form id="createProject"><h3>Nuevo proyecto</h3><label for="projectInput">Nombre del proyecto</label>
   <input id="projectInput" maxlength="70" required placeholder="Por ejemplo, Hotel Passmar"><div class="toolbar"><button type="button" id="dismiss">Cancelar</button>

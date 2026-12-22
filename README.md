@@ -1,6 +1,6 @@
 # ALPHA
 
-Asistente local para Windows de GELA Engineering Lab. Esta rama contiene la versión de prueba 0.1.1-rc1, pendiente de validación en MOONBIM.
+Asistente local para Windows de GELA Engineering Lab. Esta rama contiene la versión de prueba 0.1.1-rc2, pendiente de validación en MOONBIM.
 
 ## Primer inicio
 

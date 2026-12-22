@@ -1,19 +1,14 @@
 """Adaptadores para diagnóstico de Windows y conversación con Ollama local."""
-import ctypes
 import http.client
 import json
-import os
-import platform
-import shutil
 import socket
-import subprocess
 import time
 
 from .contracts import Problem
+from .hardware import inspect_hardware
 from .voice import ROOT, audio_ready
 
 MODELS = ("qwen3:8b", "qwen3:4b")
-CPU = platform.processor() or platform.machine()
 HOST = socket.gethostname()
 
 
@@ -38,51 +33,28 @@ def ask_server(path, body=None, timeout=4):
 
 
 def available():
-    items = ask_server("tags").get("models", [])
+    items = ask_server("tags").get("models")
+    if not isinstance(items, list) or any(
+            not isinstance(item, dict) or not isinstance(item.get("name"), str) for item in items):
+        raise Problem("Ollama devolvió una lista de modelos ilegible.", "MODEL_LIST", 502)
     return [m for m in MODELS if any(x.get("name") == m and not x.get("remote_host")
-                                        and not x.get("remote_model") for x in items)]
+                                    and not x.get("remote_model") for x in items)]
 
 
 def diagnostics():
-    result = dict(host=HOST, cpu=CPU, ram="Sin lectura", gpu="Sin lectura",
-                  audio=audio_ready(), online=False, models=[], path=str(ROOT))
-    if os.name == "nt":
-        try:
-            import winreg
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
-                result["cpu"] = winreg.QueryValueEx(key, "ProcessorNameString")[0].strip()
-        except OSError:
-            pass
-        class Memory(ctypes.Structure):
-            _fields_ = [("length", ctypes.c_uint32), ("load", ctypes.c_uint32)] + [
-                (x, ctypes.c_uint64) for x in "total free page pagefree virt virtfree extra".split()]
-        info = Memory()
-        info.length = ctypes.sizeof(info)
-        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(info)):
-            result["ram"] = f"{info.total / 2**30:.1f} GB · {info.free / 2**30:.1f} GB disponibles"
-        for key, name in (("SystemRoot", "System32/nvidia-smi.exe"),
-                          ("ProgramFiles", "NVIDIA Corporation/NVSMI/nvidia-smi.exe")):
-            if not os.environ.get(key):
-                continue
-            smi = pathlib.Path(os.environ[key]) / name
-            if not smi.is_file():
-                continue
-            try:
-                proc = subprocess.run([str(smi), "--query-gpu=name,memory.total,memory.free",
-                                       "--format=csv,noheader,nounits"], capture_output=True,
-                                      text=True, timeout=6, creationflags=0x08000000, check=True)
-                gpu, total, free = proc.stdout.splitlines()[0].split(",")
-                result["gpu"] = f"{gpu} · {int(total)/1024:.1f} GB · {int(free)/1024:.1f} GB libres"
-                break
-            except (OSError, subprocess.SubprocessError, ValueError, IndexError):
-                continue
+    result = dict(host=HOST, audio=False, online=False, models=[], path=str(ROOT))
+    try:
+        result["audio"] = audio_ready()
+    except OSError:
+        result["audio"] = None
     try:
         result["models"] = available()
         result["online"] = True
-    except Problem:
-        pass
-    result["disk"] = {d: round(shutil.disk_usage(d).free / 2**30, 1)
-                      for d in ("C:/", "D:/") if os.path.isdir(d)}
+    except Problem as exc:
+        result["model_error"] = exc.code
+    result.update(inspect_hardware())
+    if result["audio"] is None:
+        result["warnings"].append("DIAG_VOICE")
     return result
 
 
