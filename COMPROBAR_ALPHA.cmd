@@ -14,7 +14,7 @@ set "CHECKPY=%ALPHAPY%"
 if errorlevel 1 goto fail
 where node.exe >nul 2>nul
 if errorlevel 1 goto no_node
-node.exe --test tests\voice.test.js tests\device.test.js
+node.exe --test tests\voice.test.js tests\talk.test.js tests\device.test.js
 if errorlevel 1 goto fail
 goto ok
 :no_node
