@@ -113,6 +113,18 @@ class ClientTests(unittest.TestCase):
         self.assertIn("ACT_NOTE", [row["code"] for row in events])
         self.assertNotIn("VEX", json.dumps(events, ensure_ascii=False))
 
+    def test_what_you_asked_for_never_reaches_the_audit(self):
+        """Preguntar por lo guardado dice de qué hablas: la bitácora no puede quedárselo."""
+        self.request("chat", {"id": 1, "question": "/nota Cambiar el VEX-03", "model": "qwen"})
+        asked = {"id": 1, "session": "", "model": "qwen", "heard": "qué apunté sobre el VEX-03"}
+        answer = self.request("converse", asked)[1]
+        self.assertEqual(answer["acted"], "ACT_SEARCH")
+        self.assertIn("VEX-03", answer["answer"])
+        events = self.ok("audit")["events"]
+        self.assertIn("ACT_SEARCH", [row["code"] for row in events])
+        self.assertNotIn("VEX", json.dumps(events, ensure_ascii=False))
+        self.assertNotIn("apunt", json.dumps(events, ensure_ascii=False).lower())
+
     def test_the_audit_says_whether_the_answer_was_heard(self):
         """La respuesta del servidor acredita el texto; el canal, que llegó a sonar."""
         answer = self.request("converse", {"id": 1, "session": "", "model": "qwen", "heard": "Hola"})[1]

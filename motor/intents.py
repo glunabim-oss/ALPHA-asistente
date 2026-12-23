@@ -12,6 +12,10 @@ PROJECT_MARKS = ("abre el proyecto", "abreme el proyecto", "cambia al proyecto",
                  "pasa al proyecto", "abrir el proyecto", "cambiar al proyecto",
                  "abre proyecto", "cambia a", "abre")
 # Órdenes que no se aceptan dictadas: una palabra mal oída no puede borrar ni cerrar.
+SEARCH_MARKS = ("que apunte de", "que apunte sobre", "que apunte del", "que dije de",
+                "que dije sobre", "que tengo de", "que tengo sobre", "que se de",
+                "que sabes de", "que sabes sobre", "busca sobre", "busca de", "buscame",
+                "busca", "que hay de", "que hay sobre", "recuerdas de", "recuerdas sobre")
 GUARDED = ("borra", "borrar", "borres", "elimina", "eliminar", "limpia", "cierra", "cerrar",
            "cierrate", "apaga", "apagate", "apagar")
 FILLER = re.compile(r"^[\s:,.-]*(?:que\b|lo siguiente\b|esto\b|esta\b)?[\s:,.-]*", re.IGNORECASE)
@@ -80,6 +84,13 @@ def read(heard: str):
     if any(word in ("repite", "repitelo", "repiteme", "repitemelo") for word in words) \
             or "otra vez" in joined:
         return Intent("repeat")
+
+    # Preguntar por lo guardado va antes que leer las notas enteras: «qué apunté
+    # sobre el VEX» es una búsqueda, no un repaso.
+    if any(re.search(r"(?:^|\s)" + mark + r"(?=\s|$)", flat) for mark in SEARCH_MARKS):
+        asked = tail(heard, flat, source, SEARCH_MARKS)
+        if asked:
+            return Intent("search", text=asked)
 
     if "notas" in words and any(word in words for word in
                                 ("lee", "leeme", "leer", "dime", "dame", "cuales", "que", "mis",

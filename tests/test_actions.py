@@ -31,8 +31,8 @@ class ActionTests(unittest.TestCase):
 
     def test_alpha_can_say_what_it_understands(self):
         """Con una lista cerrada de órdenes, poder preguntarla no es un adorno."""
-        answer = self.actions.run(self.pid, "qué puedes hacer")["answer"]
-        for word in ("nota", "notas", "proyecto", "Repito"):
+        answer = self.actions.run(self.pid, "qué puedes hacer")["answer"].lower()
+        for word in ("nota", "notas", "busco", "proyecto", "repito"):
             self.assertIn(word, answer)
 
     def test_repeating_says_the_last_answer_again(self):

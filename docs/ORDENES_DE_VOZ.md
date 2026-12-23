@@ -10,12 +10,36 @@ que cambia es que algunas frases hacen algo en el proyecto abierto.
 | --- | --- | --- |
 | «apunta que hay que revisar el VEX-03 el lunes» | Guarda la nota en el proyecto abierto | `nota guardada` |
 | «léeme las notas» | Lee las últimas ocho en voz alta | `notas` |
+| «qué apunté sobre el VEX-03» · «qué sé de Hidrotec» | Busca en las notas, las actas y lo conversado de **todos** los proyectos, y dice de dónde sale cada pasaje | `buscado en lo guardado` |
 | «en qué proyecto estoy» · «abre el proyecto Torre Norte» | Lo dice · cambia | `proyecto` |
 | «repite eso» | Vuelve a decir lo último | `repetido` |
 | «qué puedes hacer» | Enumera esto mismo, hablando | `qué sé hacer` |
 | «borra la conversación», «ciérrate» | No lo hace y lo explica | `no lo hago dictado` |
 
 Cualquier otra cosa es conversación y la responde el modelo, como antes.
+
+## Preguntar por lo que ya tienes guardado
+
+Es la orden que convierte a ALPHA en un asistente de lo tuyo y no solo en alguien
+con quien hablar. `motor/memory.py` **busca sin modelo**: compara el texto, aplanado
+sin tildes ni signos, contra las notas, el acta y los turnos de conversación de cada
+proyecto. Decir «vex 03» encuentra «VEX-03».
+
+Cada pasaje dice **en qué proyecto está y de dónde sale** —las notas, el acta, lo que
+dijiste, lo que respondió ALPHA, y cuándo—, para que la respuesta se pueda contrastar.
+No se parafrasea: se devuelve el texto tal cual se escribió.
+
+Dos cosas que no se buscan, y conviene saberlo:
+
+- **Los comandos no son conversación.** «/nota X» ya dejó X en las notas, y la
+  respuesta de «/notas» es un volcado de todas: aparecería en cualquier búsqueda.
+- **Una búsqueda no se guarda.** Si quedara en el historial, la siguiente búsqueda
+  encontraría los resultados de la anterior y el ruido crecería solo. Por eso la
+  respuesta a `/busca` se ve en pantalla pero no sobrevive a una recarga.
+
+**Lo hablado por voz tampoco se busca**, porque no se guarda: la conversación por voz
+vive en memoria y muere al colgar. Si quieres que ALPHA recuerde lo que le dices
+hablando, esa es una decisión aparte, y cambia qué queda escrito en tu disco.
 
 ## Por qué el modelo no decide esto
 

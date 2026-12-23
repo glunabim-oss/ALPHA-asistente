@@ -32,10 +32,14 @@ Hablando también puedes pedirle cosas, no solo conversar:
 
   "apunta que hay que revisar el VEX-03 el lunes"
   "léeme las notas"
+  "qué apunté sobre el VEX-03" / "qué sé de Hidrotec"
   "en qué proyecto estoy" / "abre el proyecto Torre Norte"
   "repite eso"  ·  "qué puedes hacer"
 
 La nota se guarda en el proyecto abierto y la verás en Memoria.
+Preguntar por lo guardado busca en las notas, las actas y lo conversado
+de todos tus proyectos, y te dice de dónde sale cada cosa. Por escrito es
+/busca VEX-03. Lo que hablas no entra en esa búsqueda, porque no se guarda.
 Borrar y cerrar no se hacen dictados, a propósito: para eso están los
 botones, y así una palabra mal oída no se lleva nada por delante.
 

@@ -6,15 +6,19 @@ o cierra no se acepta dictado, por si una palabra llega mal.
 """
 from .contracts import Problem
 from .intents import normalize, read
+from .memory import Memory
 
 NOTES_ALOUD = 8
-HELP = ("Apunto una nota, te leo las notas y te digo en qué proyecto estás o te cambio "
-        "a otro. Repito lo último si no me oíste. Borrar y cerrar no los hago dictados.")
+HITS_ALOUD = 3
+HELP = ("Apunto una nota, te leo las notas y busco en lo que ya tienes guardado. Te digo "
+        "en qué proyecto estás o te cambio a otro, y repito lo último si no me oíste. "
+        "Borrar y cerrar no los hago dictados.")
 
 
 class Actions:
     def __init__(self, projects):
         self.projects = projects
+        self.memory = Memory(projects)
         self.last = ""
 
     def run(self, pid: int, heard: str, last: str = ""):
@@ -81,6 +85,20 @@ class Actions:
             return {"answer": "Ya estás en " + chosen["name"] + ".", "acted": "ACT_PROJECT"}
         return {"answer": "Abierto " + chosen["name"] + ".", "acted": "ACT_PROJECT",
                 "project": chosen["id"]}
+
+    def _search(self, pid, intent):
+        """Lo que haya guardado sobre eso, con el proyecto y el sitio de donde sale."""
+        asked = intent.text.strip()
+        hits = self.memory.search(asked)
+        if not hits:
+            return {"answer": f"No encontré nada sobre {asked}.", "acted": "ACT_SEARCH"}
+        said = [f"Encontré {len(hits)}." if len(hits) > 1 else "Encontré una."]
+        for hit in hits[:HITS_ALOUD]:
+            when = f" el {hit['stamp']}" if hit["stamp"] else ""
+            said.append(f"En {hit['project']}, en {hit['where']}{when}: {hit['text']}")
+        if len(hits) > HITS_ALOUD:
+            said.append(f"Hay {len(hits) - HITS_ALOUD} más.")
+        return {"answer": " ".join(said), "acted": "ACT_SEARCH", "hits": hits}
 
     def _guarded(self, pid, intent):
         return {"answer": "Eso no lo hago dictado. Borrar o cerrar ALPHA se hace con los "

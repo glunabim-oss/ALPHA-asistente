@@ -4,6 +4,7 @@ from typing import Callable
 
 from .contracts import Problem
 from .document import word
+from .memory import Memory
 from .projects import Projects
 
 
@@ -20,6 +21,7 @@ class Assistant:
     def __init__(self, projects: Projects, engines: Engines):
         self.projects = projects
         self.engines = engines
+        self.memory = Memory(projects)
 
     def export(self, pid):
         project = self.projects.open(pid)["project"]
@@ -42,7 +44,20 @@ class Assistant:
         elif cmd == "/ayuda":
             ans = ("/notas   ·   Ver memoria del proyecto\n"
                    "/nota Revisar VEX-03   ·   Agregar una nota\n"
+                   "/busca VEX-03   ·   Buscar en notas, actas y lo conversado\n"
                    "Para preguntas abiertas, activa Qwen en Equipo.")
+        elif cmd == "/busca":
+            if not args.strip():
+                raise Problem("Indica qué debo buscar después de /busca.")
+            hits = self.memory.search(args.strip(), limit=12)
+            if not hits:
+                ans = "No encontré nada sobre " + args.strip() + "."
+            else:
+                lines = []
+                for hit in hits:
+                    when = " · " + hit["stamp"] if hit["stamp"] else ""
+                    lines.append(f'[{hit["project"]} · {hit["where"]}{when}]\n{hit["text"]}')
+                ans = "\n\n".join(lines)
         elif cmd == "/nota":
             if not args.strip():
                 raise Problem("Indica qué debo guardar después de /nota.")
@@ -57,8 +72,12 @@ class Assistant:
                 "No afirmes haber ejecutado acciones, guardado archivos ni consultado fuentes sin evidencia. "
                 "Distingue supuestos, unidades y cálculos. Si falta información, pídela.",
                 f'Proyecto: {p["name"]}\nNotas recientes: {p["notes"][-1350:]}\nHistorial: {context}\nConsulta: {q}')
-        self.projects.add_turn(pid, q, ans, args.strip() if cmd == "/nota" else None)
-        return {"answer": ans, "elapsed": elapsed}
+        # Una búsqueda no es conversación. Si se guardara, la siguiente búsqueda
+        # encontraría los resultados de la anterior y el ruido crecería solo.
+        kept = cmd != "/busca"
+        if kept:
+            self.projects.add_turn(pid, q, ans, args.strip() if cmd == "/nota" else None)
+        return {"answer": ans, "elapsed": elapsed, "kept": kept}
 
     def draft(self, model, text):
         if not text.strip():
