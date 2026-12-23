@@ -1,6 +1,6 @@
 # ALPHA
 
-Asistente local para Windows de GELA Engineering Lab. La primera versión es un prototipo pendiente de validación en MOONBIM.
+Asistente local para Windows de GELA Engineering Lab. Esta rama contiene la versión de prueba 0.1.1-rc2, pendiente de validación en MOONBIM.
 
 ## Primer inicio
 
@@ -10,6 +10,10 @@ Asistente local para Windows de GELA Engineering Lab. La primera versión es un 
 4. Para dictar y transcribir, instala las dependencias opcionales con `ACTIVAR_AUDIO.cmd`.
 
 Consulta la [guía de uso](LEEME.txt) para preparar los modelos, hacer copias de seguridad y cerrar la aplicación.
+
+## Operación y auditoría
+
+En **Equipo** puedes probar Whisper sin activar el micrófono, verificar la caja negra y exportar un comprobante. Ejecuta `COMPROBAR_ALPHA.cmd` para usar datos sintéticos. Consulta el [diseño y los límites de la auditoría](docs/ARQUITECTURA.md).
 
 ## Desarrollo
 

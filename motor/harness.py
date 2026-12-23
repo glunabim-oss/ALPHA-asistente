@@ -1,0 +1,157 @@
+"""Única entrada a operaciones locales. Las respuestas de los modelos son datos."""
+from contextlib import contextmanager
+from dataclasses import dataclass
+import json
+import threading
+from time import monotonic_ns
+from types import MappingProxyType
+from typing import Callable
+
+from .audit import Audit, AuditError
+from .contracts import Problem
+from .ducts import velocity
+from .services import Assistant
+
+MIB = 1024 ** 2
+
+
+@dataclass(frozen=True)
+class Tool:
+    fields: tuple[tuple[str, type], ...]
+    execute: Callable
+    heavy: bool = False
+    binary: bool = False
+    limit: int = 8 * MIB
+
+    def decode(self, raw: bytes):
+        if self.binary:
+            if not raw:
+                raise Problem("No llegó audio. Vuelve a grabar.", "VOICE_EMPTY")
+            return raw
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (ValueError, RecursionError):
+            raise Problem("Solicitud ilegible.", "BAD_JSON") from None
+        if type(data) is not dict or set(data) != {key for key, _ in self.fields}:
+            raise Problem("Revisa los campos de la solicitud.", "BAD_FIELDS")
+        for key, kind in self.fields:
+            value = data[key]
+            if type(value) is not kind:
+                raise Problem("Tipo de dato incorrecto.", "BAD_TYPE")
+            if kind is int and not ((1 if key == "id" else 0) <= value < 2**63 - 1):
+                raise Problem("Identificador o revisión fuera de rango.", "BAD_NUMBER")
+            if kind is str:
+                try:
+                    value.encode("utf-8")
+                except UnicodeError:
+                    raise Problem("Texto ilegible.", "BAD_TEXT") from None
+        return data
+
+
+def registry(app: Assistant, audit: Audit):
+    """La lista es cerrada. No se resuelven rutas ni funciones a partir del texto recibido."""
+    pid = (("id", int),)
+    model = (("model", str),)
+    engines, projects = app.engines, app.projects
+    tools = {
+        "open": Tool(pid, lambda d, _: projects.open(d["id"])),
+        "create": Tool((("name", str),), lambda d, _: projects.create(d["name"])),
+        "clear": Tool(pid, lambda d, _: projects.clear(d["id"])),
+        "save": Tool(pid + (("revision", int), ("source", str), ("minutes", str), ("notes", str)),
+                     lambda d, _: projects.save(d)),
+        "word": Tool(pid, lambda d, _: app.export(d["id"])),
+        "diagnostic": Tool((), lambda d, _: engines.diagnose()),
+        "probe": Tool((), lambda d, _: engines.probe_voice(), heavy=True),
+        "audit": Tool((), lambda d, run: audit.report(exclude=run), heavy=True),
+        "speed": Tool((("values", list),), lambda d, _: velocity(d["values"])),
+        "chat": Tool(pid + model + (("question", str),), lambda d, _: app.chat(d), heavy=True),
+        "minutes": Tool(model + (("source", str),),
+                        lambda d, _: {"text": app.draft(d["model"], d["source"])}, heavy=True),
+        "pull": Tool(model, lambda d, _: engines.pull(d["model"]), heavy=True),
+        "audio": Tool((), lambda data, _: {"text": engines.transcribe(data, dictate=False)},
+                      heavy=True, binary=True, limit=128 * MIB),
+        "dictate": Tool((), lambda data, _: {"text": engines.transcribe(data, dictate=True)},
+                        heavy=True, binary=True, limit=8 * MIB),
+        "quit": Tool((), lambda d, _: {"done": True}),
+    }
+    return MappingProxyType(tools)
+
+
+class Harness:
+    def __init__(self, app: Assistant, audit: Audit):
+        self.audit = audit
+        self.tools = registry(app, audit)
+        self._lock = threading.Lock()
+        self._heavy = False
+        self._active = 0
+        self._closing = False
+
+    @contextmanager
+    def _slot(self, action: str, tool: Tool):
+        with self._lock:
+            if self._closing or (tool.heavy and self._heavy) or (action == "quit" and self._active):
+                raise Problem("Hay una tarea en curso. Espera a que termine.", "BUSY", 409)
+            self._active += 1
+            if tool.heavy:
+                self._heavy = True
+            if action == "quit":
+                self._closing = True
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._active -= 1
+                if tool.heavy:
+                    self._heavy = False
+
+    def run(self, run_id: str, route: str, size: int, read: Callable[[int], bytes]):
+        started = monotonic_ns()
+        tool = self.tools.get(route)
+        action = route if tool else "unknown"
+
+        def event(phase, code):
+            ms = (monotonic_ns() - started) // 1_000_000
+            self.audit.append(run_id, action, phase, code, ms)
+
+        executing = False
+        try:
+            event("START", "RECEIVED")
+            try:
+                if tool is None:
+                    raise Problem("Acción no disponible.", "TOOL_DENIED", 404)
+                if size < 0 or size > tool.limit:
+                    raise Problem(f"Tamaño no admitido. Límite de {tool.limit // MIB} MB.",
+                                  "SIZE_LIMIT", 413)
+                with self._slot(action, tool):
+                    raw = read(size)
+                    if len(raw) != size:
+                        raise Problem("La solicitud llegó incompleta.", "SHORT_READ")
+                    data = tool.decode(raw)
+                    if action == "chat":
+                        # Clasificar solo los comandos conocidos, jamás registrar el texto.
+                        command = data["question"].strip().partition(" ")[0].lower()
+                        action = {"/nota": "note_add", "/notas": "notes_read", "/ducto": "duct_calc",
+                                  "/ayuda": "help"}.get(command, "chat")
+                    event("RUN", "VALIDATED")
+                    executing = True
+                    result = tool.execute(data, run_id)
+                    event("OK", "DONE")
+                    return result
+            except Problem as exc:
+                event("ERROR" if executing else "REJECT", exc.code)
+                raise
+            except AuditError:
+                raise
+            except TimeoutError:
+                event("ERROR", "READ_TIMEOUT")
+                raise Problem("Se agotó el tiempo de espera.", "READ_TIMEOUT", 408) from None
+            except Exception:
+                event("ERROR", "INTERNAL")
+                raise Problem("La operación falló. Consulta la bitácora en Equipo.", "INTERNAL", 500) from None
+        except AuditError:
+            if action == "quit" and executing:
+                with self._lock:
+                    self._closing = False
+            message = ("No pude registrar el resultado. Revisa los cambios antes de repetir la operación."
+                       if executing else "No pude verificar la bitácora. Se detuvo la operación.")
+            raise Problem(message, "AUDIT_UNAVAILABLE", 503) from None

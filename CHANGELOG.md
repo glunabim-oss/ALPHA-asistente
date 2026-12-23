@@ -4,6 +4,21 @@
 
 Organización del repositorio, archivo del prototipo inicial en C#, plan, criterios de validación y plantillas de seguimiento.
 
+## 0.1.1-rc2 · 22 de diciembre de 2026
+
+- Se corrigió un fallo de inicio del diagnóstico de Windows al buscar nvidia-smi.exe. Faltaba importar pathlib en rc1.
+- Las lecturas de CPU, memoria, gráfica y discos se realizan por separado. Una lectura no disponible se indica en Equipo.
+- Se oculta la descarga de modelos hasta comprobar el inventario de Ollama. Probar Whisper queda junto a los datos del equipo.
+- Se incorporaron pruebas de diagnóstico con interfaces de Windows simuladas. La prueba de sonido en MOONBIM sigue pendiente.
+
+## 0.1.1-rc1 · 22 de diciembre de 2026
+
+- Registro cerrado de herramientas, validación de solicitudes y control de concurrencia.
+- Bitácora local por operación, comprobantes de integridad y panel en Equipo.
+- Dictado en PCM mono de 16 kHz cuando el navegador lo permite, diagnóstico por etapa y comprobación local de Whisper.
+- Pruebas con proyectos temporales y motores simulados. La validación en Windows con voz real sigue pendiente.
+- La base de proyectos sigue siendo compatible con 0.1.0. Se crea audit.sqlite por separado.
+
 ## [0.1.0](https://github.com/glunabim-oss/ALPHA/tree/79d8fad4cc9baa4f2547888db9039ce1c8d2492a) — 22 de diciembre de 2026
 
 Primera entrega en Python para Windows. Incluye interfaz en el navegador local, memoria SQLite por proyecto, diagnóstico, cálculo de velocidad en ductos, conexión a Ollama, actas editables en Word y reconocimiento opcional de voz en CPU.

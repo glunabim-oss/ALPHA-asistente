@@ -1,0 +1,97 @@
+"""Persistencia de proyectos. Una conexión y transacción por operación."""
+from contextlib import contextmanager, closing
+from datetime import datetime
+from pathlib import Path
+import sqlite3
+
+from .contracts import Problem
+
+
+class Projects:
+    def __init__(self, root: Path):
+        root.mkdir(parents=True, exist_ok=True)
+        self.path = root / "alpha.sqlite"
+        self._initialize()
+
+    @contextmanager
+    def connection(self):
+        with closing(sqlite3.connect(self.path, timeout=8)) as con:
+            con.row_factory = sqlite3.Row
+            con.execute("PRAGMA foreign_keys=ON")
+            with con:
+                yield con
+
+    def _initialize(self):
+        with self.connection() as con:
+            con.executescript("""
+            CREATE TABLE IF NOT EXISTS workspaces(
+                id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                notes TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '',
+                minutes TEXT NOT NULL DEFAULT '', revision INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS turns(
+                id INTEGER PRIMARY KEY, project INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
+                speaker TEXT NOT NULL, body TEXT NOT NULL, stamp TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS turns_project ON turns(project,id);
+            INSERT OR IGNORE INTO workspaces(id, name) VALUES(1,'Personal');
+            """)
+
+    @staticmethod
+    def _project(con, pid):
+        row = con.execute("SELECT * FROM workspaces WHERE id=?", (pid,)).fetchone()
+        if not row:
+            raise Problem("Proyecto no encontrado. Actualiza la ventana.", "PROJECT_MISSING", 404)
+        return dict(row)
+
+    @staticmethod
+    def _history(con, pid):
+        rows = con.execute(
+            "SELECT speaker,body,stamp FROM (SELECT id,speaker,body,stamp FROM turns "
+            "WHERE project=? ORDER BY id DESC LIMIT 80) ORDER BY id", (pid,))
+        return [dict(row) for row in rows]
+
+    def _workspace(self, con, pid):
+        projects = con.execute("SELECT id,name FROM workspaces ORDER BY id")
+        return {"projects": [dict(row) for row in projects], "project": self._project(con, pid),
+                "history": self._history(con, pid)}
+
+    def open(self, pid):
+        with self.connection() as con:
+            return self._workspace(con, pid)
+
+    def create(self, name):
+        name = name.strip()
+        if not 1 <= len(name) <= 70:
+            raise Problem("Usa entre 1 y 70 caracteres.")
+        with self.connection() as con:
+            try:
+                pid = con.execute("INSERT INTO workspaces(name) VALUES (?)", (name,)).lastrowid
+            except sqlite3.IntegrityError:
+                raise Problem("Ya existe un proyecto con ese nombre.", "PROJECT_EXISTS", 409) from None
+            return self._workspace(con, pid)
+
+    def clear(self, pid):
+        with self.connection() as con:
+            con.execute("DELETE FROM turns WHERE project=?", (pid,))
+            return self._workspace(con, pid)
+
+    def save(self, data):
+        texts = [data[key] for key in ("notes", "source", "minutes")]
+        if any(len(value) > 500000 for value in texts):
+            raise Problem("Divide las notas o el acta en bloques de hasta 500.000 caracteres.")
+        with self.connection() as con:
+            changed = con.execute(
+                "UPDATE workspaces SET notes=?,source=?,minutes=?,revision=revision+1 "
+                "WHERE id=? AND revision=?", (*texts, data["id"], data["revision"]))
+            if not changed.rowcount:
+                raise Problem("Cambios en otra ventana. Copia tus textos antes de recargar.",
+                              "REVISION_CONFLICT", 409)
+            return {"revision": data["revision"] + 1}
+
+    def add_turn(self, pid, question, answer, note=None):
+        stamp = datetime.now().strftime("%d/%m %H:%M")
+        with self.connection() as con:
+            if note is not None:
+                con.execute("UPDATE workspaces SET notes=trim(notes||char(10)||?,char(10)),"
+                            "revision=revision+1 WHERE id=?", (note, pid))
+            con.executemany("INSERT INTO turns(project,speaker,body,stamp) VALUES(?,?,?,?)",
+                            [(pid, "Tú", question, stamp), (pid, "ALPHA", answer, stamp)])
