@@ -23,11 +23,13 @@ EMPTY = {"today": "Para hoy no tienes nada.",
          "week": "Esta semana no tienes nada.",
          "all": "No tienes nada pendiente en ningún proyecto."}
 HITS_ALOUD = 3
-HELP = ("Apunto una nota, te leo las notas y busco en lo que ya tienes guardado. Te "
-        "recuerdo lo que tengas pendiente, te digo qué tienes para hoy en todos los "
-        "proyectos y lo doy por hecho cuando me lo dices. Te digo "
-        "en qué proyecto estás o te cambio a otro, y repito lo último si no me oíste. "
-        "Borrar y cerrar no los hago dictados.")
+# Se lee en voz alta, así que va por grupos y no por lista. Más de medio minuto
+# hablando es un discurso, y nadie espera a oírlo entero.
+HELP = ("Apunto notas y busco en lo guardado. Llevo tus pendientes: lo de hoy, el "
+        "aviso a su hora y darlos por hechos. Abro programas, carpetas y páginas. "
+        "Mando en el equipo: volumen, música, bloquear. Miro tu pantalla. Te cambio "
+        "de proyecto y repito lo último. Si lo enciendes en Equipo, el tiempo y "
+        "Wikipedia. Borrar y cerrar no los hago dictados.")
 
 
 def _late(rows) -> list[str]:

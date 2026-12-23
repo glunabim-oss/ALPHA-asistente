@@ -54,3 +54,34 @@ class BudgetTests(unittest.TestCase):
         # Se lee en voz alta: un guion o un asterisco se oyen.
         for mark in ("**", "- ", "* ", "#"):
             self.assertNotIn(mark, INSTRUCTIONS, mark)
+
+
+class HelpTests(unittest.TestCase):
+    """«Qué sabes hacer» tiene que estar al día, y caber en una respuesta.
+
+    Esto se quedó atrás dos días seguidos: ALPHA aprendió a abrir programas, a
+    mandar en el equipo, a mirar la pantalla y a salir a internet, y seguía
+    contestando lo de antes. Que lo diga mal es peor que no decirlo.
+    """
+
+    def test_it_mentions_everything_it_learned(self):
+        from motor.actions import HELP
+        said = HELP.lower()
+        for what, word in (("abrir cosas", "abro"), ("el equipo", "volumen"),
+                           ("la pantalla", "pantalla"), ("internet", "wikipedia"),
+                           ("pendientes", "pendientes"), ("apuntes", "apunto"),
+                           ("buscar", "busco"), ("proyectos", "proyecto"),
+                           ("repetir", "repito")):
+            self.assertIn(word, said, "no dice nada de " + what)
+
+    def test_it_still_fits_in_a_spoken_answer(self):
+        # Se lee en voz alta: a unos 15 caracteres por segundo, 350 son ~23 s.
+        # Más que eso es un discurso, y nadie espera a oírlo entero.
+        from motor.actions import HELP
+        self.assertLessEqual(len(HELP), 350,
+                             "la ayuda se ha vuelto un discurso: %d caracteres"
+                             % len(HELP))
+
+    def test_it_still_says_what_it_will_not_do_dictated(self):
+        from motor.actions import HELP
+        self.assertIn("dictados", HELP)

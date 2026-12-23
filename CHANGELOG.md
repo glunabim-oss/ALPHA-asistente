@@ -12,6 +12,11 @@
 - La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
   reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
   misma voz que la conversación.
+- Reglas de carácter en los dos prompts: al grano, sin «claro» ni «por
+  supuesto», sin repetir la pregunta y sin usar tu nombre en cada frase. Con un
+  tope de tamaño, porque cada carácter entra en cada vuelta del modelo.
+- «Qué sabes hacer» estaba dos días atrasada: no mencionaba abrir programas,
+  mandar en el equipo, mirar la pantalla ni salir a internet.
 - ALPHA nota cosas sin que se lo pidas (`motor/notice.py`): una reunión grabada
   y sin acta, apuntes sin fecha de hace semanas. Una sola por apertura, nunca la
   misma dos veces seguidas. Ver `docs/NOTAR.md`.
