@@ -9,6 +9,9 @@ Correcciones propuestas sobre 0.1.1-rc2, aún sin número de versión propio:
 - Un cierre rechazado o con fallo de bitácora ya no deja ALPHA sin aceptar operaciones. Antes había que terminar el proceso desde la consola.
 - Cerrar la ventana a mitad de una operación ya no escribe un seguimiento de Python en la consola.
 - El navegador que no admite grabación muestra su propio código MIC_UNSUPPORTED.
+- ALPHA se abre en su propia ventana de Windows, con perfil de navegador separado, consola minimizada y cierre del servicio al cerrar la ventana. Sin Edge ni Chrome se mantiene la pestaña del navegador predeterminado.
+- La ventana y la barra de tareas muestran el icono de ALPHA. Un segundo iniciador ya no levanta otro servicio: trae al frente la ventana abierta.
+- CREAR_ACCESO_DIRECTO.cmd deja ALPHA en el menú inicio con su icono. Abierto desde ahí, arranca sin consola; el resultado de cada inicio queda en inicio.log y un fallo se avisa en pantalla.
 
 ## 0.1.1-rc2 · 22 de diciembre de 2026
 

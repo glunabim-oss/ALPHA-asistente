@@ -15,6 +15,19 @@ SI YA TIENES ALPHA 0.1.0 O 0.1.1-rc1
 5. Si falla, conserva el código entre corchetes. En Equipo, pulsa Verificar
    bitácora para consultar la operación. No compartas el enlace de la consola.
 
+ACCESO DIRECTO Y ARRANQUE SIN CONSOLA
+
+CREAR_ACCESO_DIRECTO.cmd deja ALPHA en el menú inicio, y en el escritorio
+si lo pides, con su icono. No instala nada, no toca el registro y no
+configura ningún inicio automático con Windows. Si mueves la carpeta de
+ALPHA, vuelve a ejecutarlo para rehacer el acceso.
+
+Abierto desde el acceso directo, ALPHA no muestra consola. Cada arranque
+queda anotado en inicio.log, junto a la base de datos, con la hora y el
+resultado; ese archivo no guarda el enlace ni su clave. Si ALPHA no logra
+iniciarse, lo avisa en pantalla. Para ver el diagnóstico completo, abre
+INICIAR_ALPHA.cmd, que conserva la consola a la vista.
+
 COMPROBACIONES Y RECUPERACIÓN
 
 COMPROBAR_ALPHA.cmd abre un banco de pruebas con proyectos temporales y
@@ -56,17 +69,24 @@ PRIMER INICIO
    te ofrece instalar Python 3.12 con WinGet. Confirma solo si lo deseas.
    Si no tienes WinGet, instala Python 3.12 de 64 bits desde
    https://www.python.org/downloads/windows/ y vuelve a abrir el iniciador.
-3. Se abrirá una pestaña en el navegador del PC. Si no aparece, usa el
-   enlace temporal de la consola en ese mismo PC. Mantén privado el enlace.
-   Si no aparece la ventana al abrir un segundo iniciador, cierra primero
-   la instancia anterior. Se recomienda usar una sola ventana.
+3. ALPHA se abre en su propia ventana, sin barra de direcciones, con un
+   perfil de navegador propio en %LOCALAPPDATA%\GELA\ALPHA\ventana. La
+   consola queda minimizada en la barra de tareas para el diagnóstico.
+   Si el equipo no tiene Edge ni Chrome, ALPHA abre una pestaña en el
+   navegador predeterminado y la consola permanece a la vista. Usa el
+   enlace temporal de la consola solo en ese mismo PC y mantenlo privado.
+   Si abres el iniciador otra vez con ALPHA ya en marcha, no se levanta un
+   segundo ALPHA: se trae al frente la ventana que ya estaba abierta.
 4. En Equipo, revisa el nombre del PC, CPU, memoria, GPU y discos. La
    referencia de MOONBIM es i5-12400F, 24 GB de RAM y RTX 3060 de 12 GB.
    Si deseas compartir las lecturas, usa «Descargar diagnóstico». El JSON
    incluye nombre del equipo, hardware, espacio libre y motores disponibles.
    No contiene tus mensajes ni notas. No se envía automáticamente.
-5. Cierra con «Cerrar ALPHA» o Ctrl+C en la consola. Cerrar únicamente la
-   pestaña deja el servicio activo. No se registra ningún inicio automático.
+5. Cierra la ventana de ALPHA, usa «Cerrar ALPHA» o pulsa Ctrl+C en la
+   consola. Al cerrar la ventana, el servicio espera a que termine la
+   operación en curso y después se detiene solo. Si ALPHA se abrió como
+   pestaña del navegador predeterminado, cerrarla deja el servicio activo:
+   usa «Cerrar ALPHA». No se registra ningún inicio automático.
 
 SIN OLLAMA
 

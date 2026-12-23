@@ -6,6 +6,7 @@ Asistente local para Windows de GELA Engineering Lab. La versión de prueba 0.1.
 
 1. Clona el repositorio privado o extrae el paquete de Windows en una carpeta local.
 2. Ejecuta `INICIAR_ALPHA.cmd`. La versión recomendada de Python es 3.12 de 64 bits.
+   Después, `CREAR_ACCESO_DIRECTO.cmd` deja ALPHA en el menú inicio y lo abre sin consola.
 3. Abre **Equipo**. Comprueba el hardware y la disponibilidad de Ollama. Para una primera consulta sin modelo, escribe `/ducto 1395 300 300`.
 4. Para dictar y transcribir, instala las dependencias opcionales con `ACTIVAR_AUDIO.cmd`.
 
@@ -23,6 +24,7 @@ En **Equipo** puedes probar Whisper sin activar el micrófono, verificar la caja
 | [Hoja de ruta](docs/ROADMAP.md) | Prioridades y criterios para pasar de una versión a la siguiente |
 | [Plan R00](docs/ALPHA_Plan_de_desarrollo_R00.pdf) | Alcance inicial, cronograma y supuestos originales |
 | [29 tareas originales](docs/ALPHA_Tareas_de_desarrollo_R00.md) | Identificadores A01 a A29 y horas de referencia |
+| [Aplicación de Windows](docs/APLICACION_WINDOWS.md) | Ventana propia, identidad, instalador y lo que falta |
 | [Forma de trabajo](docs/DESARROLLO.md) | Ramas, revisiones y empaquetado |
 | [Cambios por versión](CHANGELOG.md) | Qué recibió el usuario y qué falta validar |
 

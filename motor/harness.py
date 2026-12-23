@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 import json
 import threading
-from time import monotonic_ns
+from time import monotonic_ns, sleep
 from types import MappingProxyType
 from typing import Callable
 
@@ -108,6 +108,17 @@ class Harness:
                 # Un cierre que no llegó a completarse no puede dejar la plaza tomada.
                 if action == "quit" and not done:
                     self._closing = False
+
+    def wait_until_idle(self, seconds: float) -> bool:
+        """Espera a que no quede ninguna operación en curso, hasta agotar el plazo."""
+        deadline = monotonic_ns() + int(seconds * 1_000_000_000)
+        while True:
+            with self._lock:
+                if not self._active:
+                    return True
+            if monotonic_ns() >= deadline:
+                return False
+            sleep(0.1)
 
     def run(self, run_id: str, route: str, size: int, read: Callable[[int], bytes]):
         started = monotonic_ns()
