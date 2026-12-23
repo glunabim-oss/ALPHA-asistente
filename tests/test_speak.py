@@ -223,12 +223,21 @@ class TorchVersionTests(unittest.TestCase):
     tirados y una voz lenta sin que nada lo diga.
     """
 
-    def test_it_says_both_versions_on_one_line(self):
+    def _said(self, torch, audio):
         from motor import torchver
-        with mock.patch.object(torchver, "installed", lambda: ("2.6.0", "2.6.0")):
+        with mock.patch.object(torchver, "installed", lambda: (torch, audio)):
             with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
-                self.assertEqual(torchver.main(), 0)
-        self.assertEqual(out.getvalue().strip(), "2.6.0 2.6.0")
+                code = torchver.main()
+        return code, out.getvalue().strip()
+
+    def test_it_says_the_versions_and_which_build(self):
+        self.assertEqual(self._said("2.6.0", "2.6.0"), (0, "2.6.0 2.6.0 cpu"))
+
+    def test_a_graphics_build_says_so(self):
+        # Sin esto el instalador rehacía el paso cada vez, y pip contestaba
+        # «already satisfied» dejando el de procesador puesto.
+        self.assertEqual(self._said("2.6.0+cu126", "2.6.0+cu126"),
+                         (0, "2.6.0 2.6.0 cu126"))
 
     def test_with_nothing_installed_it_fails_instead_of_printing_half(self):
         # El instalador lee esa línea con set /p: media línea le daría una
