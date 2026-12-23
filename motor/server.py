@@ -14,6 +14,7 @@ WEB = Path(__file__).resolve().parent.parent / "ui"
 FILES = {"/": ("index.html", "text/html"), "/ui.css": ("ui.css", "text/css"),
          "/alpha.js": ("alpha.js", "text/javascript"), "/voice.js": ("voice.js", "text/javascript"),
          "/talk.js": ("talk.js", "text/javascript"),
+         "/meeting.js": ("meeting.js", "text/javascript"),
          "/icono.svg": ("icono.svg", "image/svg+xml")}
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 

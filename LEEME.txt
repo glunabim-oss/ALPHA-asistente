@@ -44,6 +44,11 @@ Hablando también puedes pedirle cosas, no solo conversar:
   "en qué proyecto estoy" / "abre el proyecto Torre Norte"
   "repite eso"  ·  "qué puedes hacer"
 
+En Reuniones, "Grabar la reunion" graba en este PC y va escribiendo la
+transcripcion por tramos de dos minutos, con la hora de cada tramo. Los
+tramos se pisan medio segundo para no perder palabras, asi que alguna
+sale repetida en la costura. Avisa a los presentes antes de grabar.
+
 La nota se guarda en el proyecto abierto y la verás en Memoria, igual
 que lo que tengas pendiente, con un botón "Ya está" para cerrarlo.
 Las fechas se entienden dichas en español ("mañana", "el viernes", "el 5

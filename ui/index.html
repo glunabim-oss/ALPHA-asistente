@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/ui.css">
 <script defer src="/voice.js"></script>
 <script defer src="/talk.js"></script>
+<script defer src="/meeting.js"></script>
 <script defer src="/alpha.js"></script>
 </head>
 <body>
@@ -53,7 +54,11 @@
     </div>
   </section>
   <section id="meeting" class="panel">
-    <h1>Reuniones</h1><p>Importa un audio autorizado o pega la transcripción. Puedes editar ambos textos antes de exportar.</p>
+    <h1>Reuniones</h1><p>Graba la reunión, importa un audio autorizado o pega la transcripción. Puedes editar ambos textos antes de exportar.</p>
+    <div class="toolbar"><button id="meetRec" class="primary">Grabar la reunión</button>
+      <span id="meetState" class="muted"></span></div>
+    <p class="muted">Se graba en este PC y se va transcribiendo por tramos mientras hablan. Avisa a los presentes
+      antes de empezar.</p>
     <div class="toolbar"><button id="fileBtn">Abrir audio</button><input hidden type="file" id="file" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.flac">
       <button id="toText">Transcribir</button><span id="fileName"></span></div>
     <audio id="player" controls hidden></audio>

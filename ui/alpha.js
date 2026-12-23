@@ -60,6 +60,8 @@ function busy(on,msg=''){
     'saveOwner'])$(id).disabled=on;
   for(let id of textFields)$(id).readOnly=on;
   $('mic').disabled=on && !record;
+  // Una reunión dura una hora: ni la bloquea el trabajo de fondo ni ella bloquea esto.
+  $('meetRec').disabled=on && !meeting?.live;
   // Conversar y Cerrar ALPHA siguen pulsables mientras se conversa.
   $('talk').disabled=on && !talking?.live;
   $('quit').disabled=on && !talking?.live;
@@ -409,6 +411,102 @@ function recordPhrase(alive){
     rec.start();
   });
 }
+/* Grabar una reunion. El reparto en tramos vive en meeting.js; aqui estan el
+   microfono y la pantalla. El audio no sale de este PC. */
+let meeting=null, meetMic=null, carry=null, flight=null, meetClock=null;
+
+async function openMeetingMic(){
+  if(!audioReady())throw Error('Falta preparar el reconocimiento de voz en Equipo. [VOICE_SETUP]');
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)
+    throw Error('Este navegador no permite grabar. Prueba con Edge. [MIC_UNSUPPORTED]');
+  try{
+    meetMic=await navigator.mediaDevices.getUserMedia(
+      {audio:{channelCount:1,echoCancellation:false,noiseSuppression:false}});
+  }catch(e){throw Error(micFailure(e))}
+}
+// Un tramo. Antes de parar el grabador se arranca el siguiente, así que dos tramos
+// seguidos se solapan: una palabra puede salir dos veces, pero ninguna se pierde.
+function newSegment(){
+  let rec;
+  try{rec=new MediaRecorder(meetMic)}
+  catch(e){throw Error('No se pudo grabar en este navegador. [MIC_RECORD]')}
+  const chunks=[];
+  const piece={rec,chunks,ready:new Promise((resolve,reject)=>{
+    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    rec.onerror=()=>reject(Error('El navegador interrumpió la grabación. [MIC_RECORD]'));
+    rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType}));
+  })};
+  rec.start();
+  return piece;
+}
+function recordSegment(alive,segment,overlap){
+  const piece=carry||newSegment();
+  carry=null;flight=piece;
+  setTimeout(()=>{
+    if(alive()&&!carry){try{carry=newSegment()}catch(e){/* lo dirá el tramo siguiente */}}
+    setTimeout(()=>{if(piece.rec.state==='recording')piece.rec.stop()},overlap);
+  },Math.max(0,segment-overlap));
+  return piece.ready;
+}
+function releaseMeetingMic(){
+  // Parar el tramo en curso es lo que lo cierra: ahí está lo último que se dijo.
+  for(const piece of [flight,carry])
+    if(piece&&piece.rec.state==='recording')piece.rec.stop();
+  carry=null;flight=null;
+  meetMic?.getTracks().forEach(t=>t.stop());
+  meetMic=null;
+}
+function meetFace(state){
+  // El tiempo grabado no avanza solo: sin este latido el reloj se queda en 0:00.
+  if(state?.live&&!meetClock)meetClock=setInterval(()=>meeting?.refresh(),1000);
+  if(!state?.live&&meetClock){clearInterval(meetClock);meetClock=null}
+  const on=!!state?.live;
+  $('meetRec').textContent=on?'Parar y cerrar la transcripción':'Grabar la reunión';
+  const mins=Math.floor((state?.recorded||0)/60000), secs=Math.floor((state?.recorded||0)/1000)%60;
+  const waiting=state?.pending?`  ·  ${state.pending} tramo${state.pending>1?'s':''} por transcribir`:'';
+  $('meetState').textContent=!state?'':on
+    ?`Grabando  ·  ${mins}:${String(secs).padStart(2,'0')}${waiting}`
+    :(state.pending?`Terminando${waiting}`:'');
+  // El micrófono y el reconocimiento de voz son los mismos: o se graba o se conversa.
+  for(const id of ['talk','mic','toText','make','export','fileBtn','clearMeeting'])
+    $(id).disabled=on||blocked;
+  $('meetState').classList.toggle('error',!!state?.slow);
+  if(state?.slow)notice('Este PC transcribe más despacio de lo que dura la reunión. '
+    +'Se graba igual y se irá poniendo al día al parar.',false,9000);
+}
+function meetingAppend(line){
+  const box=$('source');
+  box.value=(box.value?box.value.replace(/\s*$/,'\n'):'')+line+'\n';
+  edit();
+}
+$('meetRec').onclick=async()=>{
+  if(meeting?.live){
+    $('meetRec').disabled=true;
+    try{
+      const out=await meeting.stop();
+      notice(out.lost?`Transcritos ${out.done} de ${out.pieces} tramos. Revisa la transcripción.`
+                     :`Reunión transcrita en ${out.pieces} tramo${out.pieces===1?'':'s'}. Revisa antes de generar el acta.`,
+             !!out.lost,0);
+    }finally{
+      releaseMeetingMic();meeting=null;$('meetRec').disabled=false;meetFace(null);
+    }
+    return;
+  }
+  if(blocked)return;
+  meeting=AlphaMeeting.recording({
+    open:openMeetingMic,
+    record:recordSegment,
+    close:releaseMeetingMic,
+    transcribe:async clip=>(await api('audio',await AlphaVoice.prepare(clip))).text||'',
+    write:meetingAppend,
+    state:meetFace,
+    fail:(e,mark)=>notice(`${mark} no se pudo transcribir: ${e.message}`,true,0),
+    now:()=>performance.now(),
+    wait:(go,ms)=>setTimeout(go,ms)
+  });
+  try{await meeting.start()}
+  catch(e){releaseMeetingMic();meeting=null;meetFace(null);failure(e)}
+};
 function speak(text){
   return new Promise(resolve=>{
     if(!voice||!window.speechSynthesis){resolve('fallo');return}
@@ -605,6 +703,11 @@ async function quitWhenFree(patience=40000){
 }
 $('quit').onclick=async()=>{
   if(talking?.live){await talking.stop();busy(false)}
+  if(meeting?.live){
+    // Lo grabado y sin transcribir se perdería: se cierra la reunión primero.
+    notice('Cerrando la transcripción de la reunión antes de salir…',false,0);
+    try{await meeting.stop()}finally{releaseMeetingMic();meeting=null;meetFace(null)}
+  }
   task('Cerrando…',async()=>{
     window.speechSynthesis?.cancel();await quitWhenFree();
     document.body.replaceChildren();const h=document.createElement('h3');
