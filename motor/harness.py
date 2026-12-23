@@ -185,6 +185,15 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
             voice_engine=engines.speak_state())),
         # Olvidar lo decidido sobre la grafica, para volver a probarla.
         "retry_gpu": Tool((), lambda d, _: engines.retry_gpu()),
+        # Donde piensa ALPHA: la nube o este PC. El estado NUNCA lleva la clave
+        # dentro, solo si hay una; y el gasto de la ultima vuelta, en dolares.
+        "brain": Tool((), lambda d, _: dict(engines.brain_state(),
+                                            chosen=projects.setting("brain_model") or "")),
+        # La clave se guarda en la carpeta del usuario. La bitacora apunta que
+        # se guardo, con su codigo, nunca el valor: aqui solo entra la accion.
+        "save_key": Tool((("key", str),), lambda d, _: engines.save_key(d["key"]),
+                         heavy=True),
+        "forget_key": Tool((), lambda d, _: engines.forget_key()),
         "probe": Tool((), lambda d, _: engines.probe_voice(), heavy=True),
         "audit": Tool((), lambda d, run: audit.report(exclude=run), heavy=True),
         "chat": Tool(pid + model + (("question", str),), lambda d, _: app.chat(d), heavy=True),
@@ -196,6 +205,11 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         # haya hecho. Lo que si queda anotado es la descarga.
         "pull_state": Tool((), lambda d, _: engines.pull_state(), quiet=True),
         "release_gpu": Tool((), lambda d, _: app.release_gpu()),
+        # Donde piensa se guarda, por la misma razon que el oido: si no, cada
+        # vez que abrieras ALPHA volveria al modelo del PC sin decirte nada, y
+        # creerias que la nube va cuando no la esta usando.
+        "save_brain": Tool((("model", str),), lambda d, _: {
+            "model": projects.save_setting("brain_model", d["model"])}),
         # El oido elegido se guarda: si no, volveria a "small" al reiniciar y
         # el usuario pagaria la descarga para nada.
         "save_ear_size": Tool((("size", str),), lambda d, _: {

@@ -280,12 +280,39 @@
       <ol id="auditList"></ol>
       <p class="muted">El archivo JSON incluye horarios, identificadores y hasta 100 eventos recientes. La verificación se hace en este PC.</p>
     </div>
-    <div class="card"><h3>Conversación local</h3>
+    <div class="card"><h3>Dónde piensa ALPHA</h3>
       <p id="engineInfo"></p>
       <div class="toolbar"><a href="https://ollama.com/download/windows" rel="noreferrer" target="_blank">Instalar Ollama ↗</a>
-      <select id="model" aria-label="Modelo de conversación"><option value="qwen3:8b">Qwen3 8B</option><option value="qwen3:4b">Qwen3 4B</option></select>
+      <select id="model" aria-label="Dónde piensa ALPHA">
+        <optgroup label="En la nube (razona mucho mejor; se paga por uso)">
+          <option value="claude-sonnet-5-6">Claude Sonnet · equilibrado</option>
+          <option value="claude-haiku-5-5">Claude Haiku · el más barato</option>
+          <option value="claude-opus-5-6">Claude Opus · el que más razona</option>
+        </optgroup>
+        <optgroup label="En este PC (gratis y sin salir de aquí)">
+          <option value="qwen3:8b">Qwen3 8B</option>
+          <option value="qwen3:4b">Qwen3 4B</option>
+        </optgroup>
+      </select>
       <button class="primary" id="pull" hidden>Descargar modelo</button></div>
-      <p class="muted">La descarga necesita internet. Después, ALPHA consulta el modelo en este equipo.</p>
+      <p class="muted" id="brainNote">La descarga necesita internet. Después, ALPHA consulta el modelo en este equipo.</p>
+    </div>
+    <div class="card"><h3>La nube</h3>
+      <p id="cloudInfo">Sin comprobar.</p>
+      <p class="muted">Tu voz no sale de aquí. El oído y la voz corren en tu
+        gráfica pase lo que pase; lo único que viaja es el texto ya transcrito
+        de lo que preguntas, y lo que ALPHA necesite contarle del proyecto.</p>
+      <div class="toolbar">
+        <input id="cloudKey" type="password" autocomplete="off" spellcheck="false"
+               placeholder="sk-ant-…" aria-label="Clave de la nube">
+        <button class="primary" id="saveKey">Guardar la clave</button>
+        <button id="dropKey">Quitarla</button></div>
+      <p class="muted" id="cloudSpent"></p>
+      <p class="muted">La clave se guarda en tu carpeta de usuario, solo para ti,
+        y nunca entra en el repositorio ni en la bitácora. Se saca en
+        <a href="https://platform.claude.com/spending/billing" rel="noreferrer" target="_blank">platform.claude.com ↗</a>:
+        no hay nivel gratis y el mínimo son 5 dólares de crédito. Si ya pagas un
+        plan Max, Ultra o Team, lleva crédito de API incluido cada mes.</p>
     </div>
   </section>
   <footer><span id="saveState" aria-live="polite"></span><span>ALPHA 0.1.1-rc2</span></footer>

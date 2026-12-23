@@ -902,8 +902,12 @@ $('composer').onsubmit=async e=>{
   if(['/equipo','/acta'].includes(q.toLowerCase())){
     page(q.toLowerCase()==='/acta'?'meeting':'device');$('query').value='';return;
   }
-  if(!q.startsWith('/')&&!info?.models.includes($('model').value)){
-    page('device');notice('Para conversar, activa el modelo local. Tu mensaje queda en el Asistente.',true);return;
+  if(!q.startsWith('/')&&!ready()){
+    page('device');
+    notice(isCloud($('model').value)
+      ?'Para conversar en la nube falta la clave. Tu mensaje queda en el Asistente.'
+      :'Para conversar, activa el modelo local. Tu mensaje queda en el Asistente.',true);
+    return;
   }
   const cmd=q.split(' ')[0].toLowerCase();
   await task('Procesando en este equipo…',async()=>{
@@ -936,20 +940,80 @@ $('composer').onsubmit=async e=>{
 $('saveNotes').onclick=()=>task('Guardando…',async()=>'Notas guardadas en '+current.name);
 $('downloadNotes').onclick=()=>saveBlob(new Blob(['\ufeff',$('notes').value],{type:'text/plain;charset=utf-8'}),filename('Notas','txt'));
 
-function engineState(){
-  const installed=!!info?.models.includes($('model').value);
-  $('connect').classList.toggle('ready',installed);
-  $('pull').hidden=!info?.online||installed;
-  $('modelStatus').textContent=installed?$('model').selectedOptions[0].text+' local':
-    info?.online?'Configurar IA':'IA sin verificar';
-  eyesState();
-  $('greeting').textContent=installed?'Escríbeme una pregunta o usa una herramienta del proyecto.':
-    'Las herramientas locales están disponibles. Revisa la conversación en Equipo.';
-  $('engineInfo').textContent=!info?'Pulsa Actualizar para comprobar los modelos instalados.':
-    !info.online?'No se pudo consultar la lista de modelos. Revisa Ollama y pulsa Actualizar. ['+info.model_error+']':
-    installed?'Modelo disponible. Ya puedes conversar en Asistente.':'Ollama está abierto. Descarga el modelo seleccionado para comenzar.';
+// La tarjeta de la nube: si hay con que llamarla, y lo que costo la ultima
+// vuelta. Nunca ensena la clave: solo si la hay.
+async function cloudState(){
+  try{brain=await api('brain');}
+  catch(e){$('cloudInfo').textContent='No se pudo comprobar la nube. '+e.message;return;}
+  const spent=brain.spent||{}, last=brain.last||{};
+  $('cloudInfo').textContent=brain.cloud_ready
+    ?'Clave guardada. ALPHA puede pensar en la nube.'
+    :'Sin clave. ALPHA piensa en este PC.';
+  const partes=[];
+  if(spent.usd!==undefined&&spent.usd!==null)
+    partes.push('La última respuesta costó '+spent.usd.toFixed(4)+' $');
+  if(spent.cached)partes.push(spent.cached.toLocaleString('es-ES')+' palabras leídas de caché, a la veinteava parte de precio');
+  if(last.fell)partes.push('La última vez pensó en este PC: '+last.fell);
+  $('cloudSpent').textContent=partes.join(' · ');
+  // Lo elegido manda sobre lo que ponga la ventana, que arranca en la primera.
+  if(brain.chosen)$('model').value=brain.chosen;
+  engineState();
 }
-$('model').onchange=engineState;
+$('saveKey').onclick=()=>task('Guardando la clave…',async()=>{
+  const key=$('cloudKey').value.trim();
+  if(!key)throw new Error('Pega la clave primero.');
+  await api('save_key',{key});
+  $('cloudKey').value='';          // no se queda en pantalla
+  await cloudState();
+  return 'Clave guardada. Ya puedes elegir un modelo de la nube.';
+});
+$('dropKey').onclick=()=>task('Quitando la clave…',async()=>{
+  await api('forget_key',{});
+  await cloudState();
+  return 'Clave quitada. ALPHA vuelve al modelo de este PC.';
+});
+
+// Donde piensa ALPHA. `brain` lo dice el servidor; hasta que conteste se va por
+// el prefijo, que no depende de la red.
+let brain=null;
+const isCloud=name=>brain?.cloud?.includes(name)??String(name).startsWith('claude-');
+// Lista para poder decirte lo que cuesta ANTES de elegirlo, no en la factura.
+const PRICE={'claude-haiku-5-5':'unos 0,20 $ al mes con tu uso',
+             'claude-sonnet-5-6':'unos 4 $ al mes con tu uso',
+             'claude-opus-5-6':'unos 8 $ al mes con tu uso'};
+
+// Si el modelo elegido puede pensar ahora mismo. Para la nube la pregunta es si
+// hay clave, no si Ollama lo tiene: preguntarle a la lista equivocada fue lo
+// que tuvo la vista rota sin que nadie lo viera.
+function ready(){
+  const name=$('model').value;
+  return isCloud(name)?!!brain?.cloud_ready:!!info?.models.includes(name);
+}
+
+function engineState(){
+  const name=$('model').value, cloud=isCloud(name), can=ready();
+  $('connect').classList.toggle('ready',can);
+  $('pull').hidden=cloud||!info?.online||can;
+  $('modelStatus').textContent=can?$('model').selectedOptions[0].text+(cloud?' · nube':' local'):
+    cloud?'Falta la clave':info?.online?'Configurar IA':'IA sin verificar';
+  eyesState();
+  $('greeting').textContent=can?'Escríbeme una pregunta o usa una herramienta del proyecto.':
+    'Las herramientas locales están disponibles. Revisa la conversación en Equipo.';
+  $('brainNote').textContent=cloud
+    ?'Piensa en la nube: razona mucho mejor y se paga por uso. Si te quedas sin internet, ALPHA cae al modelo de este PC y te lo dice.'
+    :'La descarga necesita internet. Después, ALPHA consulta el modelo en este equipo.';
+  $('engineInfo').textContent=cloud
+    ?(can?'Listo. '+(PRICE[name]||'Se paga por uso.'):'Elegido, pero falta la clave: ponla aquí abajo.')
+    :!info?'Pulsa Actualizar para comprobar los modelos instalados.'
+    :!info.online?'No se pudo consultar la lista de modelos. Revisa Ollama y pulsa Actualizar. ['+info.model_error+']'
+    :can?'Modelo disponible. Ya puedes conversar en Asistente.':'Ollama está abierto. Descarga el modelo seleccionado para comenzar.';
+}
+// Al cambiar se GUARDA. Si no, al cerrar ALPHA volverias al modelo del PC sin
+// enterarte y creerias que la nube va cuando no la esta usando.
+$('model').onchange=async()=>{
+  engineState();
+  try{await api('save_brain',{model:$('model').value});}catch(e){notice(e.message,true);}
+};
 async function refresh(){
   $('pull').hidden=true;
   $('report').disabled=true;
@@ -977,7 +1041,11 @@ async function refresh(){
     const dt=document.createElement('dt'),dd=document.createElement('dd');
     dt.textContent=k;dd.textContent=v;specs.append(dt,dd);
   }
-  if(info.models.length&&!info.models.includes($('model').value))$('model').value=info.models[0];
+  // Solo se corrige una eleccion LOCAL que no este. Pisar una de nube aqui era
+  // perder lo elegido cada vez que refrescas, sin decir nada.
+  if(!isCloud($('model').value)&&info.models.length&&!info.models.includes($('model').value))
+    $('model').value=info.models[0];
+  await cloudState();
   $('audioInfo').textContent=info.audio===null?'No se pudo leer el estado de voz. Prueba Whisper directamente.':
     info.audio?'Instalación de voz detectada. Prueba Whisper sin encender el micrófono.':
      'Para dictar y transcribir, ejecuta ACTIVAR_AUDIO.cmd una vez en la carpeta de ALPHA. Después pulsa Actualizar.';

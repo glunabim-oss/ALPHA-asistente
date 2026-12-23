@@ -59,6 +59,9 @@ class Engines:
     pull_state: Callable[[], dict] = None   # Cómo va la descarga de un modelo.
     release: Callable[[], dict] = None      # Soltar la gráfica: la quieren tres cosas.
     quiet_voice: Callable[[], bool] = None  # Retirar la voz: son 3,5 GB de tarjeta.
+    brain_state: Callable[[], dict] = None  # Donde piensa: la nube o este PC.
+    save_key: Callable[[str], dict] = None  # La clave de la nube, al disco.
+    forget_key: Callable[[], dict] = None   # Quitarla: ALPHA vuelve al PC.
 
 
 class Assistant:
