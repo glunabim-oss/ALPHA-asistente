@@ -3,7 +3,8 @@
 ## En preparación
 
 - Conversación por voz: Conversar escucha, transcribe, responde y lee la respuesta en voz alta por turnos, sin pulsar nada entre frases. El contexto vive en memoria y se pierde al colgar; lo hablado no se ejecuta como orden ni se guarda en el proyecto, y la bitácora registra los turnos sin su texto.
-- Fuera el cálculo de ductos y las conversiones de unidades: la sección Ductos, el comando /ducto, su motor y el lector de números dictados. No se pidieron nunca. Siguen en el historial de git si alguna vez hacen falta.
+- Fuera el cálculo de ductos: la sección Ductos, el comando /ducto y su motor. Venía de la entrega 0.1.0 y se retira por decisión de alcance, no por un error: ALPHA va hacia un asistente, no hacia una calculadora con pestañas. Sigue en el historial de git si alguna vez hace falta.
+- Fuera también las conversiones de unidades y el lector de números dictados, que se habían añadido sin pedirlos.
 - ALPHA ejecuta órdenes dictadas: apuntar una nota, leer las notas, decir o cambiar el proyecto abierto, repetir lo último y enumerar lo que entiende. Las reconoce una lista fija de reglas, no el modelo, y lo que el modelo conteste nunca se ejecuta. Borrar y cerrar no se aceptan dictados. La bitácora anota qué orden se ejecutó, nunca su texto. Ver docs/ORDENES_DE_VOZ.md.
 - Pausar silencia el micrófono sin terminar la conversación, Saltar respuesta corta la lectura y vuelve a escuchar, y Cerrar ALPHA funciona en plena conversación. Un fallo a mitad dice en qué etapa fue y espera a Reanudar en lugar de tirar la sesión. La bitácora acredita si cada respuesta llegó a sonar o se cortó.
 
