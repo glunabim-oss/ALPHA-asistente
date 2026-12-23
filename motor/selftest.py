@@ -99,13 +99,28 @@ def check_media_keys():
 
 
 def check_hotkey():
-    """Que la tecla se pueda poner. Es lo unico que nunca se ha ejecutado."""
-    from .hotkey import DEFAULT, listen, state, stop
-    try:
-        ok = listen(lambda: None, DEFAULT)
-        return ok, state().get("why") or ("puesta: " + state().get("combo", ""))
-    finally:
-        stop()
+    """Que la tecla se pueda poner, y cual queda libre.
+
+    En MOONBIM la de fabrica estaba cogida por otro programa y el informe lo
+    dejaba ahi: un callejon. Hay otras tres, asi que se prueban todas y se dice
+    cual esta libre, que es lo unico que se puede hacer al respecto.
+    """
+    from .hotkey import COMBOS, DEFAULT, listen, said, stop
+    libres, cogidas = [], []
+    # La de fabrica primero: si esa va, no hace falta molestar a las demas.
+    for combo in [DEFAULT] + [k for k in COMBOS if k != DEFAULT]:
+        try:
+            puesta = listen(lambda: None, combo)
+        finally:
+            stop()
+        (libres if puesta else cogidas).append(said(combo))
+        if puesta and combo == DEFAULT:
+            return True, "puesta: " + said(DEFAULT)
+    if not libres:
+        return False, ("Las cuatro combinaciones estan cogidas por otros "
+                       "programas: " + ", ".join(cogidas))
+    return False, (said(DEFAULT) + " ya la usa otro programa. Libres: "
+                   + ", ".join(libres) + ". Elige una en Equipo.")
 
 
 # ───── El oido, la voz y el motor ─────────────────────────────────────
@@ -134,13 +149,26 @@ def check_voice_installed():
 
 
 def check_voice_speaks():
-    """Dice una frase de verdad. Si esto va, el F5 no vuelve."""
+    """Dice una frase de verdad. Si esto va, el F5 no vuelve.
+
+    En MOONBIM esto fallo con «No ha salido audio.» y 63,6 segundos. El motivo:
+    la frase se paso del plazo porque la grafica estaba llena -Ollama, el oido y
+    el modelo de vista- y la voz cayo al procesador. El informe no lo decia, asi
+    que ahora dice donde quedo cargada y que la tarjeta puede ser la culpa.
+    """
     from .voice import say, speak_state
     out = say("Comprobando la voz de ALPHA.")
     if not out:
-        return False, speak_state().get("why") or "No ha salido audio."
+        state = speak_state()
+        why = state.get("why") or "No ha salido audio."
+        if state.get("where"):
+            why += f" Quedo cargada en {state['where']}."
+        return False, why
     where = out.get("where") or "?"
-    return True, f"en {where}, {round(out.get('seconds', 0), 1)} s de audio"
+    said = f"en {where}, {round(out.get('seconds', 0), 1)} s de audio"
+    if where != "cuda":
+        said += " — en el procesador cada frase tarda mucho"
+    return True, said
 
 
 def check_engine():

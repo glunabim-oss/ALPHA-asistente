@@ -500,7 +500,13 @@ def _run(data: bytes, mode: str) -> str:
 
 TALK = {"process": None, "where": "", "why": ""}
 WAIT = 90          # Lo que se le da para cargar el modelo.
-PHRASE = 60        # Lo que se le da por frase.
+# Lo que se le da por frase. Estuvo en 60 y era poco: en MOONBIM, con Ollama y
+# el modelo de vista ocupando la grafica, una frase tardo mas de eso y ALPHA
+# mato el motor a mitad. Una frase en el procesador son decenas de segundos, y
+# con la tarjeta llena la voz cae al procesador sin avisar. Tres minutos no es
+# una espera que nadie aguante mirando: es el plazo a partir del cual se da por
+# muerto el motor. Quien espera de verdad ya tiene la voz del navegador.
+PHRASE = 180
 
 
 def speak_ready():
@@ -631,13 +637,19 @@ def say(text):
     if not said:
         TALK.update(process=None,
                     why=("El motor de voz ha tardado mas de " + str(PHRASE)
-                         + " segundos en decir una frase."
-                         if TALK["where"] == "cpu" else
-                         "El motor de voz ha dejado de contestar."))
+                         + " segundos en decir una frase, hablando en "
+                         + (TALK["where"] or "?")
+                         + ". Suelta la grafica en Equipo y vuelve a hablar."))
         return None
     try:
         answer = json.loads(said)
     except ValueError:
+        # El motor siempre contesta JSON, asi que esto es algo que no es suyo:
+        # una biblioteca que escribe por donde no debe, o media linea de un
+        # proceso al que se mato a mitad. Hasta ahora se devolvia None sin
+        # apuntar nada, y el informe decia "No ha salido audio." sin mas.
+        TALK["why"] = ("El motor de voz ha contestado algo que no entiendo: "
+                       + " ".join(said.split())[:120])
         return None
     if not answer.get("ok"):
         TALK["why"] = "Esa frase no ha salido (" + str(answer.get("why", "?")) + ")."

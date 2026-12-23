@@ -11,6 +11,7 @@ import io
 import time
 import threading
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 from motor import voice
@@ -339,3 +340,75 @@ class WarmTests(unittest.TestCase):
             with mock.patch.object(voice, "start_speaking", arrancado.set):
                 voice.warm_voice()
         self.assertTrue(arrancado.wait(2), "no llegó a arrancar la voz")
+
+
+class NoSilentFailureTests(unittest.TestCase):
+    """Ningún fallo al hablar puede quedarse sin motivo.
+
+    En MOONBIM el informe dijo «No ha salido audio.» y nada más: el único
+    camino de `say()` que devolvía None sin apuntar por qué. El dato que
+    faltaba —63,6 segundos— estaba en el JSON, no en el mensaje.
+    """
+
+    def setUp(self):
+        voice.TALK.update(process=None, where="", why="")
+        self.addCleanup(voice.TALK.update, process=None, where="", why="")
+
+    def _engine(self, answers):
+        """Un motor de mentira que contesta lo que se le diga."""
+        class Fake:
+            def __init__(self):
+                self.lines = list(answers)
+                self.stdin = SimpleNamespace(write=lambda text: None,
+                                             flush=lambda: None)
+                self.stdout = SimpleNamespace(readline=self._next)
+                self.stderr = SimpleNamespace(readline=lambda: "",
+                                              read=lambda: "",
+                                              __iter__=lambda s: iter(()))
+
+            def _next(inner):
+                return inner.lines.pop(0) if inner.lines else ""
+
+            def poll(self):
+                return None
+
+            def kill(self):
+                pass
+
+        return Fake()
+
+    def test_something_that_is_not_json_says_what_came_back(self):
+        # Una biblioteca que escribe por donde no debe, o media línea de un
+        # proceso al que se mató a mitad.
+        voice.TALK.update(process=self._engine(["loaded PerthNet at step 250000\n"]),
+                          where="cuda")
+        self.assertIsNone(voice.say("hola"))
+        why = voice.TALK["why"]
+        self.assertTrue(why, "se perdió el motivo")
+        self.assertIn("PerthNet", why, "no dice qué llegó")
+
+    def test_an_engine_that_goes_quiet_says_how_long_it_waited(self):
+        voice.TALK.update(process=self._engine([]), where="cpu")
+        self.assertIsNone(voice.say("hola"))
+        self.assertIn(str(voice.PHRASE), voice.TALK["why"])
+        self.assertIn("cpu", voice.TALK["why"], "no dice dónde hablaba")
+
+    def test_a_phrase_gets_longer_than_a_minute(self):
+        # Estuvo en 60 y en MOONBIM una frase tardó 63,6: con la gráfica llena
+        # la voz cae al procesador, donde una frase son decenas de segundos.
+        self.assertGreaterEqual(voice.PHRASE, 120)
+
+    def test_every_way_of_failing_leaves_a_reason(self):
+        """Recorre el código: ningún `return None` sin apuntar el motivo."""
+        import re
+        from pathlib import Path
+        source = Path(voice.__file__).read_text(encoding="utf-8")
+        cuerpo = source[source.index("def say("):source.index("def stop_speaking(")]
+        # Vale apuntarlo aqui, o delegar en start_speaking(), que apunta el
+        # suyo en cada salida y tiene sus propias pruebas. Y una frase vacia no
+        # es un fallo: no hay nada que explicar.
+        excusas = r'TALK\[.why.\]|why=|start_speaking\(\)|not text'
+        for trozo in cuerpo.split("return None")[:-1]:
+            ultimas = [line for line in trozo.splitlines()[-12:] if line.strip()]
+            self.assertTrue(any(re.search(excusas, line) for line in ultimas),
+                            "un return None sin motivo tras:\n" + "\n".join(ultimas[-4:]))

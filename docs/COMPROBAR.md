@@ -86,3 +86,36 @@ es perfectamente aceptable para un CI, así que se queda como está.
 
 Lo que un Windows de GitHub **no** tiene: gráfica, micrófono y Ollama. Por eso
 las dos cosas se complementan y ninguna sustituye a la otra.
+
+
+## La primera pasada en MOONBIM
+
+23 de diciembre, 20:58 UTC. **10 de 12.**
+
+Lo que funcionó por primera vez, después de semanas sin poder probarlo:
+
+| | |
+|---|---|
+| Captura de pantalla | 135 KB |
+| Mirar la pantalla | leyó «Captura de pantalla, teclado, mensaje.» en 74,1 s |
+| Oído transcribiendo | **en cuda** |
+| El modelo contesta | 0,2 s |
+
+Los dos fallos, y lo que enseñaron:
+
+**«Voz natural hablando: No ha salido audio.» — 63,6 segundos.** El plazo por
+frase estaba en 60. Con Ollama, el oído y el modelo de vista ocupando la
+gráfica, la voz cayó al procesador, donde una frase son decenas de segundos, y
+ALPHA mató el motor a mitad. El dato que lo explicaba —los 63,6 segundos—
+estaba en el JSON y no en el mensaje.
+
+Peor: el motivo se perdió entero. `say()` tenía **un camino que devolvía «nada»
+sin apuntar por qué**, justo el que tocó. Por eso el informe decía «No ha salido
+audio.» y punto. Ahora el plazo son 180 segundos, cada salida apunta su motivo,
+y el informe dice dónde quedó cargada la voz.
+
+**«Tecla de llamada: Esa combinación ya la usa otro programa.»** Cierto, y un
+callejón: hay otras tres y el informe no las probaba. Ahora las prueba todas y
+dice cuál está libre.
+
+Las dos son la misma lección: **un fallo sin motivo no es un diagnóstico.**
