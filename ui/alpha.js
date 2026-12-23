@@ -349,7 +349,13 @@ $('freeGpu').onclick=async()=>{
 // Caer en la voz de Windows sin decirlo es lo peor: suena a robot y parece que
 // ALPHA es así. Si la natural no está puesta, que se vea y se diga qué ejecutar.
 function voiceWords(out){
-  if(out.installed&&out.alive)return 'Natural, cargada y lista.';
+  // Donde corre importa tanto como si esta: en el procesador una frase tarda
+  // decenas de segundos, y eso no es «funciona», es «funciona y no se usa».
+  const donde=out.where==='cuda'?' Va en la gráfica.'
+            :out.where==='cpu'?' Va en el procesador, así que cada frase tarda '
+                              +'bastante. Suelta la gráfica en la tarjeta de arriba '
+                              +'y vuelve a hablar para que la coja.':'';
+  if(out.installed&&out.alive)return 'Natural, cargada y lista.'+donde;
   if(out.installed)return 'Natural instalada; se carga en la primera frase.';
   // El motivo solo si dice algo que la frase no diga ya: «(La voz natural no
   // está instalada.)» detrás de «ejecuta ACTIVAR_VOZ_NATURAL.cmd» es ruido.
