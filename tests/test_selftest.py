@@ -99,3 +99,39 @@ class ReportTests(unittest.TestCase):
         row = selftest.Check("va", True, "x" * 900, 1.26).as_dict()
         self.assertEqual(row["segundos"], 1.3)
         self.assertLessEqual(len(row["detalle"]), 400)
+
+
+class RoomOnCardTests(unittest.TestCase):
+    """Que la tarjeta tenga sitio se dice ANTES de pedirle a la voz que hable.
+
+    En MOONBIM la comprobación llenaba la gráfica y luego probaba la voz: cayó
+    al procesador y salió como un fallo de la voz. El orden importa, porque un
+    aviso después del fallo no es un aviso.
+    """
+
+    def test_it_is_checked_before_the_voice_speaks(self):
+        names = [name for name, _ in selftest.CHECKS]
+        self.assertLess(names.index("Sitio en la grafica"),
+                        names.index("Voz natural hablando"))
+
+    def test_a_full_card_says_what_to_do(self):
+        with mock.patch("motor.hardware.card",
+                        return_value={"name": "RTX 3060", "total": 12.0, "free": 0.7}):
+            ok, why = selftest.check_room_on_card()
+        self.assertFalse(ok)
+        self.assertIn("0.7", why)
+        self.assertIn("Suelta la grafica", why)
+
+    def test_an_empty_card_is_fine(self):
+        with mock.patch("motor.hardware.card",
+                        return_value={"name": "RTX 3060", "total": 12.0, "free": 6.9}):
+            ok, why = selftest.check_room_on_card()
+        self.assertTrue(ok)
+        self.assertIn("6.9", why)
+
+    def test_without_an_nvidia_card_it_is_not_a_failure(self):
+        # Un PC sin NVIDIA no está roto: la voz va en el procesador y ya.
+        with mock.patch("motor.hardware.card", return_value=None):
+            ok, why = selftest.check_room_on_card()
+        self.assertTrue(ok)
+        self.assertIn("procesador", why)

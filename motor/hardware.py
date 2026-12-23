@@ -29,7 +29,14 @@ def memory():
     return f"{info.total / 2**30:.1f} GB · {info.free / 2**30:.1f} GB disponibles"
 
 
-def graphics():
+def card():
+    """La tarjeta: {"name", "total", "free"} en GB, o None si no hay NVIDIA.
+
+    Existe porque `graphics()` devuelve una frase para leer, y hay quien
+    necesita el número: la voz pide unos 3,5 GB y cae al procesador si no los
+    encuentra. En MOONBIM eso hizo fallar la comprobación de la voz sin que
+    nada dijera que la tarjeta estaba llena.
+    """
     # Solo usar ubicaciones conocidas. Evitar búsquedas en el directorio actual.
     for key, name in (("SystemRoot", "System32/nvidia-smi.exe"),
                       ("ProgramFiles", "NVIDIA Corporation/NVSMI/nvidia-smi.exe")):
@@ -45,10 +52,20 @@ def graphics():
                 capture_output=True, text=True, timeout=6, check=True,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             gpu, total, free = proc.stdout.splitlines()[0].rsplit(",", 2)
-            return f"{gpu.strip()} · {int(total)/1024:.1f} GB · {int(free)/1024:.1f} GB libres"
+            return {"name": gpu.strip(), "total": int(total) / 1024,
+                    "free": int(free) / 1024}
         except (OSError, subprocess.SubprocessError, ValueError, IndexError):
             continue
     return None
+
+
+def graphics():
+    """La tarjeta en una frase, para leerla."""
+    got = card()
+    if not got:
+        return None
+    return (f"{got['name']} · {got['total']:.1f} GB · "
+            f"{got['free']:.1f} GB libres")
 
 
 def inspect_hardware():

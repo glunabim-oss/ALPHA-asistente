@@ -148,6 +148,32 @@ def check_voice_installed():
         "No esta. Ejecuta ACTIVAR_VOZ_NATURAL.cmd."
 
 
+# Lo que pide la voz para caber en la tarjeta. Sale de sus pesos -3,0 GB en
+# disco- mas lo que gasta al generar. Si no los encuentra, cae al procesador.
+VOICE_NEEDS = 3.5
+
+
+def check_room_on_card():
+    """Si cabe la voz en la tarjeta, antes de pedirle que hable.
+
+    En MOONBIM la comprobacion llenaba la grafica -Ollama, el oido, el modelo de
+    vista- y despues le pedia a la voz que hablara. En 12 GB no caben las cuatro
+    cosas a la vez, asi que la voz cayo al procesador y la comprobacion lo conto
+    como un fallo suyo. Ahora se dice antes, que es cuando sirve de algo.
+    """
+    from .hardware import card
+    got = card()
+    if not got:
+        return True, "sin tarjeta NVIDIA: todo va en el procesador"
+    libre, total = got["free"], got["total"]
+    dicho = f"{libre:.1f} GB libres de {total:.1f}"
+    if libre >= VOICE_NEEDS:
+        return True, dicho
+    return False, (dicho + f". La voz pide unos {VOICE_NEEDS} y caera al "
+                   "procesador. Suelta la grafica en Equipo y vuelve a "
+                   "comprobar.")
+
+
 def check_voice_speaks():
     """Dice una frase de verdad. Si esto va, el F5 no vuelve.
 
@@ -223,6 +249,7 @@ CHECKS = (
     ("Tecla de llamada", check_hotkey),
     ("Oido instalado", check_ear_installed),
     ("Oido transcribiendo", check_ear_works),
+    ("Sitio en la grafica", check_room_on_card),
     ("Voz natural instalada", check_voice_installed),
     ("Voz natural hablando", check_voice_speaks),
     ("Ollama y modelos", check_engine),
