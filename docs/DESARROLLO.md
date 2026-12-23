@@ -52,3 +52,16 @@ gh api repos/<dueño>/<repo>/commits/<sha> --jq .sha
 
 Es la misma lección de toda esta semana: comprobar el efecto, no el mensaje de
 éxito. Un `git push` sin error dice que *un* remoto lo aceptó, no cuál.
+
+**Y volvió a pasar.** Arreglé `remote.origin.url` con `git remote set-url`,
+funcionaron cuatro subidas seguidas, y en la quinta `origin` había vuelto solo
+a apuntar al repositorio privado: el entorno de la sesión rehace los remotos de
+los repositorios que tiene adjuntos. Así que el nombre del remoto no es de
+fiar. Lo que se hace:
+
+```
+git push https://github.com/glunabim-oss/ALPHA-asistente HEAD:main
+gh api repos/glunabim-oss/ALPHA-asistente/commits/<sha> --jq .sha
+```
+
+La URL entera, y después la comprobación. Dos órdenes, siempre las dos.
