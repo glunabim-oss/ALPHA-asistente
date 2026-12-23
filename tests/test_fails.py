@@ -108,3 +108,51 @@ class NoFileIsOverwrittenTests(unittest.TestCase):
         import tests.test_blackbox as contrato
         self.assertIn("HTTP", (contrato.__doc__ or ""),
                       "test_blackbox.py es el contrato HTTP, no los fallos")
+
+
+class OneFileTests(unittest.TestCase):
+    """Dos botones para «mándame lo que ha pasado» obligan a acertar cuál.
+
+    El usuario mandó el otro: la bitácora, sin los motivos, y con 100 eventos
+    —tres minutos— en los que justamente no había fallado nada.
+    """
+
+    def _app(self):
+        import tempfile
+        from pathlib import Path
+        from motor.projects import Projects
+        from motor.services import Assistant, Engines
+        return Assistant(Projects(Path(tempfile.mkdtemp())),
+                         Engines(*([lambda *a, **k: {}] * 9)))
+
+    class FakeAudit:
+        def __init__(self, limit_seen):
+            self.limit_seen = limit_seen
+
+        def report(self, limit=100, exclude=None):
+            self.limit_seen.append(limit)
+            return {"verified": True, "count": 2682, "unfinished": [],
+                    "events": [{"action": "say", "phase": "OK"}]}
+
+    def test_the_log_travels_inside_the_report(self):
+        visto = []
+        out = self._app().blackbox(self.FakeAudit(visto))
+        self.assertEqual(out["bitacora"]["count"], 2682)
+
+    def test_it_asks_for_more_than_three_minutes_of_log(self):
+        visto = []
+        self._app().blackbox(self.FakeAudit(visto))
+        self.assertGreaterEqual(visto[0], 1000,
+                                "con 100 eventos lo que falla queda fuera")
+
+    def test_a_broken_log_does_not_break_the_report(self):
+        class Rota:
+            def report(self, **k):
+                raise RuntimeError("cadena rota")
+
+        out = self._app().blackbox(Rota())
+        self.assertIn("cadena rota", out["bitacora"]["error"])
+        self.assertIn("version", out, "el informe se cayó con la bitácora")
+
+    def test_without_a_log_the_report_still_works(self):
+        self.assertIn("fails", self._app().blackbox())

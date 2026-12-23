@@ -10,6 +10,10 @@ from typing import Callable
 from .agent import OUTSIDE_SKILLS, catalogue, check, think
 from .context import facts
 from . import VERSION
+
+# Cuantos eventos acompanan a un informe. Con 100 cabian tres minutos y lo
+# que fallaba quedaba fuera justo cuando se pedia el informe.
+BLACKBOX_EVENTS = 1200
 from .contracts import File, Problem
 from .conversation import SPOKEN
 from .document import word
@@ -326,7 +330,7 @@ class Assistant:
         return File(word(self.projects.open(d["id"])["project"]["name"], body,
                          title=KINDS[kind]["title"], note="Borrador"), DOCX)
 
-    def blackbox(self) -> dict:
+    def blackbox(self, audit=None) -> dict:
         """Todo lo que hace falta para entender un fallo, en un solo sitio.
 
         Sin nada de lo que el usuario escribe o dicta: la maquina, los motores,
@@ -348,6 +352,17 @@ class Assistant:
         except Exception as exc:                     # noqa: BLE001
             out["oido"] = {"error": str(exc)[:200]}
         out["equipo"].pop("path", None)              # Donde vive no hace falta.
+        # La bitacora va dentro: un solo archivo. Dos botones para «mandame lo
+        # que ha pasado» obligan a acertar cual, y el usuario mando el otro.
+        if audit is not None:
+            try:
+                report = audit.report(limit=BLACKBOX_EVENTS)
+                out["bitacora"] = {k: report[k] for k in
+                                   ("verified", "count", "unfinished")
+                                   if k in report}
+                out["bitacora"]["events"] = report.get("events", [])
+            except Exception as exc:                 # noqa: BLE001
+                out["bitacora"] = {"error": str(exc)[:200]}
         return out
 
     def release_gpu(self) -> dict:

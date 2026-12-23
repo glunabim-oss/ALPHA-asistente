@@ -298,3 +298,72 @@ class ShotReasonTests(unittest.TestCase):
                 with self.assertRaises(Problem) as caught:
                     control.screenshot(Path(tempfile.mkdtemp()))
         self.assertLess(len(str(caught.exception)), 300)
+
+
+class ShotCommandTests(unittest.TestCase):
+    """La captura no había funcionado nunca.
+
+    Iba con «-Command <guion> -args <ruta>», y con -Command PowerShell lee todo
+    lo que sigue como parte del guion: «-args» quedaba como una palabra suelta
+    en mitad de una expresión. $args solo existe con -File o en un bloque. El
+    fallo decía «Token '-args' inesperado» y nadie lo leía, porque el motivo se
+    tiraba.
+    """
+
+    def _run(self):
+        from motor import control
+        visto = {}
+
+        def espia(cmd, **k):
+            visto["cmd"] = cmd
+            visto["env"] = k.get("env") or {}
+            return type("R", (), {"returncode": 1, "stderr": b"x"})()
+
+        with mock.patch.object(control.sys, "platform", "win32"):
+            with mock.patch.object(control.subprocess, "run", espia):
+                try:
+                    control.screenshot(Path(tempfile.mkdtemp()))
+                except Exception:
+                    pass
+        return visto
+
+    def test_args_is_not_passed_to_powershell(self):
+        self.assertNotIn("-args", self._run()["cmd"])
+
+    def test_the_path_travels_in_the_environment(self):
+        visto = self._run()
+        self.assertTrue(visto["env"].get("ALPHA_SHOT", "").endswith(".png"))
+
+    def test_the_script_reads_it_from_there(self):
+        from motor import control
+        self.assertIn("$env:ALPHA_SHOT", control.SHOT)
+        self.assertNotIn("$args", control.SHOT)
+
+    def test_the_path_is_never_glued_to_the_script(self):
+        # Pegarla al texto la haría ejecutable: una carpeta con comillas
+        # bastaría para colar una orden.
+        visto = self._run()
+        guion = [part for part in visto["cmd"] if "CopyFromScreen" in part]
+        self.assertTrue(guion)
+        self.assertNotIn(".png", guion[0])
+
+    def test_powershell_is_asked_for_utf8(self):
+        # Sin esto sus quejas llegan en la página de códigos de la consola y
+        # se leen «Car?cter».
+        from motor import control
+        self.assertIn("OutputEncoding", control.SHOT)
+
+
+class ReasonEncodingTests(unittest.TestCase):
+
+    def test_a_complaint_in_the_console_codepage_is_readable(self):
+        from motor.control import _words
+        self.assertIn("línea", _words("En línea: 1".encode("cp1252")))
+
+    def test_utf8_still_reads(self):
+        from motor.control import _words
+        self.assertIn("Carácter", _words("Carácter: 350".encode("utf-8")))
+
+    def test_nothing_said_is_not_a_crash(self):
+        from motor.control import _words
+        self.assertEqual(_words(None), "")

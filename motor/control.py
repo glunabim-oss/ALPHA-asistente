@@ -9,6 +9,7 @@ unico que llega de fuera es CUAL de ellas y, como mucho, cuantas veces.
 """
 
 import ctypes
+import os
 import subprocess
 import sys
 import time
@@ -54,16 +55,44 @@ def lock():
 
 
 # PowerShell que guarda lo que hay en la pantalla. Va escrito aqui entero y no
-# admite nada de fuera: la ruta se le pasa como argumento, no pegada al texto.
+# admite nada de fuera: la ruta llega por una variable de entorno, no pegada al
+# texto ni como argumento.
+#
+# Iba con "-Command <guion> -args <ruta>" y eso NUNCA funciono: con -Command,
+# PowerShell lee todo lo que sigue como parte del guion, asi que "-args" era
+# una palabra suelta en mitad de una expresion. $args solo existe con -File o
+# en un bloque. El fallo decia «Token '-args' inesperado» y nadie lo leia,
+# porque el motivo se tiraba.
+#
+# La primera linea fuerza UTF-8 en la salida: sin ella, las quejas de
+# PowerShell llegan en la pagina de codigos de la consola y se leen «l?nea».
 SHOT = (
+    "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
     "Add-Type -AssemblyName System.Windows.Forms,System.Drawing;"
+    "$p=$env:ALPHA_SHOT;"
     "$b=[System.Windows.Forms.SystemInformation]::VirtualScreen;"
     "$i=New-Object System.Drawing.Bitmap $b.Width,$b.Height;"
     "$g=[System.Drawing.Graphics]::FromImage($i);"
     "$g.CopyFromScreen($b.Left,$b.Top,0,0,$i.Size);"
-    "$i.Save($args[0],[System.Drawing.Imaging.ImageFormat]::Png);"
+    "$i.Save($p,[System.Drawing.Imaging.ImageFormat]::Png);"
     "$g.Dispose();$i.Dispose()"
 )
+
+
+def _words(raw):
+    """Lo que dijo PowerShell, legible.
+
+    Con UTF-8 forzado basta con utf-8; pero una version vieja de PowerShell, o
+    un error de antes de esa primera linea, llega en la pagina de codigos de la
+    consola. Probar las dos es mas barato que leer «Car?cter».
+    """
+    raw = raw or b""
+    for how in ("utf-8", "cp1252", "latin-1"):
+        try:
+            return " ".join(raw.decode(how).split())
+        except UnicodeDecodeError:
+            continue
+    return " ".join(raw.decode("utf-8", "replace").split())
 
 
 def screenshot(folder: Path):
@@ -79,8 +108,8 @@ def screenshot(folder: Path):
     path = folder / time.strftime("pantalla-%Y%m%d-%H%M%S.png")
     try:
         done = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", SHOT,
-             "-args", str(path)],
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", SHOT],
+            env={**os.environ, "ALPHA_SHOT": str(path)},
             capture_output=True, timeout=30,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -88,7 +117,7 @@ def screenshot(folder: Path):
     if done.returncode != 0 or not path.is_file():
         # Sin el motivo, «no ha salido» no deja nada que mirar. PowerShell lo
         # dice en stderr y lo estabamos tirando.
-        said = (done.stderr or b"").decode("utf-8", "replace").strip()
+        said = _words(done.stderr)
         said = " ".join(said.split())[:200]
         raise Problem("La captura no ha salido." + (" " + said if said else
                       " PowerShell no ha dicho por qué."), "SHOT_FAILED", 502)

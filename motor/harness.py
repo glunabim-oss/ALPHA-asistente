@@ -170,7 +170,7 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         # Un solo archivo con todo lo que hace falta para entender un fallo:
         # la maquina, lo que esta cargado, la bitacora reciente y el motivo de
         # cada fallo. Antes habia que pedir capturas.
-        "blackbox": Tool((), lambda d, _: app.blackbox()),
+        "blackbox": Tool((), lambda d, _: app.blackbox(audit)),
         # Donde corre el modelo y en que se fue el tiempo de la ultima respuesta.
         # El oído va con el motor y no aparte: la pregunta que contesta esto es
         # «quién ocupa la gráfica», y el oído es uno de los tres inquilinos.

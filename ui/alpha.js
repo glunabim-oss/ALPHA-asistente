@@ -996,7 +996,6 @@ $('report').onclick=()=>task('Reuniendo lo que ha fallado…',async()=>{
              'ALPHA_Diagnostico.json');
     return 'Descargado lo del equipo; lo que ha fallado no se ha podido leer.';
   }
-  try{caja.bitacora=(await api('audit',{})).events?.slice(-40);}catch(e){}
   saveBlob(new Blob([JSON.stringify(caja,null,2)],{type:'application/json'}),
            'ALPHA_Diagnostico.json');
   const n=caja.fails?.length||0;
@@ -1103,9 +1102,13 @@ $('verifyAudit').onclick=()=>task('Verificando la bitácora local…',async()=>{
   }
 });
 $('auditDownload').onclick=()=>{
-  if(!auditSnapshot)return;
-  saveBlob(new Blob([JSON.stringify(auditSnapshot,null,2)],{type:'application/json'}),
-    'ALPHA_Bitacora_'+new Date().toISOString().replace(/\D/g,'').slice(0,14)+'.json');
+  // Manda a Equipo en vez de bajar media verdad. Este archivo llevaba la
+  // bitácora SIN los motivos, y es el que se acabó mandando cuando algo
+  // fallaba: dos botones obligan a acertar cuál.
+  page('device');
+  notice('Usa «Descargar diagnóstico», ahí arriba: lleva esto y además el '
+        +'motivo de cada fallo. Es el archivo que hay que mandar.');
+  $('report')?.focus();
 };
 
 function audioReady(){
