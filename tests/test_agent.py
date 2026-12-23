@@ -504,10 +504,15 @@ class CanDoTests(unittest.TestCase):
     """
 
     def test_it_lists_what_the_catalogue_really_has(self):
-        from motor.agent import can_do
+        # Antes esta prueba exigía que llegara el nombre «ver_pantalla». Eso
+        # era el fallo, no la regla: el modelo lo repetía tal cual. Lo que
+        # tiene que llegar es su frase, y para las dos del catálogo que se le
+        # pasan aquí, solo esas dos.
+        from motor.agent import PLAIN, can_do
         said = can_do({"ver_pantalla": None, "abrir": None})
-        self.assertIn("ver_pantalla", said)
-        self.assertIn("abrir", said)
+        self.assertIn(PLAIN["ver_pantalla"], said)
+        self.assertIn(PLAIN["abrir"], said)
+        self.assertNotIn(PLAIN["buscar"], said, "se coló una que no se le pasó")
 
     def test_it_says_to_answer_yes_and_do_it(self):
         from motor.agent import can_do
@@ -530,5 +535,54 @@ class CanDoTests(unittest.TestCase):
         skills = catalogue(FakeProjects(), FakeMemory(),
                            {"resolve": None, "open": None})
         said = can_do(skills)
+        from motor.agent import PLAIN
         for name in ("ver_pantalla", "abrir", "buscar"):
-            self.assertIn(name, said)
+            self.assertIn(PLAIN[name], said)
+
+
+class PlainWordsTests(unittest.TestCase):
+    """Lo que ALPHA sabe hacer, dicho en palabras y no en nombres de protocolo.
+
+    `ver_pantalla` y `quitar_pendiente` son nombres para la llamada; leídos en
+    una frase suenan a jerga, y el modelo los repetía tal cual cuando se le
+    preguntaba qué sabe hacer.
+    """
+
+    def _skills(self):
+        from motor.agent import catalogue
+
+        class Cualquiera:
+            def __getattr__(self, name):
+                return lambda *a, **k: {}
+
+        return catalogue(Cualquiera(), Cualquiera(), Cualquiera(), Cualquiera())
+
+    def test_every_tool_has_its_phrase(self):
+        # Lo que impide que esto se quede viejo en silencio: una herramienta
+        # nueva sin frase hace fallar esta prueba, no pasar desapercibida.
+        from motor.agent import PLAIN
+        faltan = sorted(set(self._skills()) - set(PLAIN))
+        self.assertEqual(faltan, [], "herramientas sin frase: %s" % faltan)
+
+    def test_there_are_no_phrases_left_over(self):
+        # Una frase de una herramienta que ya no existe es una promesa falsa.
+        from motor.agent import PLAIN
+        sobran = sorted(set(PLAIN) - set(self._skills()))
+        self.assertEqual(sobran, [], "frases de herramientas que no existen: %s" % sobran)
+
+    def test_the_protocol_names_do_not_reach_the_model(self):
+        from motor.agent import can_do
+        said = can_do(self._skills())
+        for jerga in ("ver_pantalla", "quitar_pendiente", "borrar_proyecto"):
+            self.assertNotIn(jerga, said)
+
+    def test_each_capability_reads_as_one_piece(self):
+        # Con comas dentro de las frases Y entre ellas, la lista es una sopa.
+        from motor.agent import PLAIN
+        for name, frase in PLAIN.items():
+            self.assertNotIn(",", frase, "«%s» lleva una coma dentro" % name)
+
+    def test_a_tool_without_a_phrase_still_shows_up(self):
+        # Que suene raro es mejor que que ALPHA crea que no sabe hacerlo.
+        from motor.agent import can_do
+        self.assertIn("inventada", can_do({"inventada": None}))

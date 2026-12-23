@@ -227,6 +227,33 @@ Como hablas:
 {facts}""")
 
 
+# Como se dice cada herramienta en voz alta. Los nombres del catalogo son para
+# el protocolo -ver_pantalla, quitar_pendiente- y leidos en una frase suenan a
+# jerga; el modelo los repetia tal cual cuando se le preguntaba que sabe hacer.
+#
+# Van aparte y no como un campo mas de Skill porque las catorce se construyen
+# por posicion: un campo nuevo en medio les cambiaria el sentido a todas a la
+# vez, que es el fallo que ya me comi con Engines. Una prueba exige que haya
+# exactamente una frase por herramienta, ni de mas ni de menos, asi que esto no
+# puede quedarse viejo en silencio.
+PLAIN = {
+    "abrir": "abrir programas y carpetas de este PC",
+    "agenda": "decirte que tienes para hoy o esta semana",
+    "apuntar": "tomar apuntes en el proyecto abierto",
+    "borrar_proyecto": "borrar un proyecto entero (te pregunta antes)",
+    "buscar": "buscar en todo lo que tienes guardado",
+    "mandar": "subir el volumen y manejar la musica",
+    "pendientes": "decirte lo que queda por hacer",
+    "proyectos": "decirte que proyectos tienes",
+    "quitar_pendiente": "quitar un pendiente (te pregunta antes)",
+    "recordar": "apuntar algo pendiente con su fecha",
+    "redactar": "escribir un correo o una carta",
+    "tiempo": "mirar el tiempo que hace",
+    "ver_pantalla": "mirar tu pantalla y decirte que hay",
+    "wikipedia": "buscar algo en Wikipedia",
+}
+
+
 def can_do(skills) -> str:
     """Lo que ALPHA sabe hacer, en una linea, sacado del catalogo de verdad.
 
@@ -237,7 +264,11 @@ def can_do(skills) -> str:
     escribirlo a mano es lo que impide que la lista mienta cuando cambien las
     herramientas.
     """
-    return ("Puedes, de verdad y ahora mismo: " + ", ".join(sorted(skills)) + ". "
+    # En palabras, no con los nombres del protocolo. Una herramienta sin frase
+    # sale por su nombre antes que desaparecer de la lista: que suene raro es
+    # mejor que que ALPHA crea que no sabe hacerlo.
+    dicho = sorted(PLAIN.get(name, name) for name in skills)
+    return ("Puedes, de verdad y ahora mismo: " + "; ".join(dicho) + ". "
             "Si te preguntan si puedes algo de eso, la respuesta es que si, "
             "y lo haces en vez de describirlo.")
 
