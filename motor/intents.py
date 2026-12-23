@@ -8,7 +8,7 @@ import re
 import unicodedata
 
 # «un» y «una» faltan a propósito: casi siempre son artículos, y colarlos como
-# el número 1 corre todos los valores de una orden («un ducto de 1395…»).
+# el número 1 corre todos los valores de una orden («un caudal de 500 CFM»).
 UNITS = {"cero": 0, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6,
          "siete": 7, "ocho": 8, "nueve": 9, "diez": 10, "once": 11, "doce": 12, "trece": 13,
          "catorce": 14, "quince": 15, "dieciseis": 16, "diecisiete": 17, "dieciocho": 18,

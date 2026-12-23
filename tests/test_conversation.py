@@ -85,8 +85,9 @@ class ConversationTests(unittest.TestCase):
         self.assertFalse(self.talk.active)
 
     def test_what_is_said_is_never_executed_as_a_command(self):
-        turn(self.talk, "/ducto 1395 300 300")
-        self.assertIn("/ducto 1395 300 300", self.model.prompts[-1])
+        """Decir un comando de texto no lo ejecuta: se responde hablando."""
+        turn(self.talk, "/nota RESPUESTA_PRIVADA")
+        self.assertIn("/nota RESPUESTA_PRIVADA", self.model.prompts[-1])
         self.assertEqual(len(self.model.prompts), 1)
 
     def test_speech_that_says_nothing_is_refused(self):
