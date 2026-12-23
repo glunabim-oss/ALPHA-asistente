@@ -10,7 +10,9 @@ negra de latidos.
 
 import shutil
 import tempfile
+import threading
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from motor import hotkey
@@ -44,13 +46,39 @@ class RegisterTests(unittest.TestCase):
     def setUp(self):
         self.addCleanup(hotkey.STATE.update, dict(hotkey.STATE))
 
-    def test_outside_windows_it_says_so_instead_of_pretending(self):
+    def test_a_thread_that_never_registers_is_not_taken_as_good(self):
         # Esto fue un fallo de verdad: daba por buena la falta de queja y decía
         # que la tecla estaba puesta cuando el hilo se había caído antes de
         # llegar a registrarla.
-        self.assertFalse(hotkey.listen(lambda: None))
+        #
+        # Antes esta prueba llamaba a listen() a pelo y daba por hecho que
+        # estábamos fuera de Windows. En un Windows de verdad la tecla SÍ se
+        # registra, así que solo pasaba por el sistema en el que corría. Ahora
+        # se finge el hilo que no llega a registrar, y la regla se comprueba en
+        # cualquier sistema.
+        def nunca_registra(mods, key, on_press, ready, got):
+            ready.set()                    # Arranco, pero no registro.
+
+        with mock.patch.object(hotkey, "_loop", nunca_registra):
+            self.assertFalse(hotkey.listen(lambda: None))
         self.assertFalse(hotkey.state()["on"])
         self.assertTrue(hotkey.state()["why"], "se calló el motivo")
+
+    def test_a_thread_that_does_register_is_believed(self):
+        # El hilo se queda vivo, como el de verdad esperando mensajes: «on» mira
+        # si sigue en pie, no solo si listen() dijo que si.
+        suelta = threading.Event()
+        self.addCleanup(suelta.set)
+
+        def si_registra(mods, key, on_press, ready, got):
+            got.set()
+            ready.set()
+            suelta.wait(timeout=10)
+
+        with mock.patch.object(hotkey, "_loop", si_registra):
+            self.assertTrue(hotkey.listen(lambda: None))
+        self.assertTrue(hotkey.state()["on"])
+        self.addCleanup(hotkey.STATE.update, thread=None, id=0)
 
     def test_a_combo_it_does_not_know_is_refused(self):
         self.assertFalse(hotkey.listen(lambda: None, "ctrl+q"))

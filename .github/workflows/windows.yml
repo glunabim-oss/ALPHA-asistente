@@ -25,6 +25,11 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    # En Windows las pruebas tardan mucho mas: casi cien de ellas crean bases
+    # SQLite en carpetas temporales, y el antivirus del runner mira cada
+    # escritura. No es que se cuelguen. El limite esta para que un cuelgue de
+    # verdad falle en vez de correr durante horas.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -53,6 +58,7 @@ jobs:
 
   linux:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
