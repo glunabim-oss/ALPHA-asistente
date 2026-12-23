@@ -102,8 +102,12 @@ class WindowTests(unittest.TestCase):
         self.assertIsNotNone(other)
         other.close()
 
-    def test_without_windows_there_is_no_window_to_focus(self):
-        self.assertFalse(window.focus_existing_window())
+    def test_with_no_window_of_its_own_there_is_nothing_to_focus(self):
+        # EnumWindows recorre el escritorio de verdad. Aquí no se le deja: la
+        # regla es que si no encuentra la ventana de ALPHA, lo diga, y eso se
+        # comprueba igual sin tocar el escritorio de quien corre las pruebas.
+        with patch.object(window, "ctypes", SimpleNamespace()):
+            self.assertFalse(window.focus_existing_window())
 
     def test_the_startup_log_records_without_growing_without_limit(self):
         """Sin consola, inicio.log es lo unico que queda de un arranque."""
@@ -124,8 +128,43 @@ class WindowTests(unittest.TestCase):
         self.assertTrue(obstacle.is_file())
 
     def test_without_windows_there_is_no_console_nor_message_box(self):
-        self.assertFalse(window.has_console())
-        self.assertFalse(window.show_message("aviso de prueba"))
+        # NUNCA llamar a show_message de verdad: MessageBoxW es modal y espera a
+        # que alguien pulse Aceptar. Esta prueba colgó la primera pasada del CI
+        # en Windows durante media hora, y en MOONBIM habría abierto un cuadro
+        # de diálogo en mitad de las pruebas. Solo pasaba por correr en Linux,
+        # donde ctypes.windll no existe y la llamada se cae sola.
+        #
+        # Lo que de verdad se comprueba es la regla: que un aviso imposible se
+        # cuente como «no se pudo», no como un fallo de ALPHA.
+        with patch.object(window, "ctypes", SimpleNamespace()):
+            self.assertFalse(window.has_console())
+            self.assertFalse(window.show_message("aviso de prueba"))
+
+    def test_a_message_that_cannot_be_shown_is_not_a_crash(self):
+        class Rota:
+            class windll:
+                class user32:
+                    @staticmethod
+                    def MessageBoxW(*a):
+                        raise OSError("sin escritorio")
+
+        with patch.object(window, "ctypes", Rota):
+            self.assertFalse(window.show_message("aviso"))
+
+    def test_a_message_that_can_be_shown_says_so(self):
+        dicho = []
+
+        class Va:
+            class windll:
+                class user32:
+                    @staticmethod
+                    def MessageBoxW(parent, text, title, flags):
+                        dicho.append((text, title))
+                        return 1
+
+        with patch.object(window, "ctypes", Va):
+            self.assertTrue(window.show_message("se rompio algo"))
+        self.assertEqual(dicho, [("se rompio algo", "ALPHA")])
 
     def test_closing_the_window_respects_the_work_in_progress(self):
         harness, job = self.working_harness()

@@ -49,5 +49,20 @@ las rutas de Windows, los finales de línea de los `.cmd`.
 Windows cuenta doble contra los 2.000 gratis al mes; en uno público son
 ilimitados.
 
+### Lo que encontró en su primera pasada
+
+Dos pruebas que solo pasaban por correr en Linux:
+
+- `listen()` devuelve `False` fuera de Windows y `True` dentro. La prueba
+  afirmaba `False`, así que comprobaba el sistema operativo, no la regla.
+- **`show_message()` abre `MessageBoxW`, que es modal.** La prueba lo llamaba
+  de verdad: en Windows abrió un cuadro de diálogo y esperó media hora a que
+  alguien pulsara Aceptar. En Linux `ctypes.windll` no existe y la llamada se
+  cae sola, así que estaba en verde. En MOONBIM habría abierto un cuadro en
+  mitad de las pruebas.
+
+Lo mismo pasaba con `focus_existing_window()`, que recorre el escritorio de
+verdad con `EnumWindows`.
+
 Lo que un Windows de GitHub **no** tiene: gráfica, micrófono y Ollama. Por eso
 las dos cosas se complementan y ninguna sustituye a la otra.

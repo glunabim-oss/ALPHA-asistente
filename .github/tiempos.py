@@ -17,12 +17,38 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
+SLOW = 2.0                 # Segundos a partir de los cuales una prueba se nombra.
+
+
+class Slow(unittest.TextTestResult):
+    """Nombra la prueba que empieza y las que tardan.
+
+    Con el modulo como unidad mas pequena, una prueba lenta o colgada se
+    esconde entre las otras cincuenta del archivo.
+    """
+
+    def startTest(self, test):
+        self._began = time.monotonic()
+        super().startTest(test)
+
+    def stopTest(self, test):
+        seconds = time.monotonic() - getattr(self, "_began", time.monotonic())
+        if seconds >= SLOW:
+            print("           %6.1f s  %s" % (seconds, test.id()), flush=True)
+        super().stopTest(test)
+
+
 def main():
     sys.path.insert(0, str(ROOT))
     loader = unittest.TestLoader()
     rows, failed = [], 0
     for path in sorted((ROOT / "tests").glob("test_*.py")):
         name = "tests." + path.stem
+        # El nombre, ANTES de correrlo. Con el nombre despues, un modulo que se
+        # cuelga no sale en el registro y hay que deducir cual era por orden
+        # alfabetico. Me paso: era test_window, que abria un cuadro de dialogo
+        # modal y esperaba media hora a que alguien pulsara Aceptar.
+        print("  ...      %-34s" % name, flush=True)
         began = time.monotonic()
         try:
             suite = loader.loadTestsFromName(name)
@@ -30,8 +56,9 @@ def main():
             print("  NO CARGA %s: %s" % (name, exc), flush=True)
             failed += 1
             continue
-        result = unittest.TextTestRunner(verbosity=0, stream=open(
-            __import__("os").devnull, "w", encoding="utf-8")).run(suite)
+        result = unittest.TextTestRunner(
+            verbosity=0, resultclass=Slow,
+            stream=open(__import__("os").devnull, "w", encoding="utf-8")).run(suite)
         seconds = time.monotonic() - began
         rows.append((seconds, name, suite.countTestCases(),
                      len(result.failures) + len(result.errors)))
