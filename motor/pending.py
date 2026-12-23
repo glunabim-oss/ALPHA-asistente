@@ -127,6 +127,19 @@ def key_words(said: str) -> list[str]:
     return [word for word in said.lower().split() if word not in FILLER and len(word) > 1]
 
 
+def horizon(scope: str, today: date | None = None):
+    """Hasta qué día mira cada pregunta. None es «todo», sin fecha incluida.
+
+    «Esta semana» termina el domingo, no dentro de siete días: es lo que significa.
+    """
+    today = today or date.today()
+    if scope == "today":
+        return today
+    if scope == "week":
+        return today + timedelta(days=6 - today.weekday())
+    return None
+
+
 def spoken(when: str, today: date | None = None) -> str:
     """Cómo se dice una fecha en voz alta, en relación al día de hoy.
 

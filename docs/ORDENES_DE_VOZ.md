@@ -12,7 +12,8 @@ que cambia es que algunas frases hacen algo en el proyecto abierto.
 | «léeme las notas» | Lee las últimas ocho en voz alta | `notas` |
 | «qué apunté sobre el VEX-03» · «qué sé de Hidrotec» | Busca en las notas, las actas, lo pendiente y lo conversado de **todos** los proyectos, y dice de dónde sale cada pasaje | `buscado en lo guardado` |
 | «recuérdame llamar a Hidrotec el viernes» | Apunta algo por hacer, con fecha si la dijiste | `apuntado como pendiente` |
-| «qué tengo pendiente» · «qué tengo que hacer» | Lo lee, lo vencido primero | `lo que queda por hacer` |
+| «qué tengo pendiente» · «qué tengo que hacer» | Lo lee del proyecto abierto, lo vencido primero | `lo que queda por hacer` |
+| «qué tengo para hoy» · «qué tengo esta semana» · «todo lo que tengo pendiente» | Lo mismo pero de **todos** los proyectos, diciendo de cuál es cada cosa | `lo de hoy` |
 | «ya hice lo del seguro» · «ya llamé a Hidrotec» | Lo da por hecho, si no hay duda de cuál es | `dado por hecho` |
 | «en qué proyecto estoy» · «abre el proyecto Torre Norte» | Lo dice · cambia | `proyecto` |
 | «repite eso» | Vuelve a decir lo último | `repetido` |
@@ -62,6 +63,17 @@ De ahí salen dos distinciones que costaron encontrar:
   y se guarda sin fecha.
 - «Enviar el acta **antes del viernes**» sí es un plazo, y «la reunión **de mañana**»
   también. El «de» solo estorba delante de un día de la semana.
+
+**«Qué tengo pendiente» mira el proyecto abierto; «qué tengo para hoy» mira todos.** Es
+una distinción a propósito: trabajando dentro de un proyecto se pregunta por él, pero
+«¿qué tengo hoy?» no se pregunta por proyectos. La respuesta de todos dice siempre de
+cuál es cada cosa, porque «llamar a Hidrotec» no dice desde dónde hay que llamar. Lo
+vencido entra siempre: haber pasado de fecha no lo quita de en medio. Y «esta semana»
+termina el domingo, que es lo que significa, no dentro de siete días.
+
+**Al abrir, ALPHA lo dice sin que se lo pidas:** «Gabriel, tienes 2 cosas para hoy, y una
+pasada de fecha». Si no hay nada para hoy, no dice nada, y si el arranque falló manda el
+aviso del fallo, que no se puede tapar con la agenda.
 
 Darlo por hecho tiene su propio cuidado. «Ya hice lo del seguro» encuentra «pagar el
 seguro» comparando las palabras con peso, no la frase entera, porque nadie repite el

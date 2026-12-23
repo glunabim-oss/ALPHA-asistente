@@ -4,12 +4,12 @@ La regla que se prueba aquí una y otra vez: una fecha nunca se adivina.
 """
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from motor.actions import Actions
 from motor.contracts import Problem
-from motor.pending import due, key_words, spoken
+from motor.pending import due, horizon, key_words, spoken
 from motor.projects import Projects
 
 WEDNESDAY = date(2026, 12, 23)
@@ -145,9 +145,19 @@ class SpeakingTests(unittest.TestCase):
         self.assertIn("llamar a Hidrotec", listed["answer"])
         self.assertNotIn("\n", listed["answer"], "se lee en voz alta: una sola línea")
 
-    def test_something_overdue_is_said_first(self):
+    def test_something_overdue_says_so(self):
+        """Con uno solo basta su propia fecha; el resumen sobraría."""
         self.projects.add_pending(1, "pagar el seguro", "2020-01-01")
-        self.assertIn("pasó de fecha", self.run_("qué tengo pendiente")["answer"])
+        said = self.run_("qué tengo pendiente")["answer"]
+        self.assertIn("vencido desde", said)
+        self.assertNotIn("pasó de fecha", said)
+
+    def test_with_several_the_overdue_ones_are_counted_and_come_first(self):
+        self.projects.add_pending(1, "pagar el seguro", "2020-01-01")
+        self.run_("recuérdame llamar a Hidrotec")
+        said = self.run_("qué tengo pendiente")["answer"]
+        self.assertIn("Una ya pasó de fecha", said)
+        self.assertLess(said.index("seguro"), said.index("Hidrotec"))
 
     def test_it_is_given_as_done_by_what_you_call_it(self):
         """Nadie repite el pendiente tal cual lo apuntó."""
@@ -172,3 +182,54 @@ class SpeakingTests(unittest.TestCase):
         """«Recuérdame qué tengo pendiente» es una pregunta, no un pendiente llamado así."""
         self.assertEqual(self.run_("recuérdame qué tengo pendiente")["acted"], "ACT_PENDING")
         self.assertEqual(self.projects.pending(1)["pending"], [])
+
+
+class AgendaTests(unittest.TestCase):
+    """«Qué tengo para hoy» no es de un proyecto: es de todos."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.projects = Projects(Path(self.folder.name))
+        self.actions = Actions(self.projects)
+        self.tower = self.projects.create("Torre Norte")["project"]["id"]
+        today = date.today()
+        self.projects.add_pending(1, "pagar el seguro",
+                                  (today - timedelta(days=3)).isoformat())
+        self.projects.add_pending(self.tower, "llamar a Hidrotec", today.isoformat())
+        self.projects.add_pending(self.tower, "revisar el VEX-03",
+                                  (today + timedelta(days=90)).isoformat())
+        self.projects.add_pending(self.tower, "terminar el informe")
+
+    def test_today_includes_what_already_passed(self):
+        """Haber vencido no lo quita de en medio: sigue siendo de hoy, y antes."""
+        rows = self.projects.agenda("today")["agenda"]
+        self.assertEqual([row["text"] for row in rows], ["pagar el seguro", "llamar a Hidrotec"])
+
+    def test_the_week_ends_on_sunday(self):
+        monday = date(2026, 12, 21)
+        self.assertEqual(horizon("week", monday), date(2026, 12, 27))
+        self.assertEqual(horizon("week", date(2026, 12, 27)), date(2026, 12, 27))
+
+    def test_everything_includes_what_has_no_date(self):
+        rows = self.projects.agenda("all")["agenda"]
+        self.assertEqual(len(rows), 4)
+        self.assertIn("terminar el informe", [row["text"] for row in rows])
+
+    def test_it_says_which_project_each_one_is_from(self):
+        """Sin el proyecto, «llamar a Hidrotec» no dice desde dónde hay que llamar."""
+        said = self.actions.run(1, "qué tengo para hoy")
+        self.assertEqual(said["acted"], "ACT_AGENDA")
+        self.assertIn("En Torre Norte, llamar a Hidrotec", said["answer"])
+        self.assertIn("En Personal, pagar el seguro", said["answer"])
+
+    def test_asking_for_this_project_is_still_asking_for_this_project(self):
+        """«Qué tengo pendiente» mira el abierto; «qué tengo para hoy», todos."""
+        here = self.actions.run(1, "qué tengo pendiente")
+        self.assertEqual(here["acted"], "ACT_PENDING")
+        self.assertNotIn("Hidrotec", here["answer"])
+
+    def test_nothing_for_today_is_said_plainly(self):
+        empty = Projects(Path(self.folder.name) / "otra")
+        self.assertEqual(Actions(empty).run(1, "qué tengo para hoy")["answer"],
+                         "Para hoy no tienes nada.")

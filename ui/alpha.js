@@ -100,6 +100,15 @@ function message(speaker,body,stamp,mark){
   el.append(who,document.createTextNode(body));$('thread').append(el);$('welcome').hidden=true;
   $('chatlog').scrollTop=$('chatlog').scrollHeight;
 }
+function greet(name,rows){
+  // Al abrir, lo primero es lo de hoy. Si no hay nada, ALPHA no dice nada.
+  if(!rows.length)return;
+  const late=rows.filter(r=>r.late).length;
+  const what=rows.length===1?'una cosa':rows.length+' cosas';
+  notice((name?name+', t':'T')+'ienes '+what+' para hoy'
+    +(late?(late===1?', y una pasada de fecha':', y '+late+' pasadas de fecha'):'')
+    +'.   Las ves en Memoria.',false,0);
+}
 function pendingView(rows){
   if(!$('pendingList'))return;
   $('pendingList').replaceChildren(...rows.map(row=>{
@@ -167,14 +176,14 @@ $('composer').onsubmit=async e=>{
   if(!q.startsWith('/')&&!info?.models.includes($('model').value)){
     page('device');notice('Para conversar, activa el modelo local. Tu mensaje queda en el Asistente.',true);return;
   }
+  const cmd=q.split(' ')[0].toLowerCase();
   await task('Procesando en este equipo…',async()=>{
     const response=await api('chat',{id:current.id,model:$('model').value,question:q});
     $('query').value='';
     if(response.pending)pendingView(response.pending);
     if(response.kept===false){
       // Una búsqueda no se guarda, así que recargar el hilo la borraría de la vista.
-      message('Tú',q,clock());message('ALPHA',response.answer,clock(),
-        q.toLowerCase().startsWith('/pendientes')?'lo que queda por hacer':'buscado en lo guardado');
+      message('Tú',q,clock());message('ALPHA',response.answer,clock(),MARKS[cmd]||'consultado');
     }else show(await api('open',{id:current.id}));
     $('responseTime').textContent=response.elapsed?$('model').value+' · '+response.elapsed+' s':'Herramienta local';
   });
@@ -342,8 +351,11 @@ function stampText(s){return s.replace(/^\[\d\d:\d\d:\d\d\]\s*/gm,'').replace(/\
 /* Conversacion por voz. El turno de palabra vive en talk.js; aqui estan el
    microfono, la voz del sistema y la pantalla. Nada de esto se guarda. */
 // Lo que ALPHA hizo, para que se vea en la conversación y no solo se oiga.
+// Qué se escribe junto a una respuesta que ALPHA no guarda: dice de dónde salió.
+const MARKS={'/busca':'buscado en lo guardado','/pendientes':'lo que queda por hacer',
+  '/hoy':'lo de hoy','/semana':'esta semana'};
 const ACTED={ACT_NOTE:'nota guardada',ACT_NOTES:'notas',ACT_PROJECT:'proyecto',
-  ACT_HELP:'qué sé hacer',ACT_REPEAT:'repetido',ACT_REMIND:'apuntado como pendiente',ACT_PENDING:'lo que queda por hacer',ACT_DONE:'dado por hecho',ACT_SEARCH:'buscado en lo guardado',ACT_REFUSED:'no lo hago dictado'};
+  ACT_HELP:'qué sé hacer',ACT_REPEAT:'repetido',ACT_REMIND:'apuntado como pendiente',ACT_PENDING:'lo que queda por hacer',ACT_AGENDA:'lo de hoy',ACT_DONE:'dado por hecho',ACT_SEARCH:'buscado en lo guardado',ACT_REFUSED:'no lo hago dictado'};
 const STATES={escuchando:'Te escucho…',transcribiendo:'Entendiendo lo que dijiste…',
   pensando:'ALPHA está pensando…',hablando:'ALPHA responde…',
   pausa:'En pausa · el micrófono está en silencio',reposo:''};
@@ -611,6 +623,7 @@ async function start(){
     $('ownerName').value=me.name;$('ownerAbout').value=me.about;
     if(me.name)$('ownerState').textContent='ALPHA ya sabe quién eres.';
     await refresh();busy(false);
+    greet(me.name,(await api('agenda',{scope:'today'})).agenda);
   }catch(e){busy(false);failure(e)}
 }
 start();

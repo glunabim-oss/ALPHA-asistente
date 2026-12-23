@@ -40,6 +40,7 @@ Hablando también puedes pedirle cosas, no solo conversar:
   "qué apunté sobre el VEX-03" / "qué sé de Hidrotec"
   "recuérdame llamar a Hidrotec el viernes"
   "qué tengo pendiente"  ·  "ya hice lo del seguro"
+  "qué tengo para hoy"  ·  "qué tengo esta semana"
   "en qué proyecto estoy" / "abre el proyecto Torre Norte"
   "repite eso"  ·  "qué puedes hacer"
 
@@ -48,6 +49,10 @@ que lo que tengas pendiente, con un botón "Ya está" para cerrarlo.
 Las fechas se entienden dichas en español ("mañana", "el viernes", "el 5
 de enero", "antes del viernes"), y lo que no se entiende se guarda sin
 fecha, dicho claramente: ALPHA no se inventa un vencimiento.
+
+"Qué tengo pendiente" mira el proyecto abierto. "Qué tengo para hoy"
+mira todos y dice de cuál es cada cosa; por escrito son /hoy y /semana.
+Al abrir, ALPHA te dice lo que hay para hoy, y calla si no hay nada.
 Preguntar por lo guardado busca en las notas, las actas y lo conversado
 de todos tus proyectos, y te dice de dónde sale cada cosa. Por escrito es
 /busca VEX-03. Lo que hablas no entra en esa búsqueda, porque no se guarda.

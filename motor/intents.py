@@ -20,6 +20,16 @@ REMIND_MARKS = ("recuerdame", "recuerdeme", "recordarme", "recuerda que tengo qu
                 "apunta pendiente", "anota pendiente", "nuevo pendiente", "pendiente nuevo",
                 "agrega un pendiente", "añade un pendiente", "anade un pendiente",
                 "apunta un pendiente", "tengo que acordarme de")
+# Lo pendiente de todos los proyectos. Va antes que PENDING_MARKS, porque «todo lo que
+# tengo pendiente» contiene «que tengo pendiente» y si no se miraría solo este proyecto.
+AGENDA_MARKS = (("today", ("que tengo para hoy", "que hay para hoy", "que tengo hoy",
+                           "que hay hoy", "que toca hoy", "para hoy", "agenda de hoy",
+                           "que tengo que hacer hoy")),
+                ("week", ("que tengo esta semana", "que hay esta semana", "para esta semana",
+                          "que queda esta semana", "esta semana que tengo")),
+                ("all", ("todo lo que tengo pendiente", "todos los pendientes",
+                         "todos mis pendientes", "en todos los proyectos",
+                         "de todos los proyectos", "pendientes de todo")))
 PENDING_MARKS = ("que tengo pendiente", "que tengo que hacer", "que hay pendiente",
                  "que esta pendiente", "mis pendientes", "los pendientes",
                  "lista de pendientes", "que me falta", "que queda por hacer", "pendientes")
@@ -91,6 +101,10 @@ def read(heard: str):
         asked = tail(heard, flat, source, SEARCH_MARKS)
         if asked:
             return Intent("search", text=asked)
+
+    for scope, marks in AGENDA_MARKS:
+        if any(mark in joined for mark in marks):
+            return Intent("agenda", text=scope)
 
     # Lo que queda por hacer, antes de «recuérdame»: «recuérdame qué tengo pendiente»
     # es una pregunta, no un pendiente que se llame «qué tengo pendiente».

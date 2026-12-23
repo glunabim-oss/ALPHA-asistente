@@ -131,6 +131,19 @@ class ClientTests(unittest.TestCase):
         self.assertIn("ACT_REMIND", [row["code"] for row in events])
         self.assertNotIn("Hidrotec", json.dumps(events, ensure_ascii=False))
 
+    def test_today_crosses_every_project(self):
+        """Lo que ALPHA saluda al abrir: lo de hoy, venga del proyecto que venga."""
+        other = self.ok("create", {"name": "Torre Norte"})["project"]["id"]
+        self.request("chat", {"id": other, "question": "/pendiente Llamar a Hidrotec hoy",
+                              "model": "qwen"})
+        self.request("chat", {"id": 1, "question": "/pendiente Revisar el acta en 2 semanas",
+                              "model": "qwen"})
+        today = self.ok("agenda", {"scope": "today"})["agenda"]
+        self.assertEqual([(row["project"], row["text"]) for row in today],
+                         [("Torre Norte", "Llamar a Hidrotec")])
+        self.assertEqual(today[0]["when"], "hoy")
+        self.assertEqual(len(self.ok("agenda", {"scope": "all"})["agenda"]), 2)
+
     def test_a_pending_item_can_be_found_later(self):
         self.request("chat", {"id": 1, "question": "/pendiente Pagar el seguro el 5 de enero",
                               "model": "qwen"})

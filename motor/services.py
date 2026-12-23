@@ -49,6 +49,7 @@ class Assistant:
                    "/busca VEX-03   ·   Buscar en notas, actas y lo conversado\n"
                    "/pendiente Llamar a Hidrotec el viernes   ·   Apuntar algo por hacer\n"
                    "/pendientes   ·   Ver lo que queda por hacer\n"
+                   "/hoy   ·   Lo que tienes para hoy en todos los proyectos\n"
                    "Para preguntas abiertas, activa Qwen en Equipo.")
         elif cmd == "/busca":
             if not args.strip():
@@ -74,6 +75,13 @@ class Assistant:
             rows = self.projects.pending(pid)["pending"]
             ans = ("\n".join(f"[{spoken(row['due'])}]  {row['text']}" for row in rows)
                    or "No tienes nada pendiente en " + p["name"] + ".")
+        elif cmd in ("/hoy", "/semana"):
+            scope = "today" if cmd == "/hoy" else "week"
+            rows = self.projects.agenda(scope)["agenda"]
+            ans = ("\n".join(f"[{row['when']}]  {row['text']}   ·   {row['project']}"
+                             for row in rows)
+                   or ("No tienes nada para hoy." if scope == "today"
+                       else "No tienes nada para esta semana."))
         elif cmd == "/nota":
             if not args.strip():
                 raise Problem("Indica qué debo guardar después de /nota.")
@@ -91,7 +99,7 @@ class Assistant:
                 f'Proyecto: {p["name"]}\nNotas recientes: {p["notes"][-1350:]}\nHistorial: {context}\nConsulta: {q}')
         # Una búsqueda no es conversación. Si se guardara, la siguiente búsqueda
         # encontraría los resultados de la anterior y el ruido crecería solo.
-        kept = cmd not in ("/busca", "/pendientes")
+        kept = cmd not in ("/busca", "/pendientes", "/hoy", "/semana")
         if kept:
             self.projects.add_turn(pid, q, ans, args.strip() if cmd == "/nota" else None)
         return {"answer": ans, "elapsed": elapsed, "kept": kept}

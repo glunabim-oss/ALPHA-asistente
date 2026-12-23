@@ -6,7 +6,7 @@ import sqlite3
 
 from .contracts import Problem
 from .context import ABOUT_LIMIT, NAME_LIMIT
-from .pending import TEXT_LIMIT as PENDING_LIMIT, spoken
+from .pending import TEXT_LIMIT as PENDING_LIMIT, horizon, spoken
 from .memory import said
 
 
@@ -75,6 +75,29 @@ class Projects:
             con.execute("INSERT INTO pending(project,text,due,created) VALUES(?,?,?,?)",
                         (pid, text, when, datetime.now().isoformat(timespec="seconds")))
             return {"pending": self._pending(con, pid)}
+
+    def agenda(self, scope="today"):
+        """Lo pendiente de TODOS los proyectos, que es como se pregunta «qué tengo hoy».
+
+        Lo vencido entra siempre: haber pasado de fecha no lo quita de en medio.
+        """
+        until = horizon(scope)
+        with self.connection() as con:
+            rows = con.execute(
+                "SELECT p.id,p.text,p.due,w.name AS project,w.id AS project_id "
+                "FROM pending p JOIN workspaces w ON w.id=p.project "
+                "WHERE p.done='' ORDER BY p.due='' , p.due, p.id")
+            today = date.today()
+            out = []
+            for row in rows:
+                item = dict(row)
+                if until is not None and (not item["due"] or
+                                          date.fromisoformat(item["due"]) > until):
+                    continue
+                item["when"] = spoken(item["due"], today)
+                item["late"] = bool(item["due"]) and item["when"].startswith("vencido")
+                out.append(item)
+        return {"agenda": out, "scope": scope}
 
     def pending(self, pid):
         with self.connection() as con:

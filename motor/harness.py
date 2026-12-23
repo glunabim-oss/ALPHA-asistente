@@ -63,6 +63,7 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
                      lambda d, _: projects.save(d)),
         "word": Tool(pid, lambda d, _: app.export(d["id"])),
         "pending": Tool(pid, lambda d, _: projects.pending(d["id"])),
+        "agenda": Tool((("scope", str),), lambda d, _: projects.agenda(d["scope"])),
         "finish": Tool(pid + (("which", int),),
                        lambda d, _: projects.finish_pending(d["id"], d["which"])),
         "owner": Tool((), lambda d, _: {"owner": projects.owner()}),

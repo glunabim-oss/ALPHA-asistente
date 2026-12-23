@@ -10,11 +10,30 @@ from .memory import Memory
 from .pending import ALOUD, due, key_words, spoken
 
 NOTES_ALOUD = 8
+# Cómo se encabeza cada pregunta, y qué se contesta cuando no hay nada.
+HEADING = {"today": "Para hoy tienes {count} cosa{s}.",
+           "week": "Esta semana tienes {count} cosa{s}.",
+           "all": "En total tienes {count} pendiente{s}."}
+EMPTY = {"today": "Para hoy no tienes nada.",
+         "week": "Esta semana no tienes nada.",
+         "all": "No tienes nada pendiente en ningún proyecto."}
 HITS_ALOUD = 3
 HELP = ("Apunto una nota, te leo las notas y busco en lo que ya tienes guardado. Te "
-        "recuerdo lo que tengas pendiente y lo doy por hecho cuando me lo dices. Te digo "
+        "recuerdo lo que tengas pendiente, te digo qué tienes para hoy en todos los "
+        "proyectos y lo doy por hecho cuando me lo dices. Te digo "
         "en qué proyecto estás o te cambio a otro, y repito lo último si no me oíste. "
         "Borrar y cerrar no los hago dictados.")
+
+
+def _late(rows) -> list[str]:
+    """El aviso de lo vencido, solo si hace falta.
+
+    Con un único pendiente sobra: su propia fecha ya se lee «vencido desde el...».
+    """
+    late = sum(row["late"] for row in rows)
+    if not late or len(rows) == 1:
+        return []
+    return ["Una ya pasó de fecha." if late == 1 else f"{late} ya pasaron de fecha."]
 
 
 class Actions:
@@ -122,16 +141,27 @@ class Actions:
         rows = self.projects.pending(pid)["pending"]
         if not rows:
             return {"answer": "No tienes nada pendiente aquí.", "acted": "ACT_PENDING"}
-        late = sum(row["late"] for row in rows)
         said = [f"Tienes {len(rows)} pendientes." if len(rows) > 1 else "Tienes uno."]
-        if late:
-            said.append(f"{late} ya pasó de fecha." if late == 1
-                        else f"{late} ya pasaron de fecha.")
+        said += _late(rows)
         for row in rows[:ALOUD]:
             said.append(f"{row['text']}, {row['when']}.")
         if len(rows) > ALOUD:
             said.append(f"Y {len(rows) - ALOUD} más.")
         return {"answer": " ".join(said), "acted": "ACT_PENDING", "pending": rows}
+
+    def _agenda(self, pid, intent):
+        """Lo pendiente de todos los proyectos, diciendo de cuál es cada cosa."""
+        rows = self.projects.agenda(intent.text)["agenda"]
+        if not rows:
+            return {"answer": EMPTY[intent.text], "acted": "ACT_AGENDA"}
+        said = [HEADING[intent.text].format(count=len(rows),
+                                            s="" if len(rows) == 1 else "s")]
+        said += _late(rows)
+        for row in rows[:ALOUD]:
+            said.append(f"En {row['project']}, {row['text']}, {row['when']}.")
+        if len(rows) > ALOUD:
+            said.append(f"Y {len(rows) - ALOUD} más.")
+        return {"answer": " ".join(said), "acted": "ACT_AGENDA", "agenda": rows}
 
     def _pending_which(self, pid, intent):
         """Dijo que algo está hecho, pero no cuál. Preguntar es lo único seguro.

@@ -29,6 +29,7 @@ async function openDevice(diagnostic){
       if(url==='/api/open')return {ok:true,json:async()=>({
         project:{id:1,name:'Personal',notes:'',source:'',minutes:''},projects:[],history:[]})};
       if(url==='/api/owner')return {ok:true,json:async()=>({owner:{name:'',about:''}})};
+      if(url==='/api/agenda')return {ok:true,json:async()=>({agenda:[],scope:'today'})};
       if(url==='/api/diagnostic')return {ok:!!diagnostic,json:async()=>diagnostic||{error:'Fallo',code:'INTERNAL'}};
       throw Error('Solicitud inesperada');
     }
@@ -36,7 +37,10 @@ async function openDevice(diagnostic){
   vm.runInNewContext(script,env);
   assert.equal(items.pull.hidden,true);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(calls,['/api/open','/api/owner','/api/diagnostic']);
+  assert.deepEqual(calls.slice(0,3),['/api/open','/api/owner','/api/diagnostic']);
+  // El saludo con lo de hoy solo se pide si el arranque fue bien: si el diagnóstico
+  // falla, el aviso de error tiene que quedarse en pantalla, no taparlo la agenda.
+  assert.equal(calls.includes('/api/agenda'),!!diagnostic);
   assert.equal(items.refresh.disabled,false);
   return items;
 }
