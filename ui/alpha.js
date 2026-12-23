@@ -302,6 +302,47 @@ function folderView(folder){
   if(name)$('folderExample').textContent=name;
 }
 
+// ───── La tecla que llama a ALPHA ───
+// Se pregunta de vez en cuando si la pulsaste. Ese sondeo no se audita: la caja
+// negra recuerda lo que ALPHA hizo, y preguntar "¿me has llamado?" no es nada.
+const CALL_EVERY=1500;
+let callTimer=null;
+function hotkeyWords(out){
+  if(!out.on)return out.why||'Apagada: hay que abrir la ventana a mano.';
+  return 'Atendiendo '+out.said+'.';
+}
+async function loadHotkey(){
+  try{
+    const out=await api('hotkey',{});
+    $('hotkeyCombo').value=out.want||'ctrl+alt+espacio';
+    $('hotkeyOn').checked=!!out.on;
+    $('hotkeyState').textContent=hotkeyWords(out);
+    watchCalls(out.on);
+  }catch(e){$('hotkeyState').textContent='';}
+}
+$('saveHotkey').onclick=async()=>{
+  try{
+    const out=await api('save_hotkey',{combo:$('hotkeyCombo').value,on:$('hotkeyOn').checked});
+    $('hotkeyState').textContent=hotkeyWords(out);
+    watchCalls(out.on);
+    notice(out.on?'Ya puedes llamarla con '+out.said+'.'
+                 :'ALPHA deja de atender esa tecla.');
+  }catch(e){notice(e.message,true);}
+};
+function watchCalls(on){
+  clearInterval(callTimer);
+  callTimer=null;
+  if(!on)return;
+  callTimer=setInterval(async()=>{
+    // Mientras habla o graba, no se interrumpe: ya te está atendiendo.
+    if(talking?.live||meeting?.live||blocked)return;
+    try{
+      const out=await api('called',{});
+      if(out.called)$('talk').click();
+    }catch(e){}
+  },CALL_EVERY);
+}
+
 // ───── Redactar ─────────────────────
 // ALPHA escribe; tú mandas. No hay nada conectado con que mandarlo, y eso es a
 // propósito: una carta mandada no se deshace.
@@ -1496,7 +1537,7 @@ async function start(){
     // Los ajustes se leen a la vez: son lecturas sueltas y encadenarlas solo
     // hace que ALPHA tarde más en abrir.
     await Promise.all([loadOutside(),loadVoiceTools(),loadLivingEar(),
-                       loadLastLetter()]);
+                       loadLastLetter(),loadHotkey()]);
     await refresh();busy(false);
     const today=(await api('agenda',{scope:'today'})).agenda;
     greet(me.name,today);

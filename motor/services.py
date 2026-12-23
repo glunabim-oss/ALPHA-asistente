@@ -12,6 +12,8 @@ from .context import facts
 from .contracts import File, Problem
 from .conversation import SPOKEN
 from .document import word
+from .hotkey import (COMBOS, listen, state as hotkey_state,
+                     stop as stop_hotkey)
 from .launch import open_thing, resolve
 from .letters import (DRAFT_LIMIT, DRAFT_TOKENS, KINDS, LEANED_KEPT,
                       ask, tidy)
@@ -57,6 +59,9 @@ class Assistant:
         self.memory = Memory(projects)
         # Lo que el modelo puede pedir, con su nivel. Se arma una vez: el
         # catalogo es cerrado y no cambia durante la sesion.
+        # Lo que hace la tecla: lo pone quien arranca ALPHA, que es quien sabe
+        # traer la ventana al frente. Aqui solo se guarda.
+        self.summon = None
         self.skills = catalogue(projects, self.memory,
                                 {"resolve": resolve, "open": open_thing},
                                 write=self.write_letter)
@@ -270,6 +275,23 @@ class Assistant:
         self.projects.save_setting("last_letter", json.dumps(
             {**out, "leaned_on": passages[:LEANED_KEPT]}, ensure_ascii=False))
         return out
+
+    def set_hotkey(self, combo: str, on: bool) -> dict:
+        """Con qué tecla te atiende ALPHA, o con ninguna.
+
+        Se aplica ahora: cambiarla suelta la de antes y registra la nueva, para
+        no dejar dos combinaciones cogidas a la vez.
+        """
+        if combo not in COMBOS:
+            raise Problem("No conozco esa combinación.", "HOTKEY_UNKNOWN", 400)
+        self.projects.save_setting("hotkey", combo)
+        self.projects.save_setting("hotkey_on", "si" if on else "no")
+        if self.summon is None:
+            return {**hotkey_state(), "want": combo}
+        stop_hotkey()
+        if on:
+            listen(self.summon, combo)
+        return {**hotkey_state(), "want": combo}
 
     def keep_letter(self, draft):
         """Lo que has corregido tú. Recargar no se puede llevar tu trabajo."""

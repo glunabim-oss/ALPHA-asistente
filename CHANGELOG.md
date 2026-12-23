@@ -12,6 +12,11 @@
 - La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
   reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
   misma voz que la conversación.
+- La tecla que llama a ALPHA: Ctrl + Alt + Espacio en todo Windows trae la
+  ventana al frente y abre la conversación. Combinación de una lista cerrada, no
+  interrumpe si ya te está atendiendo, y fuera de Windows lo dice en vez de
+  fingir. El sondeo de la ventana es la única ruta que no se audita, y la
+  pulsación sí queda registrada.
 - Redactar: correos, cartas y notas internas con lo que ALPHA sabe de tus
   proyectos, citando en qué se apoyó. No los manda: los lees, los corriges y los
   mandas tú. Lo corregido se guarda, y el Word lleva ese texto. El bucle también

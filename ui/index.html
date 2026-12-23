@@ -162,6 +162,22 @@
       <div class="toolbar"><button id="saveOwner" class="primary">Guardar</button>
         <span id="ownerState" class="muted" aria-live="polite"></span></div>
     </div>
+    <div class="card"><h3>Llamar a ALPHA sin buscar la ventana</h3>
+      <p class="muted">Con Revit delante, pulsas la tecla y ALPHA viene al frente
+        escuchando. Es lo que separa un asistente de un programa que abres.</p>
+      <div class="row">
+        <select id="hotkeyCombo" aria-label="Qué tecla">
+          <option value="ctrl+alt+espacio">Ctrl + Alt + Espacio</option>
+          <option value="ctrl+alt+a">Ctrl + Alt + A</option>
+          <option value="ctrl+shift+espacio">Ctrl + Mayús + Espacio</option>
+          <option value="alt+espacio">Alt + Espacio</option>
+        </select>
+      </div>
+      <label class="check"><input type="checkbox" id="hotkeyOn">
+        Atender esa tecla en todo Windows</label>
+      <div class="toolbar"><button id="saveHotkey" class="primary">Guardar</button>
+        <span id="hotkeyState" class="muted" aria-live="polite"></span></div>
+    </div>
     <div class="card"><h3>El oído, vivo</h3>
       <p class="muted">Whisper arrancaba de cero en cada frase. Medido en este PC:
         de 1,4 s por transcripción, 1,07 s era preparación —arrancar Python, cargar

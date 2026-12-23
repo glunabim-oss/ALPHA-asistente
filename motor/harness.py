@@ -10,6 +10,7 @@ from typing import Callable
 
 from .audit import Audit, AuditError
 from .contracts import Problem
+from .hotkey import DEFAULT, answered, state as hotkey_state
 from .notice import noticed
 from .actions import Actions
 from .context import facts
@@ -31,6 +32,12 @@ class Tool:
     heavy: bool = False
     binary: bool = False
     limit: int = 8 * MIB
+    # Una herramienta callada no deja rastro en la caja negra. Es para UN caso:
+    # el sondeo de la tecla, que la ventana hace cada pocos segundos y que casi
+    # siempre contesta "nada". La caja negra recuerda lo que ALPHA hizo, y un
+    # sondeo que no hizo nada la llenaria de latidos y falsearia la medicion.
+    # Lo que importa —la pulsacion— se anota aparte, cuando ocurre.
+    quiet: bool = False
 
     def decode(self, raw: bytes):
         if self.binary:
@@ -107,6 +114,11 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "confirm": Tool(pid + (("tool", str), ("args", str)),
                         lambda d, _: app.confirm(d)),
         "noticed": Tool((), lambda d, _: noticed(projects)),
+        "called": Tool((), lambda d, _: answered(), quiet=True),
+        "hotkey": Tool((), lambda d, _: {
+            **hotkey_state(), "want": projects.setting("hotkey") or DEFAULT}),
+        "save_hotkey": Tool((("combo", str), ("on", bool)),
+                            lambda d, _: app.set_hotkey(d["combo"], d["on"])),
         "living_ear": Tool((), lambda d, _: {
             "on": projects.setting("living_ear") != "no",
             **(engines.ear.state() if engines.ear else {})}),
@@ -263,7 +275,11 @@ class Harness:
         tool = self.tools.get(route)
         action = route if tool else "unknown"
 
+        quiet = tool is not None and tool.quiet
+
         def event(phase, code):
+            if quiet:
+                return
             ms = (monotonic_ns() - started) // 1_000_000
             self.audit.append(run_id, action, phase, code, ms)
 

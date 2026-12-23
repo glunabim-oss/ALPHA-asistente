@@ -1,0 +1,138 @@
+"""La tecla que llama a ALPHA desde donde estés.
+
+Hasta ahora ALPHA era una ventana que abrías. Esto es lo que separa un
+asistente de un programa: lo llamas con Revit delante, sin soltar el ratón.
+
+Lo que se vigila: que la combinación salga de una tabla cerrada, que fuera de
+Windows lo diga en vez de fingir, y que el sondeo de la ventana no llene la caja
+negra de latidos.
+"""
+
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from motor import hotkey
+from motor.audit import Audit
+from motor.contracts import Problem
+from motor.harness import Harness
+from motor.projects import Projects
+from motor.services import Assistant, Engines
+
+
+class ComboTests(unittest.TestCase):
+    def test_the_list_is_closed(self):
+        # Registrar cualquier tecla que alguien escriba es pedirle a Windows que
+        # secuestre, por ejemplo, Ctrl+C para todo el sistema.
+        self.assertIn(hotkey.DEFAULT, hotkey.COMBOS)
+        for combo in hotkey.COMBOS:
+            self.assertRegex(combo, r"^[a-z+]+$", combo)
+
+    def test_each_one_is_written_so_you_can_read_it(self):
+        self.assertEqual(hotkey.said("ctrl+alt+espacio"), "Ctrl + Alt + Espacio")
+        self.assertEqual(hotkey.said("alt+espacio"), "Alt + Espacio")
+
+    def test_one_it_does_not_know_falls_back_to_the_default_wording(self):
+        self.assertEqual(hotkey.said("ctrl+q"), hotkey.said(hotkey.DEFAULT))
+
+    def test_holding_it_down_does_not_fire_a_thousand_times(self):
+        self.assertTrue(hotkey.MOD_NOREPEAT & 0x4000)
+
+
+class RegisterTests(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(hotkey.STATE.update, dict(hotkey.STATE))
+
+    def test_outside_windows_it_says_so_instead_of_pretending(self):
+        # Esto fue un fallo de verdad: daba por buena la falta de queja y decía
+        # que la tecla estaba puesta cuando el hilo se había caído antes de
+        # llegar a registrarla.
+        self.assertFalse(hotkey.listen(lambda: None))
+        self.assertFalse(hotkey.state()["on"])
+        self.assertTrue(hotkey.state()["why"], "se calló el motivo")
+
+    def test_a_combo_it_does_not_know_is_refused(self):
+        self.assertFalse(hotkey.listen(lambda: None, "ctrl+q"))
+        self.assertIn("No conozco", hotkey.state()["why"])
+
+    def test_releasing_nothing_is_not_an_error(self):
+        hotkey.STATE.update(thread=None, id=0)
+        self.assertFalse(hotkey.stop())
+
+
+class CalledTests(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(hotkey.CALLED.update, dict(hotkey.CALLED))
+        hotkey.CALLED["at"] = 0.0
+
+    def test_nobody_called(self):
+        self.assertEqual(hotkey.answered(), {"called": False})
+
+    def test_a_press_is_answered_once(self):
+        hotkey.summon()
+        self.assertTrue(hotkey.answered()["called"])
+        self.assertFalse(hotkey.answered()["called"],
+                         "la misma pulsación abriría la conversación dos veces")
+
+
+class QuietTests(unittest.TestCase):
+    """El sondeo no deja rastro; la pulsación sí, y la anota quien la causó."""
+
+    def setUp(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        self.projects = Projects(root)
+        self.audit = Audit(root)
+        engines = Engines(*([lambda *a, **k: {}] * 9))
+        self.harness = Harness(Assistant(self.projects, engines), self.audit)
+
+    # La bitácora exige un identificador de 32 hexadecimales: es parte de su
+    # contrato, no una formalidad.
+    RUN = "a" * 32
+
+    def _events(self):
+        return self.audit.report()["events"]
+
+    def test_asking_whether_you_called_writes_nothing(self):
+        # Cada segundo y medio, todo el día: la caja negra se llenaría de
+        # latidos y la medición diría que ALPHA se pasa el día preguntando.
+        before = len(self._events())
+        for _ in range(5):
+            self.harness.run(self.RUN, "called", 2, lambda n: b"{}")
+        self.assertEqual(len(self._events()), before,
+                         "el sondeo dejó rastro en la caja negra")
+
+    def test_every_other_route_still_leaves_a_trace(self):
+        before = len(self._events())
+        self.harness.run(self.RUN, "noticed", 2, lambda n: b"{}")
+        self.assertGreater(len(self._events()), before,
+                           "callar una ruta no puede callarlas todas")
+
+    def test_only_the_poll_is_quiet(self):
+        quiet = [name for name, tool in self.harness.tools.items() if tool.quiet]
+        self.assertEqual(quiet, ["called"],
+                         "una ruta callada de más es un hueco en la caja negra")
+
+
+class SettingTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        self.projects = Projects(root)
+        self.app = Assistant(self.projects,
+                             Engines(*([lambda *a, **k: {}] * 9)))
+
+    def test_it_refuses_a_combo_it_does_not_know(self):
+        with self.assertRaises(Problem) as caught:
+            self.app.set_hotkey("ctrl+q", True)
+        self.assertEqual(caught.exception.code, "HOTKEY_UNKNOWN")
+
+    def test_what_you_choose_is_kept(self):
+        self.app.set_hotkey("ctrl+alt+a", True)
+        self.assertEqual(self.projects.setting("hotkey"), "ctrl+alt+a")
+        self.assertEqual(self.projects.setting("hotkey_on"), "si")
+
+    def test_turning_it_off_is_kept_too(self):
+        self.app.set_hotkey("ctrl+alt+a", False)
+        self.assertEqual(self.projects.setting("hotkey_on"), "no")

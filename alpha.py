@@ -17,6 +17,9 @@ from motor.services import Assistant, Engines
 from motor.voice import (Ear, forget_device, ROOT, probe_voice,
                          retire_hearing, speak_state,
                          say as speak_aloud, stop_speaking, transcribe)
+from motor.hotkey import (DEFAULT as HOTKEY, listen,
+                          said as hotkey_said, state as hotkey_state, summon as called,
+                          stop as stop_hotkey)
 from motor.window import (claim_single_instance, close_with_window, focus_existing_window,
                           has_console, minimize_console, open_window, record, show_message)
 
@@ -61,6 +64,12 @@ def main():
         engines = Engines(diagnostics, pull_model, run_model, transcribe, probe_voice,
                           engine_state, forget_device, voice_of, speak_state,
                           run_tools, Ear())
+        # La tecla que llama a ALPHA desde donde estes. Lo que hace al pulsarla
+        # se pone aqui, que es donde se sabe traer la ventana al frente.
+        def summon():
+            focus_existing_window("ALPHA")
+            called()
+
         try:
             audit = Audit(ROOT)
         except (OSError, sqlite3.Error, AuditError):
@@ -71,7 +80,17 @@ def main():
                              "No borres los datos. Consulta la sección de recuperación de "
                              "LEEME.txt.", "ALPHA no pudo iniciarse")
             return 1
-        harness = Harness(Assistant(Projects(ROOT), engines), audit)
+        projects = Projects(ROOT)
+        assistant = Assistant(projects, engines)
+        assistant.summon = summon
+        harness = Harness(assistant, audit)
+        # La tecla se pone al abrir, con lo que decidiste guardado. Si no se
+        # puede poner, ALPHA funciona igual: solo que hay que buscar la ventana.
+        if projects.setting("hotkey_on") != "no":
+            if listen(summon, projects.setting("hotkey") or HOTKEY):
+                say("Llamala con " + hotkey_said(projects.setting("hotkey") or HOTKEY) + ".")
+            else:
+                say("Sin tecla de llamada: " + hotkey_state()["why"])
         with LocalServer(harness) as server:
             say(f"ALPHA {VERSION} / GELA Engineering Lab")
             window = open_window(server.link, ROOT / "ventana")
@@ -98,6 +117,8 @@ def main():
             say("Motor de voz cerrado.")
         if retire_hearing(force=True):
             say("Oido cerrado.")
+        if stop_hotkey():
+            say("Tecla de llamada soltada.")
         say("ALPHA se cerro.")
         return 0
     except Exception as failure:

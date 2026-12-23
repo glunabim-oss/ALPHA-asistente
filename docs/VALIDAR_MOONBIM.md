@@ -92,6 +92,13 @@ lo que la querrías, y mejor saberlo antes de darle más vueltas.
 **11 · Encadenar.** **«Mira la pantalla y apunta el error»**, primero escrito y
 luego dicho. Tiene que mirar, apuntar lo que vea, y decírtelo: dos pasos que no
 pediste uno a uno.
+**14 · La tecla.** Con Revit o el navegador delante, pulsa **Ctrl + Alt +
+Espacio**.
+→ ALPHA tiene que venir al frente y ponerse a escuchar. Es lo único de todo esto
+que no he podido probar ni una vez: `RegisterHotKey` solo existe en Windows. Si
+no pasa nada, mira **Equipo** — dirá si la tecla la tiene cogida otro programa.
+Y si tarda varios segundos, dímelo: está explicado en `docs/TECLA.md`.
+
 **13 · Redactar.** En **Redactar**, un correo a un proveedor de verdad sobre algo
 que ALPHA tenga apuntado. Léelo entero.
 → Lo que quiero saber no es si la tubería funciona —eso está probado— sino si
