@@ -109,7 +109,7 @@ class SpeakTests(unittest.TestCase):
     def test_without_the_natural_voice_it_falls_back(self):
         voice.speak_ready = lambda: False
         self.assertIsNone(voice.say("hola"))
-        self.assertIn("no esta instalada", voice.speak_state()["why"])
+        self.assertIn("no está instalada", voice.speak_state()["why"])
 
     def test_a_failed_phrase_does_not_kill_the_voice(self):
         self._engine(FakeProcess(answers=[

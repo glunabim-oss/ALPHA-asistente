@@ -308,9 +308,12 @@ function folderView(folder){
 function voiceWords(out){
   if(out.installed&&out.alive)return 'Natural, cargada y lista.';
   if(out.installed)return 'Natural instalada; se carga en la primera frase.';
+  // El motivo solo si dice algo que la frase no diga ya: «(La voz natural no
+  // está instalada.)» detrás de «ejecuta ACTIVAR_VOZ_NATURAL.cmd» es ruido.
+  const sobra=!out.installed&&/no est[áa] instalada/i.test(out.why||'');
   return 'Estás oyendo la voz de Windows. Para la natural, ejecuta '
        + 'ACTIVAR_VOZ_NATURAL.cmd en la carpeta de ALPHA.'
-       + (out.why?' ('+out.why+')':'');
+       + (out.why&&!sobra?' ('+out.why+')':'');
 }
 async function loadNaturalVoice(){
   try{

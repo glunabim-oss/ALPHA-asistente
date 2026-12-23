@@ -251,7 +251,7 @@ def start_hearing(device: str):
             env={**os.environ, "ALPHA_WHISPER_DEVICE": device, "TQDM_DISABLE": "1"},
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except OSError as exc:
-        HEAR["why"] = f"No arranca el oido ({type(exc).__name__})."
+        HEAR["why"] = f"No arranca el oído ({type(exc).__name__})."
         return False
     # readline() espera sin limite: un hijo que se cuelga antes de decir nada
     # dejaria a ALPHA colgada con el. El limite lo pone un reloj que lo mata, y
@@ -262,7 +262,7 @@ def start_hearing(device: str):
     try:
         while True:
             if process.poll() is not None:
-                HEAR["why"] = HEAR["why"] or "El oido se ha cerrado al arrancar."
+                HEAR["why"] = HEAR["why"] or "El oído se ha cerrado al arrancar."
                 return False
             line = process.stderr.readline().decode("utf-8", "replace")
             if not line:
@@ -278,7 +278,7 @@ def start_hearing(device: str):
         alarm.cancel()
     process.kill()
     if not HEAR["why"]:
-        HEAR["why"] = "El oido ha tardado demasiado en cargar."
+        HEAR["why"] = "El oído ha tardado demasiado en cargar."
     return False
 
 
@@ -402,7 +402,7 @@ def start_speaking():
     if TALK["process"] is not None and TALK["process"].poll() is None:
         return True
     if not speak_ready():
-        TALK["why"] = "La voz natural no esta instalada."
+        TALK["why"] = "La voz natural no está instalada."
         return False
     TALK.update(process=None, where="", why="")
     try:
