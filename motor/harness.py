@@ -170,7 +170,8 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         # «quién ocupa la gráfica», y el oído es uno de los tres inquilinos.
         "engine": Tool((), lambda d, _: dict(
             engines.engine_state(),
-            ear=engines.ear.state() if engines.ear is not None else {})),
+            ear=engines.ear.state() if engines.ear is not None else {},
+            voice_engine=engines.speak_state())),
         # Olvidar lo decidido sobre la grafica, para volver a probarla.
         "retry_gpu": Tool((), lambda d, _: engines.retry_gpu()),
         "probe": Tool((), lambda d, _: engines.probe_voice(), heavy=True),

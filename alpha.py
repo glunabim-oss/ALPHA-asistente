@@ -64,7 +64,7 @@ def main():
 
         engines = Engines(diagnostics, pull_model, run_model, transcribe, probe_voice,
                           engine_state, forget_device, voice_of, speak_state,
-                          run_tools, Ear(), pull_state, release_models)
+                          run_tools, Ear(), pull_state, release_models, stop_speaking)
         # La tecla que llama a ALPHA desde donde estes. Lo que hace al pulsarla
         # se pone aqui, que es donde se sabe traer la ventana al frente.
         def summon():

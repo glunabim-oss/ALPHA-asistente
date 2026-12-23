@@ -52,6 +52,7 @@ class Engines:
     ear: object = None          # El oído vivo: cómo está y si lo quieres.
     pull_state: Callable[[], dict] = None   # Cómo va la descarga de un modelo.
     release: Callable[[], dict] = None      # Soltar la gráfica: la quieren tres cosas.
+    quiet_voice: Callable[[], bool] = None  # Retirar la voz: son 3,5 GB de tarjeta.
 
 
 class Assistant:
@@ -336,6 +337,11 @@ class Assistant:
         """
         out = self.engines.release() if self.engines.release else {"freed": [], "why": ""}
         out["ear"] = bool(self.engines.ear and self.engines.ear.release())
+        # La voz es el segundo inquilino en tamaño (3,5 GB) y hasta ahora el
+        # botón no la soltaba: pedías sitio y seguía ocupado sin que nada lo
+        # dijera. Vuelve sola en la siguiente frase, como el oído, solo que
+        # tardando unos segundos en vez de uno.
+        out["voice"] = bool(self.engines.quiet_voice and self.engines.quiet_voice())
         return out
 
     def set_living_ear(self, on: bool) -> dict:

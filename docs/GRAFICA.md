@@ -38,6 +38,27 @@ tiempo de volver a cargarlos, y no es igual para los dos:
 Por eso el botón no se pulsa solo. Lo pulsas tú cuando quieres el sitio para
 otra cosa: instalar la voz, o cargar el modelo de vista.
 
+## «He soltado la gráfica y no tengo los 12 GB»
+
+Nunca los vas a tener. Una tarjeta en uso no queda del todo libre:
+
+- **Windows pinta el escritorio con ella.** Medio giga largo, siempre.
+- **El navegador donde corre ALPHA** también la usa.
+
+Y había una tercera, que era culpa mía: **el botón no soltaba la voz**, que son
+unos 3,5 GB y ni siquiera salía en la lista. Pedías sitio, seguía ocupado, y
+nada lo decía. Ya aparece y ya se suelta; vuelve sola en la siguiente frase,
+como el oído, solo que tardando unos segundos en vez de uno.
+
+La cuenta de una 3060 con ALPHA hablando, aproximada:
+
+| | |
+|---|---|
+| `qwen3:8b` | 5,9 GB |
+| La voz | 3,5 GB |
+| El oído | 0,6 GB |
+| Windows y el navegador | 1 a 1,5 GB |
+
 ## Lo que no sé
 
 No tengo una NVIDIA, así que **no he medido cuánta memoria pide la voz de

@@ -313,6 +313,11 @@ function gpuUse(state,ear){
   for(const m of state?.loaded||[])
     rows.push(m.name+': '+String(m.gpu_gb).replace('.',',')+' GB'
              +(m.where==='gpu'?'':' ('+m.gpu_share+'% en la gráfica)'));
+  // La voz es el segundo inquilino en tamaño y no salía en la cuenta: la
+  // tarjeta parecía tener 3,5 GB ocupados por nadie.
+  const v=state?.voice_engine;
+  if(v?.alive)rows.push('La voz (unos 3,5 GB)'
+             +(v.where==='cuda'?', en la gráfica':', en el procesador'));
   // «alive», no «where»: where recuerda dónde cargó la última vez, y un oído
   // retirado seguía apareciendo como si ocupara sitio.
   if(ear?.alive)rows.push('El oído (Whisper)'+(ear.where==='cuda'?', en la gráfica':''));
@@ -320,8 +325,12 @@ function gpuUse(state,ear){
 }
 function loadGpuUse(state,ear){
   const rows=gpuUse(state,ear);
+  // Una tarjeta en uso nunca está del todo libre: Windows pinta el escritorio
+  // con ella y el navegador donde corre ALPHA también. Decirlo evita la
+  // pregunta «¿por qué al soltarla no tengo los 12 GB?».
   $('gpuUse').textContent=rows.length?rows.join(' · ')
-                                     :'Nada de ALPHA está cargado ahora mismo.';
+    :'Nada de ALPHA está cargado. Lo que siga ocupado es Windows y el navegador: '
+     +'una tarjeta en uso nunca queda del todo libre.';
 }
 // La pregunta «por qué tengo tan poca GPU» se hace al abrir Equipo, no después
 // de medir. Así que se lee al entrar, no solo al pulsar Medir.
@@ -337,6 +346,7 @@ $('freeGpu').onclick=async()=>{
     const dicho=[];
     if(out.freed?.length)dicho.push(out.freed.join(' y '));
     if(out.ear)dicho.push('el oído');
+    if(out.voice)dicho.push('la voz');
     $('freeGpuState').textContent=dicho.length
       ?'Soltado: '+dicho.join(', ')+'. Vuelven solos cuando hagan falta.'
       :(out.why||'No había nada cargado.');
