@@ -111,9 +111,27 @@ midió de más es arrancar Python: ese tiempo existe y se cobra, aunque el proce
 vea.
 
 Los tramos son: arrancar Python, cargar las bibliotecas, leer el audio, cargar el modelo
-y transcribir. Si la suma de los cuatro primeros pesa más que el último, mantener el
-proceso vivo entre frases es la mejora que queda; si manda el último, no hay nada que
-ganar por ahí.
+y transcribir. Siempre suman el total: si no sumaran, habría tiempo que nadie explica.
+Una etapa que no ocurre no pierde su tiempo —lo hereda la anterior, que es la que de
+verdad lo gastó—, y la línea dice si fue una prueba, un dictado o un tramo de reunión,
+porque de los tres salen números distintos.
+
+### Medido en MOONBIM, con la gráfica
+
+| | |
+|---|---|
+| Arrancar Python | 188 ms |
+| Cargar las bibliotecas | 228 ms |
+| Cargar el modelo en la tarjeta | 656 ms |
+| **Transcribir** | **328 ms** |
+
+**Tres cuartas partes del tiempo es preparación.** El trabajo de verdad son 328 ms; lo
+demás es montar y desmontar en cada frase. Mantener el proceso vivo entre frases dejaría
+una transcripción en unos 330 ms y el turno hablado completo en poco más de un segundo.
+
+Eso cuesta algo: hoy el proceso muere siempre, así que la memoria de la tarjeta se libera
+sola y un fallo no se lleva nada por delante. Un proceso que vive entre frases hay que
+vigilarlo, retirarlo tras un rato de silencio y levantarlo otra vez si se cae.
 
 ## Lo que no sé
 

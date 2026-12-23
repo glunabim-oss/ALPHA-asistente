@@ -46,11 +46,11 @@ def fallback_reason():
 
 # En que se fue la ultima transcripcion. Diagnostico: si se pierde, da igual.
 LAST_VOICE = {}
-# Que significa cada tramo, en el orden en que ocurre.
-LEGS = (("IMPORT", "DECODE", "cargar las bibliotecas"),
-        ("DECODE", "MODEL", "leer el audio"),
-        ("MODEL", "INFER", "cargar el modelo"),
-        ("INFER", "OUTPUT", "transcribir"))
+# Las etapas en el orden en que ocurren, y que se hace en cada una. No todas
+# aparecen siempre: una prueba no tiene audio que leer.
+LEGS = (("IMPORT", "cargar las bibliotecas"), ("DECODE", "leer el audio"),
+        ("MODEL", "cargar el modelo"), ("INFER", "transcribir"), ("OUTPUT", None))
+KINDS = {"--probar": "prueba", "--dictar": "dictado"}
 
 
 def legs(stderr: bytes, total_ms: int) -> dict:
@@ -69,9 +69,11 @@ def legs(stderr: bytes, total_ms: int) -> dict:
     if "IMPORT" not in clock:
         return {}
     out = {"total_ms": total_ms, "startup_ms": max(0, total_ms - max(clock.values()))}
-    for first, second, name in LEGS:
-        if first in clock and second in clock:
-            out[name] = max(0, clock[second] - clock[first])
+    # Emparejar etapas fijas perdia tiempo cuando una faltaba. Se emparejan las
+    # que hay, en orden, y asi los tramos suman siempre el total.
+    seen = [(stage, name) for stage, name in LEGS if stage in clock]
+    for (stage, name), (following, _) in zip(seen, seen[1:]):
+        out[name] = max(0, clock[following] - clock[stage])
     return out
 
 
@@ -196,7 +198,8 @@ def _run(data: bytes, mode: str) -> str:
         raise worker_failure(result)
     LAST_VOICE.clear()
     LAST_VOICE.update(legs(result.stderr, round((time.monotonic() - started) * 1000)),
-                      device=known or chosen_device() or "cpu")
+                      device=known or chosen_device() or "cpu",
+                      kind=KINDS.get(mode, "reunión"))
     try:
         words = result.stdout.decode("utf-8").strip()
     except UnicodeError:

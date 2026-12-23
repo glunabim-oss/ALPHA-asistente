@@ -298,11 +298,23 @@ class LegsTests(unittest.TestCase):
         self.assertLessEqual(parts, out["total_ms"])
 
     def test_a_probe_has_no_audio_to_read(self):
-        """Sin DECODE, ese tramo no se inventa."""
+        """Sin DECODE no hay tramo de leer audio, y su tiempo no se pierde:
+        pasa a la etapa anterior, que es la que de verdad lo gasto."""
         out = voice.legs(b"ALPHA_MS IMPORT 2\nALPHA_MS MODEL 300\nALPHA_MS INFER 800\n"
                          b"ALPHA_MS OUTPUT 1000\n", 1100)
         self.assertNotIn("leer el audio", out)
+        self.assertEqual(out["cargar las bibliotecas"], 298)
         self.assertEqual(out["cargar el modelo"], 500)
+
+    def test_the_legs_add_up_whichever_stages_ran(self):
+        """Si no suman, hay tiempo que nadie explica."""
+        for stderr in (b"ALPHA_MS IMPORT 2\nALPHA_MS MODEL 230\nALPHA_MS INFER 886\n"
+                       b"ALPHA_MS OUTPUT 1214\n",
+                       b"ALPHA_MS IMPORT 2\nALPHA_MS DECODE 230\nALPHA_MS MODEL 272\n"
+                       b"ALPHA_MS INFER 928\nALPHA_MS OUTPUT 1256\n"):
+            out = voice.legs(stderr, 1400)
+            parts = sum(v for k, v in out.items() if k != "total_ms")
+            self.assertAlmostEqual(parts, out["total_ms"], delta=2)
 
     def test_nothing_readable_gives_nothing(self):
         self.assertEqual(voice.legs(b"ALPHA_STEP IMPORT\nbasura\n", 900), {})
