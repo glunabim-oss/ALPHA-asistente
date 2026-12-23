@@ -7,6 +7,14 @@ from dataclasses import dataclass
 import re
 import unicodedata
 
+# Abrir algo del PC. Va con «abre», que tambien empieza las ordenes de proyecto,
+# asi que se mira despues de ellas: «abre el proyecto Torre Norte» no es un programa.
+OPEN_MARKS = ("abre la carpeta de", "abre la carpeta del", "abre la carpeta",
+              "abreme la carpeta de", "abreme la carpeta", "abre la pagina de",
+              "abre la pagina", "abre la web de", "abre la web", "pon",
+              "abreme", "abre", "arranca", "ejecuta", "lanza", "inicia")
+# Lo que sigue a la marca y no nombra nada: «abre eso» no es una orden.
+VAGUE = ("eso", "aquello", "esto", "lo", "la", "el", "ahi", "alli", "una cosa")
 NOTE_MARKS = ("guarda una nota", "agrega una nota", "nueva nota", "toma nota", "apunta", "anota")
 PROJECT_MARKS = ("abre el proyecto", "abreme el proyecto", "cambia al proyecto",
                  "pasa al proyecto", "abrir el proyecto", "cambiar al proyecto",
@@ -49,6 +57,7 @@ class Intent:
     kind: str
     values: tuple = ()
     text: str = ""
+    scope: str = ""
 
 
 def normalize(heard: str):
@@ -143,6 +152,21 @@ def read(heard: str):
             return Intent("project_open", text=name) if name else Intent("project_which")
         if any(word in words for word in ("cual", "cuales", "que", "donde", "estoy", "abierto")):
             return Intent("project_which")
+
+    # Abrir algo del PC. Va aqui, despues del proyecto, porque «abre» empieza las
+    # dos y «abre el proyecto Torre Norte» no es un programa que lanzar.
+    if any(word in words for word in ("abre", "abreme", "abrir", "pon", "arranca",
+                                      "ejecuta", "lanza", "inicia")):
+        want = tail(heard, flat, source, OPEN_MARKS)
+        # «arranca el AutoCAD» busca AutoCAD, no «el AutoCAD».
+        for article in ("el ", "la ", "los ", "las ", "un ", "una ", "mi ", "mis "):
+            if normalize(want or "")[0].startswith(article):
+                want = want[len(article):].strip()
+                break
+        if want and normalize(want)[0].strip() not in VAGUE:
+            kind = "folder" if "carpeta" in joined else (
+                "web" if ("pagina" in joined or "web" in joined) else "any")
+            return Intent("open", text=want, scope=kind)
 
     # Sólo si manda la frase: «borra» dentro de una nota ya quedó atrás.
     if any(word in GUARDED for word in words[:2]):

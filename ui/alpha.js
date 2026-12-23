@@ -272,6 +272,24 @@ function findView(found,words,limit){
     :'Nada que contenga eso.';
 }
 
+// ───── La carpeta del proyecto ───────
+$('folderForm').onsubmit=e=>{
+  e.preventDefault();
+  task('Guardando la carpeta…',async()=>{
+    const out=await api('set_folder',{id:current.id,folder:$('folderPath').value});
+    folderView(out.folder);
+    return out.folder?'Carpeta guardada.':'Carpeta quitada.';
+  });
+};
+function folderView(folder){
+  $('folderPath').value=folder||'';
+  $('folderInfo').textContent=folder
+    ?'ALPHA puede abrirla cuando se lo pidas.'
+    :'Sin carpeta. ALPHA no puede abrir nada de este proyecto todavía.';
+  const name=$('projectName').textContent;
+  if(name)$('folderExample').textContent=name;
+}
+
 // ───── Documentos del proyecto ────────────────────────────────────────────────
 const PAPER_MAX=16*1024*1024;
 function size(n){
@@ -449,6 +467,7 @@ function show(data){
   meetingsView(data.meetings||[]);
   paperView(data.papers||[]);
   entryView(data.entries||[]);
+  folderView(current.folder||'');
   if($('thisProject'))$('thisProject').textContent=current.name;
   $('saveState').textContent='Guardado en este PC';
 }

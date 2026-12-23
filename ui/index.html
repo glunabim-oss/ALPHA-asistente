@@ -77,6 +77,12 @@
   </section>
   <section id="memory" class="panel">
     <h1>Memoria del proyecto</h1><p>ALPHA incluye los últimos 1.350 caracteres de estas notas en cada consulta al modelo local.</p>
+    <div class="card"><h3>La carpeta de este proyecto</h3>
+      <p class="muted">Dónde viven sus planos y documentos en este PC. Con ella puesta,
+        puedes decir «abre la carpeta de <span id="folderExample">este proyecto</span>».</p>
+      <form id="folderForm" class="toolbar"><input id="folderPath" maxlength="260"
+        placeholder="Por ejemplo, C:\Obras\Torre Norte" autocomplete="off"><button class="primary">Guardar</button></form>
+      <p class="muted" id="folderInfo"></p></div>
     <div class="card"><h3>Apuntes</h3>
       <p class="muted">Lo que vas apuntando, con su día. Cada uno es suyo y se puede quitar.</p>
       <p class="muted" id="entryInfo"></p>

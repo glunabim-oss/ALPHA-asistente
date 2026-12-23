@@ -46,6 +46,8 @@ Correcciones propuestas sobre 0.1.1-rc2, aún sin número de versión propio:
 
 ## 0.1.1-rc2 · 22 de diciembre de 2026
 
+- ALPHA abre cosas del PC: «abre Revit», «abre la carpeta de Torre Norte», «abre aemet.es». Es lo primero que hace fuera de su propia base de datos.
+- Cada proyecto puede tener su carpeta en el disco, comprobada al guardarla.
 - Se corrigió un fallo de inicio del diagnóstico de Windows al buscar nvidia-smi.exe. Faltaba importar pathlib en rc1.
 - Las lecturas de CPU, memoria, gráfica y discos se realizan por separado. Una lectura no disponible se indica en Equipo.
 - Se oculta la descarga de modelos hasta comprobar el inventario de Ollama. Probar Whisper queda junto a los datos del equipo.

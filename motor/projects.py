@@ -14,6 +14,7 @@ from .memory import said
 TITLE_LIMIT = 80
 NOTE_LIMIT = 2000
 PAPER_NAME = 120
+FOLDER_LIMIT = 260  # El tope de ruta de Windows.
 PAPER_LIMIT = 200_000
 
 
@@ -37,7 +38,8 @@ class Projects:
             CREATE TABLE IF NOT EXISTS workspaces(
                 id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
                 notes TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '',
-                minutes TEXT NOT NULL DEFAULT '', revision INTEGER NOT NULL DEFAULT 0);
+                minutes TEXT NOT NULL DEFAULT '', revision INTEGER NOT NULL DEFAULT 0,
+                folder TEXT NOT NULL DEFAULT '');
             CREATE TABLE IF NOT EXISTS turns(
                 id INTEGER PRIMARY KEY, project INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
                 speaker TEXT NOT NULL, body TEXT NOT NULL, stamp TEXT NOT NULL);
@@ -74,7 +76,8 @@ class Projects:
     # Columnas añadidas después de la primera versión. CREATE TABLE IF NOT EXISTS crea
     # tablas nuevas, pero no toca una que ya existe: sin esto, una base de una versión
     # anterior se queda sin la columna y ALPHA falla al abrirla.
-    LATER = (("pending", "rung", "TEXT NOT NULL DEFAULT ''"),)
+    LATER = (("pending", "rung", "TEXT NOT NULL DEFAULT ''"),
+             ("workspaces", "folder", "TEXT NOT NULL DEFAULT ''"))
 
     @classmethod
     def _add_columns(cls, con):
@@ -367,6 +370,27 @@ class Projects:
                         "SELECT speaker,body,stamp FROM turns WHERE project=? ORDER BY id",
                         (pid,))]})
             return out
+
+    def set_folder(self, pid, folder):
+        """La carpeta del proyecto en el disco. Se comprueba que exista: una
+        carpeta inventada daria una orden que falla cada vez que se dice."""
+        folder = " ".join(str(folder or "").split())[:FOLDER_LIMIT]
+        if folder:
+            path = Path(folder).expanduser()
+            if not path.is_dir():
+                raise Problem("Esa carpeta no existe en este PC.", "FOLDER_MISSING", 400)
+            folder = str(path)
+        with self.connection() as con:
+            self._project(con, pid)
+            con.execute("UPDATE workspaces SET folder=? WHERE id=?", (folder, pid))
+        return {"folder": folder}
+
+    def folders(self):
+        """La carpeta de cada proyecto que tenga una, para poder abrirla."""
+        with self.connection() as con:
+            return [{"name": row["name"], "folder": row["folder"], "id": row["id"]}
+                    for row in con.execute(
+                        "SELECT id,name,folder FROM workspaces WHERE folder<>'' ORDER BY name")]
 
     def rename(self, pid, name):
         name = " ".join(str(name).split())

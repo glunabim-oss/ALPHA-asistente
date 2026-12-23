@@ -556,3 +556,31 @@ class RecentTimingTests(ClientTests):
         log.append(run, "word", "OK", "DONE", 900)
         row = [r for r in log.timings() if r["action"] == "word"][0]
         self.assertEqual((row["runs"], row["recent"], row["recent_ms"]), (1, 1, 900))
+
+
+class FolderTests(ClientTests):
+    """La carpeta de un proyecto en el disco: lo que une la libreta con el PC."""
+
+    def test_a_folder_that_does_not_exist_is_refused(self):
+        """Guardarla igual daría una orden que falla cada vez que se dice."""
+        status, body, _ = self.request("set_folder", {"id": 1, "folder": r"C:\no\existe"})
+        self.assertEqual((status, body["code"]), (400, "FOLDER_MISSING"))
+
+    def test_a_real_folder_is_kept_and_comes_back(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.ok("set_folder", {"id": 1, "folder": folder})
+            self.assertEqual(self.ok("open", {"id": 1})["project"]["folder"], folder)
+
+    def test_the_audit_records_the_act_and_not_the_path(self):
+        """Dónde están tus obras es tuyo; la bitácora anota que se puso una."""
+        with tempfile.TemporaryDirectory() as folder:
+            self.ok("set_folder", {"id": 1, "folder": folder})
+            log = self.server.harness.audit.report()
+            self.assertTrue(any(row["action"] == "set_folder" for row in log["events"]))
+            self.assertNotIn(folder, repr(log))
+
+    def test_a_folder_belongs_to_the_project_it_was_set_on(self):
+        other = self.ok("create", {"name": "Otro"})["project"]["id"]
+        with tempfile.TemporaryDirectory() as folder:
+            self.ok("set_folder", {"id": other, "folder": folder})
+            self.assertEqual(self.ok("open", {"id": 1})["project"]["folder"], "")

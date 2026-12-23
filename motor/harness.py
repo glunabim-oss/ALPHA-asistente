@@ -11,6 +11,7 @@ from .audit import Audit, AuditError
 from .contracts import Problem
 from .actions import Actions
 from .context import facts
+from .launch import openable
 from .memory import grounding, relevant
 from . import papers
 from . import VERSION
@@ -88,6 +89,10 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
                        lambda d, _: projects.drop_pending(d["id"], d["which"])),
         "discard": Tool(pid + (("which", int),),
                         lambda d, _: projects.drop_meeting(d["id"], d["which"])),
+        "set_folder": Tool(pid + (("folder", str),),
+                           lambda d, _: projects.set_folder(d["id"], d["folder"])),
+        "openable": Tool((), lambda d, _: {"things": [
+            {"name": t.name, "kind": t.kind} for t in openable(projects)]}),
         "rename": Tool(pid + (("name", str),),
                        lambda d, _: projects.rename(d["id"], d["name"])),
         "remove": Tool(pid, lambda d, _: projects.remove(d["id"])),

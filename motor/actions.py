@@ -6,6 +6,7 @@ o cierra no se acepta dictado, por si una palabra llega mal.
 """
 from .contracts import Problem
 from .intents import normalize, read
+from .launch import open_thing, resolve
 from .memory import Memory
 from .pending import ALOUD, due, key_words, spoken
 
@@ -91,6 +92,15 @@ class Actions:
         more = (" También tienes " + ", ".join(others) + ".") if others else ""
         return {"answer": "Estás en " + space["project"]["name"] + "." + more,
                 "acted": "ACT_PROJECT"}
+
+    def _open(self, pid, intent):
+        """Abrir algo del PC. Lo que se abre sale de lo que hay instalado y de
+        las carpetas de los proyectos: la frase elige, no crea."""
+        thing = resolve(intent.text, self.projects, intent.scope or "any")
+        open_thing(thing)
+        said = {"programa": "Abriendo", "carpeta": "Abriendo la carpeta",
+                "web": "Abriendo"}[thing.kind]
+        return {"answer": f"{said} {thing.name}.", "action": "ACT_OPEN", "kept": False}
 
     def _project_open(self, pid, intent):
         space = self.projects.open(pid)
