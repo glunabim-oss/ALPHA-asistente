@@ -43,6 +43,9 @@ class Engines:
     say: Callable[[str], object]
     speak_state: Callable[[], dict]
     tools: Callable[..., tuple] = None   # Una vuelta del bucle de agente.
+    # Un campo nuevo va AL FINAL: se construye por posición en varios sitios, y
+    # colarlo en medio le cambia el sentido a todos ellos a la vez.
+    ear: object = None          # El oído vivo: cómo está y si lo quieres.
 
 
 class Assistant:
@@ -240,6 +243,17 @@ class Assistant:
                 "looked": [{"project": hit["project"], "where": hit["where"],
                             "stamp": hit["stamp"], "text": hit["text"]} for hit in looked],
                 "steps": steps, "asks": asks}
+
+    def set_living_ear(self, on: bool) -> dict:
+        """Si quieres el oído vivo. Se guarda y se aplica ahora mismo.
+
+        Apagarlo suelta la tarjeta en el acto, no al rato: si lo apagas es
+        porque quieres ese sitio para otra cosa.
+        """
+        kept = self.projects.save_setting("living_ear", "si" if on else "no")
+        if self.engines.ear is not None:
+            self.engines.ear.prefer(on)
+        return {"on": kept == "si"}
 
     def think_aloud(self, model, pid, context, extra, watch=None):
         """El bucle, hablando. Las mismas herramientas y el carácter hablado.

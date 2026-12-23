@@ -175,10 +175,16 @@ function engineView(state){
   // Decir «transcripción» de una prueba de Whisper es mentir sobre de dónde
   // salen los números: una prueba no lee audio tuyo.
   const ready=v[ 'transcribir']>=0&&v.total_ms;
-  $('voiceLegs').textContent=ready
-    ?`${KIND[v.kind]||'Última transcripción'} (${v.device==='cuda'?'gráfica':'CPU'}): `
-      +`${seconds(v.total_ms)}, de los que ${legs.join(', ')}.`
-    :'';
+  const donde=v.device==='cuda'?'gráfica':'CPU';
+  // Con el oído vivo no hay etapas que desglosar, y eso ES la noticia: ya no se
+  // paga arrancar Python ni subir el modelo. Decirlo, en vez de no decir nada.
+  $('voiceLegs').textContent=v.living&&v.total_ms
+    ?`${KIND[v.kind]||'Última transcripción'} (${donde}): ${seconds(v.total_ms)}, `
+      +'con el oído ya cargado.'
+    :ready
+      ?`${KIND[v.kind]||'Última transcripción'} (${donde}): `
+        +`${seconds(v.total_ms)}, de los que ${legs.join(', ')}.`
+      :'';
   const last=state.last||{};
   if(!last.total_s){$('engineLast').textContent='';return}
   const partes=[];
@@ -295,6 +301,28 @@ function folderView(folder){
   const name=$('projectName').textContent;
   if(name)$('folderExample').textContent=name;
 }
+
+// ───── El oído, vivo ────────────────
+function earWords(out){
+  if(!out.on)return 'Apagado: Whisper arranca de cero en cada frase.';
+  return out.alive?'Encendido · cargado ahora en '+(out.where==='cuda'?'la gráfica':'la CPU')
+                  :'Encendido · se cargará en la primera frase.';
+}
+async function loadLivingEar(){
+  try{
+    const out=await api('living_ear',{});
+    $('livingEar').checked=!!out.on;
+    $('livingEarState').textContent=earWords(out);
+  }catch(e){$('livingEarState').textContent='';}
+}
+$('saveLivingEar').onclick=async()=>{
+  try{
+    const out=await api('save_living_ear',{on:$('livingEar').checked});
+    $('livingEarState').textContent=earWords(out);
+    notice(out.on?'Whisper se quedará cargado entre frases.'
+                 :'Whisper vuelve a arrancar en cada frase, y suelta la tarjeta ya.');
+  }catch(e){notice(e.message,true);}
+};
 
 // ───── Herramientas al hablar ───────
 async function loadVoiceTools(){
@@ -1413,7 +1441,7 @@ async function start(){
     if(me.name)$('ownerState').textContent='ALPHA ya sabe quién eres.';
     // Los ajustes se leen a la vez: son lecturas sueltas y encadenarlas solo
     // hace que ALPHA tarde más en abrir.
-    await Promise.all([loadOutside(),loadVoiceTools()]);
+    await Promise.all([loadOutside(),loadVoiceTools(),loadLivingEar()]);
     await refresh();busy(false);
     const today=(await api('agenda',{scope:'today'})).agenda;
     greet(me.name,today);

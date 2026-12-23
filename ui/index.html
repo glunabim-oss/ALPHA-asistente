@@ -135,6 +135,18 @@
       <div class="toolbar"><button id="saveOwner" class="primary">Guardar</button>
         <span id="ownerState" class="muted" aria-live="polite"></span></div>
     </div>
+    <div class="card"><h3>El oído, vivo</h3>
+      <p class="muted">Whisper arrancaba de cero en cada frase. Medido en este PC:
+        de 1,4 s por transcripción, 1,07 s era preparación —arrancar Python, cargar
+        las bibliotecas, subir el modelo a la tarjeta— y solo 0,3 s transcribir.</p>
+      <p class="muted">Dejándolo vivo, esa preparación se paga una vez. A cambio, el
+        modelo se queda en la tarjeta; se retira solo tras cinco minutos sin usarse, y
+        apagarlo aquí la suelta en el acto.</p>
+      <label class="check"><input type="checkbox" id="livingEar">
+        Mantener Whisper cargado entre frases</label>
+      <div class="toolbar"><button id="saveLivingEar" class="primary">Guardar</button>
+        <span id="livingEarState" class="muted" aria-live="polite"></span></div>
+    </div>
     <div class="card"><h3>Herramientas al hablar</h3>
       <p class="muted">Hablando, ALPHA puede usar sus herramientas y encadenarlas:
         «mira la pantalla y apunta el error» son dos pasos que no pediste uno a uno.</p>

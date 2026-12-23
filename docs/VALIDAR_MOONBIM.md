@@ -92,6 +92,11 @@ lo que la querrías, y mejor saberlo antes de darle más vueltas.
 **11 · Encadenar.** **«Mira la pantalla y apunta el error»**, primero escrito y
 luego dicho. Tiene que mirar, apuntar lo que vea, y decírtelo: dos pasos que no
 pediste uno a uno.
+**12 · El oído vivo.** Dicta tres cosas seguidas y mira **Equipo · Medir**.
+→ La primera frase paga la carga; de la segunda en adelante, no. Si la mediana
+de «Transcribir lo dictado» no baja de 1,4 s a algo cerca de 0,4 s, dímelo: es
+la mejora más grande que hay sobre la mesa y la tengo sin estrenar.
+
 → **Y aquí el número que más me importa de todos:** ¿cuánto tarda un turno
 hablado ahora, comparado con el paso 3? Hablando, ALPHA lleva encima la lista de
 herramientas en cada frase. Si se nota lento, apágalo en **Equipo · Herramientas

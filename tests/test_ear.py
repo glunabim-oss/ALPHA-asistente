@@ -1,0 +1,219 @@
+"""El oído vivo: el proceso de Whisper que no muere en cada frase.
+
+Lo medido en MOONBIM: de 1,4 s por transcripción, 1,07 s era preparación
+—arrancar Python, cargar las bibliotecas, subir el modelo— y solo 328 ms
+transcribir. Esta pieza deja de pagar esa preparación en cada frase.
+
+Lo que se vigila aquí es casi todo lo que NO debe pasar: que no se use antes de
+saber qué motor va, que un oído muerto no deje a ALPHA sorda, que se suelte la
+tarjeta, y que se pueda apagar.
+"""
+
+import json
+import unittest
+from unittest import mock
+
+from motor import voice
+
+
+class Fake:
+    """Un oído de mentira. `answers` son las líneas que contesta, en orden."""
+
+    def __init__(self, answers=(), dead=False):
+        self.answers = list(answers)
+        self.written = []
+        self._dead = dead
+        self.killed = False
+
+        class Pipe:
+            def __init__(self, outer):
+                self.outer = outer
+
+            def write(self, data):
+                self.outer.written.append(data)
+
+            def flush(self):
+                pass
+
+            def close(self):
+                pass
+
+            def readline(self):
+                return (self.outer.answers.pop(0).encode("utf-8")
+                        if self.outer.answers else b"")
+        self.stdin = Pipe(self)
+        self.stdout = Pipe(self)
+        self.stderr = Pipe(self)
+
+    def poll(self):
+        return 1 if self._dead else None
+
+    def kill(self):
+        self.killed = True
+        self._dead = True
+
+    def wait(self, timeout=None):
+        return 0
+
+
+class LivingTests(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(voice.HEAR.update, dict(voice.HEAR))
+        self.addCleanup(voice.LIVING.update, dict(voice.LIVING))
+        voice.HEAR.update(process=None, where="", why="", used=0.0)
+        voice.LIVING["on"] = True
+
+    def test_a_phrase_goes_to_the_living_ear(self):
+        voice.HEAR.update(process=Fake([json.dumps({"ok": True, "said": "hola"})]),
+                          where="cuda", used=1.0)
+        self.assertEqual(voice._ask_living(b"audio", True), "hola")
+
+    def test_the_header_says_how_many_bytes_come(self):
+        fake = Fake([json.dumps({"ok": True, "said": "x"})])
+        voice.HEAR.update(process=fake, where="cuda", used=1.0)
+        voice._ask_living(b"12345", False)
+        head, _, rest = fake.written[0].partition(b"\n")
+        # Sin decir cuántos bytes vienen no se sabe dónde acaba un audio y
+        # empieza el siguiente: la entrada es una sola y el audio es binario.
+        self.assertEqual(json.loads(head)["bytes"], 5)
+        self.assertEqual(rest, b"12345")
+
+    def test_a_dead_ear_does_not_leave_alpha_deaf(self):
+        voice.HEAR.update(process=Fake([]), where="cuda", used=1.0)
+        self.assertIsNone(voice._ask_living(b"audio", True),
+                          "debería decir «óyelo como antes», no inventarse nada")
+        self.assertIsNone(voice.HEAR["process"], "no se dio por muerto")
+
+    def test_rubbish_from_the_ear_is_not_taken_as_words(self):
+        voice.HEAR.update(process=Fake(["esto no es json\n"]), where="cuda", used=1.0)
+        self.assertIsNone(voice._ask_living(b"audio", True))
+
+    def test_short_or_silent_is_not_a_failure(self):
+        # No haber dicho nada no es que el oído falle: es que no había nada.
+        for why in ("corto", "silencio"):
+            voice.HEAR.update(process=Fake([json.dumps({"ok": False, "why": why})]),
+                              where="cuda", used=1.0)
+            self.assertEqual(voice._ask_living(b"audio", True), "", why)
+
+    def test_it_is_not_used_before_knowing_which_engine_runs(self):
+        # El baile de probar la gráfica y replegarse mira el código de salida, y
+        # un proceso que vive no tiene código de salida hasta que muere.
+        started = []
+        with mock.patch.object(voice, "chosen_device", lambda: ""), \
+             mock.patch.object(voice, "audio_ready", lambda: True), \
+             mock.patch.object(voice, "start_hearing", lambda d: started.append(d)), \
+             mock.patch.object(voice, "_attempt") as attempt:
+            attempt.return_value = mock.Mock(returncode=0, stdout=b"hola\n", stderr=b"")
+            voice._run(b"audio", "--dictar")
+        self.assertEqual(started, [], "arrancó el oído vivo sin saber qué motor va")
+
+    def test_probing_whisper_never_uses_the_living_ear(self):
+        # Probar existe justo para ver que el motor arranca de cero.
+        started = []
+        with mock.patch.object(voice, "chosen_device", lambda: "cuda"), \
+             mock.patch.object(voice, "audio_ready", lambda: True), \
+             mock.patch.object(voice, "start_hearing", lambda d: started.append(d)), \
+             mock.patch.object(voice, "_attempt") as attempt:
+            attempt.return_value = mock.Mock(
+                returncode=0, stdout=b"ALPHA_PROBE_OK cuda\n", stderr=b"")
+            voice._run(b"", "--probar")
+        self.assertEqual(started, [])
+
+
+class RetireTests(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(voice.HEAR.update, dict(voice.HEAR))
+        self.addCleanup(voice.LIVING.update, dict(voice.LIVING))
+
+    def test_it_holds_while_it_is_being_used(self):
+        fake = Fake()
+        voice.HEAR.update(process=fake, where="cuda", used=voice.time.monotonic())
+        self.assertFalse(voice.retire_hearing(), "soltó la tarjeta estando en uso")
+        self.assertIs(voice.HEAR["process"], fake)
+
+    def test_it_lets_the_card_go_after_a_while_quiet(self):
+        fake = Fake()
+        voice.HEAR.update(process=fake, where="cuda",
+                          used=voice.time.monotonic() - voice.IDLE - 1)
+        self.assertTrue(voice.retire_hearing())
+        self.assertIsNone(voice.HEAR["process"])
+
+    def test_turning_it_off_frees_the_card_now_not_later(self):
+        # Si lo apagas es porque quieres ese sitio para otra cosa.
+        fake = Fake()
+        voice.HEAR.update(process=fake, where="cuda", used=voice.time.monotonic())
+        voice.Ear().prefer(False)
+        self.assertFalse(voice.LIVING["on"])
+        self.assertIsNone(voice.HEAR["process"])
+
+    def test_off_it_never_starts(self):
+        started = []
+        voice.LIVING["on"] = False
+        with mock.patch.object(voice, "chosen_device", lambda: "cuda"), \
+             mock.patch.object(voice, "audio_ready", lambda: True), \
+             mock.patch.object(voice, "start_hearing", lambda d: started.append(d)), \
+             mock.patch.object(voice, "_attempt") as attempt:
+            attempt.return_value = mock.Mock(returncode=0, stdout=b"hola\n", stderr=b"")
+            voice._run(b"audio", "--dictar")
+        self.assertEqual(started, [])
+
+    def test_retiring_nothing_is_not_an_error(self):
+        voice.HEAR.update(process=None)
+        self.assertFalse(voice.retire_hearing(force=True))
+
+
+class ReportTests(unittest.TestCase):
+    """Que la medición diga de dónde salen los números."""
+
+    def setUp(self):
+        self.addCleanup(voice.HEAR.update, dict(voice.HEAR))
+        self.addCleanup(voice.LIVING.update, dict(voice.LIVING))
+        self.addCleanup(voice.LAST_VOICE.update, dict(voice.LAST_VOICE))
+
+    def test_a_living_transcription_says_so(self):
+        voice.LIVING["on"] = True
+        voice.HEAR.update(process=Fake([json.dumps({"ok": True, "said": "hola"})]),
+                          where="cuda", used=voice.time.monotonic())
+        with mock.patch.object(voice, "chosen_device", lambda: "cuda"), \
+             mock.patch.object(voice, "audio_ready", lambda: True), \
+             mock.patch.object(voice, "start_hearing", lambda d: True):
+            self.assertEqual(voice._run(b"audio", "--dictar"), "hola")
+        self.assertTrue(voice.LAST_VOICE["living"],
+                        "sin esto la pantalla enseñaría un desglose que no existe")
+        self.assertEqual(voice.LAST_VOICE["device"], "cuda")
+
+
+class StartupTests(unittest.TestCase):
+    """Que lo que decidiste sobreviva a cerrar ALPHA."""
+
+    def test_the_saved_choice_is_applied_when_alpha_opens(self):
+        import shutil
+        import tempfile
+        from pathlib import Path
+
+        from motor.audit import Audit
+        from motor.harness import Harness
+        from motor.projects import Projects
+        from motor.services import Assistant, Engines
+
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        projects = Projects(root)
+        projects.save_setting("living_ear", "no")
+
+        class Ear:
+            def __init__(self):
+                self.on = True
+
+            def state(self):
+                return {"alive": False, "where": "", "why": ""}
+
+            def prefer(self, on):
+                self.on = bool(on)
+                return self.on
+
+        ear = Ear()
+        engines = Engines(*([lambda *a, **k: {}] * 9), None, ear)
+        Harness(Assistant(projects, engines), Audit(root))
+        self.assertFalse(ear.on,
+                         "apagarlo solo duraba hasta cerrar ALPHA")

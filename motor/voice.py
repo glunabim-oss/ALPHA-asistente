@@ -181,11 +181,173 @@ def _attempt(data: bytes, mode: str, device: str):
         raise Problem("No se pudo iniciar Python para voz.", "VOICE_START", 503) from None
 
 
+# ── El oido, vivo ────────────────────────────────────────────────────────────
+# Medido en MOONBIM: de 1,4 s por frase, 1,07 s era preparacion (arrancar
+# Python, cargar las bibliotecas y subir el modelo a la tarjeta) y solo 328 ms
+# transcribir. Esa preparacion se paga UNA vez si el proceso vive.
+#
+# Lo que cuesta: el modelo se queda en la tarjeta. Whisper small ocupa poco al
+# lado de Qwen, pero en una 3060 de 12 GB, con el modelo de la vista tambien
+# cargado, el sitio no sobra. Por eso se retira solo tras un rato sin usarse.
+HEAR = {"process": None, "where": "", "why": "", "used": 0.0}
+LIVING = {"on": True}          # Se puede apagar: lo decides tu, en Equipo.
+HEAR_WAIT = 120        # Lo que se le da para cargar el modelo.
+HEAR_PHRASE = 180      # Lo que se le da por frase.
+IDLE = 300             # Tras cinco minutos sin hablarle, se retira y suelta la tarjeta.
+
+
+class Ear:
+    """El oido vivo, en una pieza.
+
+    Va junto porque Engines ya tiene diez campos y esto son dos cosas de lo
+    mismo: como esta y si lo quieres.
+    """
+
+    def state(self):
+        return hear_state()
+
+    def prefer(self, on: bool) -> bool:
+        LIVING["on"] = bool(on)
+        if not on:
+            retire_hearing(force=True)      # Suelta la tarjeta ahora, no luego.
+        return LIVING["on"]
+
+
+def hear_state():
+    alive = HEAR["process"] is not None and HEAR["process"].poll() is None
+    return {"alive": alive, "where": HEAR["where"], "why": HEAR["why"]}
+
+
+def retire_hearing(force=False):
+    """Suelta la tarjeta si lleva un rato sin usarse. Lo llama quien va a oir."""
+    process = HEAR["process"]
+    if process is None or process.poll() is not None:
+        HEAR["process"] = None
+        return False
+    if not force and time.monotonic() - HEAR["used"] < IDLE:
+        return False
+    HEAR.update(process=None, why="")
+    try:
+        process.stdin.close()
+    except OSError:
+        pass
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+    return True
+
+
+def start_hearing(device: str):
+    """Levanta el oido vivo. Devuelve si quedo listo; si no, se oye como antes."""
+    if HEAR["process"] is not None and HEAR["process"].poll() is None:
+        return HEAR["where"] == device
+    HEAR.update(process=None, where="", why="")
+    try:
+        process = subprocess.Popen(
+            [str(PYVOICE), "-I", str(WORKER), "--vivo"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            bufsize=0,
+            env={**os.environ, "ALPHA_WHISPER_DEVICE": device, "TQDM_DISABLE": "1"},
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError as exc:
+        HEAR["why"] = f"No arranca el oido ({type(exc).__name__})."
+        return False
+    # readline() espera sin limite: un hijo que se cuelga antes de decir nada
+    # dejaria a ALPHA colgada con el. El limite lo pone un reloj que lo mata, y
+    # entonces la tuberia se cierra y readline() vuelve.
+    alarm = threading.Timer(HEAR_WAIT, process.kill)
+    alarm.daemon = True
+    alarm.start()
+    try:
+        while True:
+            if process.poll() is not None:
+                HEAR["why"] = HEAR["why"] or "El oido se ha cerrado al arrancar."
+                return False
+            line = process.stderr.readline().decode("utf-8", "replace")
+            if not line:
+                break
+            if line.startswith("ALPHA_HEAR_READY"):
+                HEAR.update(process=process, where=line.split()[-1], why="",
+                            used=time.monotonic())
+                _drain_hearing(process)
+                return True
+            if line.startswith("ALPHA_WHY"):
+                HEAR["why"] = line[len("ALPHA_WHY"):].strip()[:200]
+    finally:
+        alarm.cancel()
+    process.kill()
+    if not HEAR["why"]:
+        HEAR["why"] = "El oido ha tardado demasiado en cargar."
+    return False
+
+
+def _drain_hearing(process):
+    """Vaciar stderr sin parar: una tuberia llena deja el proceso bloqueado."""
+    def read():
+        try:
+            for raw in process.stderr:
+                line = raw.decode("utf-8", "replace")
+                if line.startswith("ALPHA_WHY"):
+                    HEAR["why"] = line[len("ALPHA_WHY"):].strip()[:200]
+        except (OSError, ValueError):
+            pass
+    thread = threading.Thread(target=read, daemon=True, name="alpha-oido-stderr")
+    thread.start()
+    HEAR["drain"] = thread
+    return thread
+
+
+def _ask_living(data: bytes, dictate: bool):
+    """Una frase al oido vivo. None quiere decir «oyelo como antes»."""
+    process = HEAR["process"]
+    head = json.dumps({"bytes": len(data), "dictate": bool(dictate)}) + "\n"
+    try:
+        process.stdin.write(head.encode("utf-8") + data)
+        process.stdin.flush()
+        said = process.stdout.readline().decode("utf-8", "replace")
+    except (OSError, ValueError):
+        HEAR.update(process=None, why="El oido se ha caido.")
+        return None
+    if not said:
+        HEAR.update(process=None, why="El oido ha dejado de contestar.")
+        return None
+    try:
+        answer = json.loads(said)
+    except ValueError:
+        HEAR.update(process=None, why="El oido ha contestado algo ilegible.")
+        return None
+    HEAR["used"] = time.monotonic()
+    if not answer.get("ok"):
+        why = str(answer.get("why", "?"))
+        # Corto o en silencio no es un fallo del oido: es que no habia nada.
+        if why in ("corto", "silencio"):
+            return ""
+        HEAR["why"] = "Esa frase no ha salido (" + why + ")."
+        return None
+    return answer.get("said", "")
+
+
 def _run(data: bytes, mode: str) -> str:
     if not audio_ready():
         raise Problem("Activa primero el motor con ACTIVAR_AUDIO.cmd.", "VOICE_MISSING", 409)
     started = time.monotonic()
     known = chosen_device()
+    # El oido vivo solo entra cuando ya se sabe que motor va: el baile de probar
+    # la grafica y replegarse mira el codigo de salida, y un proceso que vive no
+    # tiene codigo de salida hasta que muere.
+    # Vale para lo hablado y lo dictado, no para probar ni preparar: esos dos
+    # existen justo para ver que el motor arranca de cero.
+    if known and mode in ("", "--dictar") and LIVING["on"]:
+        retire_hearing()
+        if start_hearing(known):
+            said = _ask_living(data, mode == "--dictar")
+            if said is not None:
+                LAST_VOICE.clear()
+                LAST_VOICE.update(
+                    total_ms=round((time.monotonic() - started) * 1000),
+                    device=known, kind=KINDS.get(mode, "reunión"), living=True)
+                return said
     # Sin respuesta previa se prueba la grafica una vez. Si no sale, se apunta
     # el repliegue y se repite en el procesador: lo peor que pasa es lo de antes.
     result = _attempt(data, mode, known or "cuda")

@@ -14,7 +14,8 @@ from motor.local import diagnostics, engine_state, pull_model, run_model, run_to
 from motor.projects import Projects
 from motor.server import LocalServer
 from motor.services import Assistant, Engines
-from motor.voice import (forget_device, ROOT, probe_voice, speak_state,
+from motor.voice import (Ear, forget_device, ROOT, probe_voice,
+                         retire_hearing, speak_state,
                          say as speak_aloud, stop_speaking, transcribe)
 from motor.window import (claim_single_instance, close_with_window, focus_existing_window,
                           has_console, minimize_console, open_window, record, show_message)
@@ -59,7 +60,7 @@ def main():
 
         engines = Engines(diagnostics, pull_model, run_model, transcribe, probe_voice,
                           engine_state, forget_device, voice_of, speak_state,
-                          run_tools)
+                          run_tools, Ear())
         try:
             audit = Audit(ROOT)
         except (OSError, sqlite3.Error, AuditError):
@@ -92,9 +93,11 @@ def main():
                 server.serve_forever()
             except KeyboardInterrupt:
                 pass
-        # El motor de voz vive mientras ALPHA viva: hay que enterrarlo.
+        # La voz y el oido viven mientras ALPHA viva: hay que enterrarlos.
         if stop_speaking():
             say("Motor de voz cerrado.")
+        if retire_hearing(force=True):
+            say("Oido cerrado.")
         say("ALPHA se cerro.")
         return 0
     except Exception as failure:

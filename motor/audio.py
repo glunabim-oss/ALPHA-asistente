@@ -1,10 +1,15 @@
 """Proceso efímero de voz. Se ejecuta con -I en el entorno virtual de Windows."""
 import io
+import json
 import os
 from pathlib import Path
 import sys
 import time
 import wave
+
+# Tope de un audio en el modo vivo. Un tramo de reunion de dos minutos son unos
+# 3,8 MB; esto deja sitio de sobra y corta una cabecera disparatada.
+MOST_AUDIO = 64 * 1024 * 1024
 
 
 BEGAN = time.monotonic()
@@ -97,10 +102,48 @@ def kind(device: str, wanted: str) -> str:
     return wanted
 
 
+def listen(engine, np, dictate):
+    """Una peticion del modo vivo: cabecera JSON, luego los bytes del audio.
+
+    Se enmarca asi porque el audio es binario y la entrada es una sola: sin
+    decir cuantos bytes vienen no se sabe donde acaba uno y empieza el
+    siguiente. Devuelve el texto, o None si no habia nada que oir.
+    """
+    head = sys.stdin.buffer.readline()
+    if not head:
+        return False, ""                      # Se cerro la entrada: a casa.
+    order = json.loads(head.decode("utf-8"))
+    size = int(order["bytes"])
+    if not 0 <= size <= MOST_AUDIO:
+        raise ValueError("tamano de audio fuera de rango")
+    raw = sys.stdin.buffer.read(size) if size else b""
+    if len(raw) != size:
+        raise ValueError("el audio llego cortado")
+    audio = samples(raw, np)
+    if len(audio) < 4000:
+        return True, "\x00corto"
+    if order.get("dictate") and np.max(np.abs(audio)) < 0.001:
+        return True, "\x00silencio"
+    pieces, _ = engine.transcribe(audio, language="es",
+                                  vad_filter=not order.get("dictate"),
+                                  beam_size=3, condition_on_previous_text=False)
+    lines = []
+    for part in pieces:
+        text = part.text.strip()
+        if text:
+            h, rest = divmod(int(part.start), 3600)
+            m, sec = divmod(rest, 60)
+            lines.append(f"[{h:02}:{m:02}:{sec:02}] {text}")
+    return True, "\n".join(lines)
+
+
 def main():
     setup = sys.argv[1:] == ["--preparar"]
     dictate = sys.argv[1:] == ["--dictar"]
     probe = sys.argv[1:] == ["--probar"]
+    # Vivo: el modelo se carga UNA vez y se atienden frases hasta que cierren la
+    # entrada. Lo medido en MOONBIM: de 1,4 s por frase, 1,07 s era preparacion.
+    living = sys.argv[1:] == ["--vivo"]
     os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
     if not setup:
         os.environ["HF_HUB_OFFLINE"] = "1"
@@ -121,6 +164,12 @@ def main():
             download_model("small", output_dir=str(model))
         elif probe:
             audio = np.zeros(16000, dtype=np.float32)
+        elif living:
+            # Nada que leer todavia: el audio llega con cada peticion. Leerlo
+            # aqui con read() seria esperar a que cierren la entrada, que es
+            # justo lo que no va a pasar: quien arranca la deja abierta para
+            # mandar frases. Los dos esperandose, para siempre.
+            pass
         else:
             stage = "DECODE"
             mark(stage)
@@ -145,6 +194,25 @@ def main():
         if setup:
             (model / "listo").write_text("small CPU int8", encoding="utf-8")
             return 0
+        if living:
+            # A partir de aqui el modelo ya esta en la tarjeta. Decirlo es lo que
+            # permite a quien lo arranco saber que la espera termino.
+            print("ALPHA_HEAR_READY", "cuda" if cuda else "cpu",
+                  file=sys.stderr, flush=True)
+            while True:
+                try:
+                    more, said = listen(engine, np, dictate)
+                except BaseException as exc:          # noqa: BLE001
+                    # Una frase que falla no mata el oido: se dice y se sigue.
+                    print(json.dumps({"ok": False, "why": type(exc).__name__}),
+                          flush=True)
+                    continue
+                if not more:
+                    return 0
+                if said.startswith("\x00"):
+                    print(json.dumps({"ok": False, "why": said[1:]}), flush=True)
+                    continue
+                print(json.dumps({"ok": True, "said": said}), flush=True)
         stage = "INFER"
         mark(stage)
         pieces, _ = engine.transcribe(audio, language="es", vad_filter=not (dictate or probe),

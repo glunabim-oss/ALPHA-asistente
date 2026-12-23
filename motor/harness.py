@@ -100,6 +100,11 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "confirm": Tool(pid + (("tool", str), ("args", str)),
                         lambda d, _: app.confirm(d)),
         "noticed": Tool((), lambda d, _: noticed(projects)),
+        "living_ear": Tool((), lambda d, _: {
+            "on": projects.setting("living_ear") != "no",
+            **(engines.ear.state() if engines.ear else {})}),
+        "save_living_ear": Tool((("on", bool),),
+                                lambda d, _: app.set_living_ear(d["on"])),
         "voice_tools": Tool((), lambda d, _: {
             "on": projects.setting("voice_tools") != "no"}),
         "save_voice_tools": Tool((("on", bool),), lambda d, _: {
@@ -178,6 +183,11 @@ def _step_code(step):
 class Harness:
     def __init__(self, app: Assistant, audit: Audit):
         self.audit = audit
+        # Lo que decidiste sobre el oido vivo esta guardado; aplicarlo al abrir.
+        # Sin esto, apagarlo duraba hasta cerrar ALPHA: la casilla salia
+        # desmarcada —la lee del ajuste— y el oido arrancaba encendido igual.
+        if app.engines.ear is not None:
+            app.engines.ear.prefer(app.projects.setting("living_ear") != "no")
         self.talk = Conversation(app.engines.complete, Actions(app.projects).run,
                                  keep=app.projects.add_turn,
                                  recall=app.projects.spoken_context,

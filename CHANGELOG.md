@@ -12,6 +12,10 @@
 - La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
   reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
   misma voz que la conversación.
+- El oído, vivo: Whisper se queda cargado entre frases, en vez de arrancar de
+  cero en cada una. Medido en MOONBIM, tres cuartas partes del tiempo era
+  preparación. Se retira solo tras cinco minutos sin usarse, se puede apagar en
+  Equipo, y si falla se oye por el camino de siempre.
 - Hablando también hay bucle: las órdenes fijas siguen siendo instantáneas y el
   bucle entra solo cuando ninguna regla reconoció la frase. Se puede apagar en
   Equipo. Lo que espera permiso llega a la ventana también desde la voz.
