@@ -34,3 +34,21 @@ Público por una razón concreta: en un repositorio privado cada minuto de
 Windows en GitHub Actions cuenta doble contra los 2.000 gratis al mes; en uno
 público son ilimitados. Sin eso no hay pruebas automáticas en Windows, y sin
 ellas los fallos de PowerShell y de las rutas los acaba encontrando el usuario.
+
+## Comprobar que algo llegó, no que parezca que llegó
+
+El 23 de diciembre empujé dos commits a `origin` creyendo que era el
+repositorio público. `git remote rename origin privado` seguido de
+`git remote rename nuevo origin` dejó **las dos URL apuntando al privado**, y
+el push «funcionó»: sin error, y `git ls-remote origin` devolvía mis commits,
+porque preguntaba al repositorio equivocado.
+
+Lo delató que GitHub no disparaba ninguna ejecución. La comprobación que sí
+vale es preguntar por el commit concreto:
+
+```
+gh api repos/<dueño>/<repo>/commits/<sha> --jq .sha
+```
+
+Es la misma lección de toda esta semana: comprobar el efecto, no el mensaje de
+éxito. Un `git push` sin error dice que *un* remoto lo aceptó, no cuál.
