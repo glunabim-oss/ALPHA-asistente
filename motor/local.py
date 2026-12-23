@@ -109,6 +109,33 @@ def engine_state():
     return state
 
 
+def run_tools(model, messages, tools, tokens=700):
+    """Una vuelta del bucle de agente: o pide una herramienta, o contesta.
+
+    Devuelve (texto, llamadas). Las llamadas son lo que el modelo QUIERE hacer,
+    no lo que se ha hecho: quien decide si se ejecuta es el permiso, no el modelo.
+    """
+    if model not in MODELS or model not in available():
+        raise Problem("Elige o descarga un modelo local en Equipo.", "MODEL_UNAVAILABLE", 409)
+    start = time.monotonic()
+    res = ask_server("chat", {
+        "model": model, "stream": False, "think": False, "keep_alive": "30m",
+        "options": {"num_ctx": 8192, "num_predict": tokens, "temperature": 0.2},
+        "messages": messages, "tools": tools,
+    }, timeout=240)
+    LAST.clear()
+    LAST.update(_breakdown(res), model=model)
+    said = res.get("message", {}) or {}
+    asked = []
+    for call in said.get("tool_calls") or ():
+        func = (call or {}).get("function") or {}
+        name = func.get("name")
+        args = func.get("arguments")
+        if isinstance(name, str) and isinstance(args, dict):
+            asked.append((name, args))
+    return said.get("content", "").strip(), asked, round(time.monotonic() - start, 1)
+
+
 def run_model(model, system, prompt, tokens=950):
     if model not in MODELS or model not in available():
         raise Problem("Elige o descarga un modelo local en Equipo.", "MODEL_UNAVAILABLE", 409)
