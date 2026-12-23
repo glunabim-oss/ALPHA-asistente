@@ -3,6 +3,7 @@ import base64
 import http.client
 import json
 import socket
+import threading
 import time
 
 from .contracts import Problem
@@ -14,6 +15,10 @@ MODELS = ("qwen3:8b", "qwen3:4b")
 # una descarga mas, que solo tiene sentido si quieres que ALPHA vea.
 EYES = "qwen2.5vl:7b"
 HOST = socket.gethostname()
+
+
+# Cuanto puede callarse Ollama entre linea y linea antes de darla por muerta.
+PULL_QUIET = 180
 
 
 def ask_server(path, body=None, timeout=4):
@@ -186,12 +191,73 @@ def look_at(image: bytes, asked: str, tokens=500):
     return seen, round(time.monotonic() - start, 1)
 
 
+# Lo que va de una descarga. Baja en un hilo y la ventana pregunta: seis gigas
+# sin decir nada no se distinguen de un cuelgue, y eso es lo que parecia.
+PULL = {"model": "", "doing": "", "done": 0, "total": 0,
+        "running": False, "ok": False, "why": ""}
+PULL_LOCK = threading.Lock()
+
+
+def pull_state():
+    with PULL_LOCK:
+        return dict(PULL)
+
+
+def _pull_lines(model):
+    """Lo que Ollama va contando, linea a linea, mientras descarga."""
+    cl = http.client.HTTPConnection("127.0.0.1", 11434, timeout=PULL_QUIET)
+    try:
+        cl.request("POST", "/api/pull",
+                   json.dumps({"model": model, "stream": True}).encode(),
+                   {"Content-Type": "application/json"})
+        response = cl.getresponse()
+        if response.status != 200:
+            raise Problem("Ollama rechazó la descarga.", "MODEL_REJECTED", 502)
+        for raw in response:
+            raw = raw.strip()
+            if raw:
+                yield json.loads(raw)
+    finally:
+        cl.close()
+
+
+def _pull_run(model):
+    why, ok = "", False
+    try:
+        for step in _pull_lines(model):
+            # Ollama cuenta cada capa por separado. Se ensena la que esta en
+            # marcha: sumarlas daria un total que crece solo, que miente peor.
+            if step.get("error"):
+                why = " ".join(str(step["error"]).split())[:200]
+                break
+            with PULL_LOCK:
+                PULL["doing"] = str(step.get("status", ""))[:80]
+                if step.get("total"):
+                    PULL["done"] = int(step.get("completed") or 0)
+                    PULL["total"] = int(step["total"])
+            if step.get("status") == "success":
+                ok = True
+    except Problem as exc:
+        why = str(exc)
+    except TimeoutError:
+        why = "Ollama dejó de dar señales durante la descarga."
+    except (OSError, http.client.HTTPException, ValueError) as exc:
+        why = f"Se cortó la descarga ({type(exc).__name__})."
+    with PULL_LOCK:
+        PULL.update(running=False, ok=ok, why="" if ok else (why or "La descarga no terminó."))
+
+
 def pull_model(model):
+    """Arranca la descarga y vuelve. El avance se pregunta con pull_state()."""
     # El de la vista tambien se descarga desde aqui, pero no entra en MODELS:
     # no sirve para conversar, y ofrecerlo para eso seria confundir.
     if model not in MODELS and model != EYES:
         raise Problem("Modelo no admitido.", "MODEL_DENIED")
-    response = ask_server("pull", {"model": model, "stream": False}, timeout=3600)
-    if response.get("status") != "success":
-        raise Problem("Descarga pendiente. Revisa Ollama.", "MODEL_DOWNLOAD", 502)
-    return {"ready": True}
+    with PULL_LOCK:
+        if PULL["running"]:
+            raise Problem("Ya hay una descarga en marcha.", "MODEL_BUSY", 409)
+        PULL.update(model=model, doing="empezando", done=0, total=0,
+                    running=True, ok=False, why="")
+    thread = threading.Thread(target=_pull_run, args=(model,), daemon=True)
+    thread.start()
+    return {"started": True}

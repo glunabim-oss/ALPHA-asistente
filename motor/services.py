@@ -50,6 +50,7 @@ class Engines:
     # Un campo nuevo va AL FINAL: se construye por posición en varios sitios, y
     # colarlo en medio le cambia el sentido a todos ellos a la vez.
     ear: object = None          # El oído vivo: cómo está y si lo quieres.
+    pull_state: Callable[[], dict] = None   # Cómo va la descarga de un modelo.
 
 
 class Assistant:

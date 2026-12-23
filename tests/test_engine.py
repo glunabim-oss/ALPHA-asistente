@@ -52,3 +52,75 @@ class RunToolsTests(unittest.TestCase):
     def test_an_answer_with_no_calls_is_fine(self):
         text, asked, _ = self._answer({"content": "Son las diez."})
         self.assertEqual((text, asked), ("Son las diez.", []))
+
+
+class PullProgressTests(unittest.TestCase):
+    """Bajar seis gigas sin decir nada no se distingue de un cuelgue.
+
+    Y el motivo de Ollama se perdía detrás de «Ollama rechazó la solicitud»,
+    que no dice qué pasó: ni espacio en disco, ni conexión, ni nada.
+    """
+
+    def setUp(self):
+        from motor import local
+        self.local = local
+        local.PULL.update(model="", doing="", done=0, total=0,
+                          running=False, ok=False, why="")
+        self.addCleanup(local.PULL.update, dict(local.PULL))
+
+    def _run(self, lines):
+        old = self.local._pull_lines
+        self.local._pull_lines = lambda model: iter(lines)
+        try:
+            self.local._pull_run("qwen2.5vl:7b")
+        finally:
+            self.local._pull_lines = old
+        return self.local.pull_state()
+
+    def test_it_counts_the_layer_it_is_on(self):
+        state = self._run([{"status": "pulling manifest"},
+                           {"status": "downloading", "total": 1000, "completed": 250},
+                           {"status": "downloading", "total": 1000, "completed": 900},
+                           {"status": "success"}])
+        self.assertTrue(state["ok"])
+        self.assertFalse(state["running"])
+        self.assertEqual((state["done"], state["total"]), (900, 1000))
+        self.assertEqual(state["why"], "")
+
+    def test_ollamas_own_reason_reaches_the_window(self):
+        state = self._run([{"status": "downloading", "total": 10, "completed": 1},
+                           {"error": "no space left on device"}])
+        self.assertFalse(state["ok"])
+        self.assertIn("no space left", state["why"])
+
+    def test_a_download_that_just_stops_is_not_called_done(self):
+        # Sin «success» no está. Dar por buena una descarga a medias deja un
+        # modelo roto que falla la primera vez que lo uses.
+        state = self._run([{"status": "downloading", "total": 10, "completed": 3}])
+        self.assertFalse(state["ok"])
+        self.assertTrue(state["why"])
+
+    def test_a_cut_connection_says_so(self):
+        def cortada(model):
+            yield {"status": "downloading", "total": 10, "completed": 1}
+            raise OSError("reset")
+        old = self.local._pull_lines
+        self.local._pull_lines = cortada
+        try:
+            self.local._pull_run("qwen2.5vl:7b")
+        finally:
+            self.local._pull_lines = old
+        self.assertIn("cortó", self.local.pull_state()["why"])
+
+    def test_two_at_once_are_refused(self):
+        from motor.contracts import Problem
+        self.local.PULL["running"] = True
+        with self.assertRaises(Problem) as caught:
+            self.local.pull_model("qwen2.5vl:7b")
+        self.assertEqual(caught.exception.code, "MODEL_BUSY")
+
+    def test_a_model_it_does_not_know_never_starts(self):
+        from motor.contracts import Problem
+        with self.assertRaises(Problem):
+            self.local.pull_model("algo-raro:1b")
+        self.assertFalse(self.local.pull_state()["running"])

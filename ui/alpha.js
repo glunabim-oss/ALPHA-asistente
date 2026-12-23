@@ -468,15 +468,46 @@ function eyesState(){
     :!info.online?'Ollama no responde: ábrelo y pulsa Actualizar.'
     :'No está instalado. ALPHA todavía no puede ver.';
 }
-$('pullEyes').onclick=()=>{
+// Bajar seis gigas sin decir nada no se distingue de un cuelgue. Se pregunta
+// cada segundo y medio y se enseña por dónde va.
+const PULL_EVERY=1500;
+function gigas(n){return (n/1073741824).toFixed(1).replace('.',',')+' GB';}
+function pullWords(p){
+  if(p.total>0)return p.doing+': '+gigas(p.done)+' de '+gigas(p.total)
+                      +' ('+Math.floor(p.done/p.total*100)+'%)';
+  return p.doing||'empezando…';
+}
+function downloading(model,where,done){
+  const timer=setInterval(async()=>{
+    let p;
+    try{p=await api('pull_state',{});}catch(e){return;}
+    if(p.running){$(where).textContent=pullWords(p);return;}
+    clearInterval(timer);
+    $(where).textContent='Descargado. Comprobando…';
+    if(p.ok)notice('Descargado '+model+'.');else notice(p.why,true);
+    // El motivo se escribe DESPUÉS de refrescar: refresh() repinta la tarjeta,
+    // y escribirlo antes lo borraba. Era justo el fallo que esto viene a
+    // arreglar: la descarga fallaba y nadie sabía por qué.
+    await done(p.ok);
+    if(!p.ok)$(where).textContent='No se ha podido descargar. '+p.why;
+  },PULL_EVERY);
+}
+$('pullEyes').onclick=async()=>{
   if(!info?.online||info.models.includes(EYES))return;
-  if(confirm('¿Descargar '+EYES+'? Son unos 6 GB y tarda un rato.')){
-    task('Descargando '+EYES+'. Puede tardar varios minutos…',async()=>{
-      await api('pull',{model:EYES});await refresh();
-      return info.models.includes(EYES)?'ALPHA ya puede ver tu pantalla.'
-                                       :'Comprueba el modelo en Ollama y actualiza.';
+  if(!confirm('¿Descargar '+EYES+'? Son unos 6 GB y tarda un rato.'))return;
+  $('pullEyes').disabled=true;
+  try{
+    await api('pull',{model:EYES});
+    $('eyesInfo').textContent='empezando…';
+    downloading(EYES,'eyesInfo',async ok=>{
+      $('pullEyes').disabled=false;
+      await refresh();
+      // Descargado pero sin aparecer en Ollama: decirlo, porque «no está
+      // instalado» después de bajar seis gigas no explica nada.
+      if(ok&&!info?.models?.includes(EYES))
+        $('eyesInfo').textContent='Se ha descargado, pero Ollama no lo lista. Pulsa Actualizar.';
     });
-  }
+  }catch(e){$('pullEyes').disabled=false;notice(e.message,true);}
 };
 
 // ───── Salir a internet ─────────────
@@ -855,15 +886,21 @@ $('report').onclick=()=>{
   const {path,...diag}=info;
   saveBlob(new Blob([JSON.stringify(diag,null,2)],{type:'application/json'}),'ALPHA_Diagnostico.json');
 };
-$('pull').onclick=()=>{
+$('pull').onclick=async()=>{
   const model=$('model').value;
   if(!info?.online||info.models.includes(model))return;
-  if(confirm('¿Descargar '+model+' desde Ollama? Se necesitan varios GB de espacio y conexión a internet.')){
-    task('Descargando '+model+' en Ollama. Puede tardar varios minutos…',async()=>{
-      await api('pull',{model});await refresh();
-      return info.models.includes(model)?'Modelo disponible en este equipo.':'Comprueba el modelo en Ollama y actualiza.';
+  if(!confirm('¿Descargar '+model+' desde Ollama? Se necesitan varios GB de espacio y conexión a internet.'))return;
+  $('pull').disabled=true;
+  try{
+    await api('pull',{model});
+    $('engineInfo').textContent='empezando…';
+    downloading(model,'engineInfo',async ok=>{
+      $('pull').disabled=false;
+      await refresh();
+      if(ok&&!info?.models?.includes(model))
+        $('engineInfo').textContent='Se ha descargado, pero Ollama no lo lista. Pulsa Actualizar.';
     });
-  }
+  }catch(e){$('pull').disabled=false;notice(e.message,true);}
 };
 
 $('saveOwner').onclick=()=>task('Guardando…',async()=>{

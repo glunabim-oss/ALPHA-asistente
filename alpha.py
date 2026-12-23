@@ -10,7 +10,8 @@ from motor import VERSION
 from motor.contracts import File
 from motor.audit import Audit, AuditError
 from motor.harness import Harness
-from motor.local import diagnostics, engine_state, pull_model, run_model, run_tools
+from motor.local import (diagnostics, engine_state, pull_model, pull_state,
+                         run_model, run_tools)
 from motor.projects import Projects
 from motor.server import LocalServer
 from motor.services import Assistant, Engines
@@ -63,7 +64,7 @@ def main():
 
         engines = Engines(diagnostics, pull_model, run_model, transcribe, probe_voice,
                           engine_state, forget_device, voice_of, speak_state,
-                          run_tools, Ear())
+                          run_tools, Ear(), pull_state)
         # La tecla que llama a ALPHA desde donde estes. Lo que hace al pulsarla
         # se pone aqui, que es donde se sabe traer la ventana al frente.
         def summon():

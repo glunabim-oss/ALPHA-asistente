@@ -174,7 +174,11 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "chat": Tool(pid + model + (("question", str),), lambda d, _: app.chat(d), heavy=True),
         "minutes": Tool(model + (("source", str),),
                         lambda d, _: {"text": app.draft(d["model"], d["source"])}, heavy=True),
-        "pull": Tool(model, lambda d, _: engines.pull(d["model"]), heavy=True),
+        "pull": Tool(model, lambda d, _: engines.pull(d["model"])),
+        # Callada, como "called" y por lo mismo: mientras bajan seis gigas la
+        # ventana pregunta cada segundo y medio, y eso no es nada que ALPHA
+        # haya hecho. Lo que si queda anotado es la descarga.
+        "pull_state": Tool((), lambda d, _: engines.pull_state(), quiet=True),
         "audio": Tool((), lambda data, _: {"text": engines.transcribe(data, dictate=False)},
                       heavy=True, binary=True, limit=128 * MIB),
         "dictate": Tool((), lambda data, _: {"text": engines.transcribe(data, dictate=True)},

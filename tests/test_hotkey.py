@@ -109,9 +109,12 @@ class QuietTests(unittest.TestCase):
         self.assertGreater(len(self._events()), before,
                            "callar una ruta no puede callarlas todas")
 
-    def test_only_the_poll_is_quiet(self):
-        quiet = [name for name, tool in self.harness.tools.items() if tool.quiet]
-        self.assertEqual(quiet, ["called"],
+    def test_only_the_two_polls_are_quiet(self):
+        # Las dos son sondeos de la ventana, y lo que vigilan sí queda anotado:
+        # la pulsación de la tecla y la descarga. Una ruta callada de más es un
+        # hueco en la caja negra, así que esta lista se amplía a conciencia.
+        quiet = sorted(name for name, tool in self.harness.tools.items() if tool.quiet)
+        self.assertEqual(quiet, ["called", "pull_state"],
                          "una ruta callada de más es un hueco en la caja negra")
 
 
