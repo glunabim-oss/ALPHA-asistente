@@ -64,3 +64,13 @@ test('aplanar no cambia la longitud, o la marca caería desplazada', ()=>{
     assert.equal(flatten(text).length,text.length,text);
   }
 });
+
+test('la hora de un turno recien dicho se ve como la de uno guardado', () => {
+  // El servidor sella "%d/%m %H:%M". Si el cliente pone otra cosa, el mismo
+  // mensaje cambia de forma al recargar, delante de ti.
+  const src=fs.readFileSync(__dirname+'/../ui/alpha.js','utf8');
+  const from=src.indexOf('function clock(){');
+  const body=src.slice(from, src.indexOf('\n}', from)+2);
+  const clock=vm.runInNewContext(body+'; clock');
+  assert.match(clock(), /^\d\d\/\d\d \d\d:\d\d$/);
+});

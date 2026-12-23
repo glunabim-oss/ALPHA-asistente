@@ -63,7 +63,9 @@ def run_model(model, system, prompt, tokens=950):
         raise Problem("Elige o descarga un modelo local en Equipo.", "MODEL_UNAVAILABLE", 409)
     start = time.monotonic()
     res = ask_server("chat", {
-        "model": model, "stream": False, "think": False, "keep_alive": "2m",
+        # A los dos minutos Ollama descargaba el modelo, y el turno siguiente pagaba
+        # su carga entera otra vez. En una conversacion eso es casi cada turno.
+        "model": model, "stream": False, "think": False, "keep_alive": "30m",
         "options": {"num_ctx": 4096, "num_predict": tokens, "temperature": 0.18},
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
     }, timeout=240)

@@ -39,10 +39,16 @@ def worker_failure(result):
     return Problem(f"{message} ({detail})", "VOICE_" + stage, 422)
 
 
+MARK = re.compile(r"(?m)^\[\d\d:\d\d:\d\d\]\s*")
+
+
 def transcribe(data: bytes, *, dictate: bool = False) -> str:
     if not data:
         raise Problem("No llegó audio. Vuelve a grabar.", "VOICE_EMPTY")
-    return _run(data, "--dictar" if dictate else "")
+    said = _run(data, "--dictar" if dictate else "")
+    # Las marcas de tiempo solo sirven en un acta. En lo dictado y en lo hablado
+    # acabarían en la pantalla, en la base y en lo que lee el modelo.
+    return " ".join(MARK.sub("", said).split()) if dictate else said
 
 
 def probe_voice() -> dict:

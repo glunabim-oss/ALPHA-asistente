@@ -109,8 +109,9 @@ function message(speaker,body,stamp,mark,looked){
 // Los nombres de dentro no le dicen nada a nadie: aquí se dicen en cristiano.
 const WORK={audio:'Transcribir una reunión (por tramo)',dictate:'Transcribir lo dictado',
   converse:'Responder hablando',chat:'Responder por escrito',propose:'Sacar pendientes de un acta',
+  diagnostic:'Mirar el equipo',
   word:'Generar el Word',backup:'Hacer la copia de seguridad',find:'Buscar en todo',
-  probe:'Probar Whisper',diagnose:'Mirar el equipo'};
+  probe:'Probar Whisper'};
 let measured=null;
 function seconds(ms){
   // Por debajo del segundo, «0,0 s» no dice nada: se dicen milisegundos.
@@ -627,7 +628,11 @@ const ACTED={ACT_NOTE:'nota guardada',ACT_NOTES:'notas',ACT_PROJECT:'proyecto',
 const STATES={escuchando:'Te escucho…',transcribiendo:'Entendiendo lo que dijiste…',
   pensando:'ALPHA está pensando…',hablando:'ALPHA responde…',
   pausa:'En pausa · el micrófono está en silencio',reposo:''};
-function clock(){return new Date().toLocaleTimeString('es',{hour12:false})}
+function clock(){
+  // Igual que el sello que pone el servidor, o al recargar cambiaría de forma.
+  const d=new Date(),dd=n=>String(n).padStart(2,'0');
+  return dd(d.getDate())+'/'+dd(d.getMonth()+1)+' '+dd(d.getHours())+':'+dd(d.getMinutes());
+}
 function loudness(){
   meter.analyser.getFloatTimeDomainData(meter.data);
   let sum=0;
