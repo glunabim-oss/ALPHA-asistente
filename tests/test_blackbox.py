@@ -14,6 +14,7 @@ import time
 import unittest
 from zipfile import ZipFile
 
+from motor import VERSION
 from motor.audit import Audit
 from motor.contracts import Problem
 from motor.harness import Harness
@@ -194,6 +195,26 @@ class ClientTests(unittest.TestCase):
                                  "model": "qwen"})
         self.assertEqual(clean["looked"], [])
         self.assertNotIn("tiene guardado en ALPHA", self.system)
+
+    def test_alpha_measures_itself_from_what_it_already_logged(self):
+        """El número que decide si esto es usable tiene que salir de la máquina real."""
+        for _ in range(5):
+            self.ok("chat", {"id": 1, "question": "hola", "model": "qwen"})
+        measured = self.ok("timings", {})
+        chat = [row for row in measured["timings"] if row["action"] == "chat"]
+        self.assertEqual(len(chat), 1, measured)
+        self.assertEqual(chat[0]["runs"], 5)
+        for key in ("median_ms", "p90_ms", "slowest_ms"):
+            self.assertGreaterEqual(chat[0][key], 0)
+        self.assertLessEqual(chat[0]["median_ms"], chat[0]["slowest_ms"])
+        self.assertLessEqual(chat[0]["p90_ms"], chat[0]["slowest_ms"])
+        self.assertEqual(measured["version"], VERSION)
+
+    def test_a_failed_run_does_not_count_as_a_time(self):
+        """Una operación que fallo no tardó: contarla falsearía la mediana."""
+        self.request("chat", {"id": 1, "question": "hola", "model": "error"})
+        measured = self.ok("timings", {})
+        self.assertEqual([row for row in measured["timings"] if row["action"] == "chat"], [])
 
     def test_searching_has_its_own_door_and_crosses_projects(self):
         torre = self.ok("create", {"name": "Torre Norte"})["project"]["id"]

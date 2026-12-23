@@ -13,6 +13,7 @@ from .actions import Actions
 from .context import facts
 from .memory import grounding, relevant
 from . import papers
+from . import VERSION
 from .conversation import OUTCOMES, Conversation
 from .services import Assistant
 
@@ -95,6 +96,8 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         # Un documento entra en dos pasos: leerlo (bytes, sin nombre) y guardarlo
         # (nombre y texto ya leído). Así el binario viaja por la puerta que ya existe.
         # Buscar tenía que escribirse en el chat. Aquí tiene puerta propia.
+        # Lo que tarda ALPHA en esta máquina, medido por ella misma.
+        "timings": Tool((), lambda d, _: {"timings": audit.timings(), "version": VERSION}),
         "unnote": Tool(pid + (("which", int),),
                        lambda d, _: projects.drop_note(d["id"], d["which"])),
         "find": Tool((("words", str),),

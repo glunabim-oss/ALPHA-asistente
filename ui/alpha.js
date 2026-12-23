@@ -105,6 +105,50 @@ function message(speaker,body,stamp,mark,looked){
   $('thread').append(el);$('welcome').hidden=true;
   $('chatlog').scrollTop=$('chatlog').scrollHeight;
 }
+// ───── Qué tarda ALPHA en este PC ─────────────────────────────────────────────
+// Los nombres de dentro no le dicen nada a nadie: aquí se dicen en cristiano.
+const WORK={audio:'Transcribir una reunión (por tramo)',dictate:'Transcribir lo dictado',
+  converse:'Responder hablando',chat:'Responder por escrito',propose:'Sacar pendientes de un acta',
+  word:'Generar el Word',backup:'Hacer la copia de seguridad',find:'Buscar en todo',
+  probe:'Probar Whisper',diagnose:'Mirar el equipo'};
+let measured=null;
+function seconds(ms){
+  // Por debajo del segundo, «0,0 s» no dice nada: se dicen milisegundos.
+  return ms<1000?ms+' ms':(ms/1000).toFixed(ms<10000?1:0).replace('.',',')+' s';
+}
+function times(n){return n+(n===1?' vez':' veces')}
+function worthShowing(rows){
+  // Las operaciones que importan, con su nombre. Las demás son apuntes locales
+  // instantáneos y solo estorban... salvo que alguna tarde de verdad.
+  return rows.filter(row=>WORK[row.action]||row.median_ms>=1000);
+}
+function timingView(rows){
+  const head=document.createElement('tr');
+  for(const name of ['Operación','Veces','Mediana','9 de cada 10','La peor']){
+    const cell=document.createElement('th');cell.textContent=name;head.append(cell);
+  }
+  const body=rows.map(row=>{
+    const tr=document.createElement('tr');
+    for(const value of [WORK[row.action]||row.action,times(row.runs),seconds(row.median_ms),
+                        seconds(row.p90_ms),seconds(row.slowest_ms)]){
+      const cell=document.createElement('td');cell.textContent=value;tr.append(cell);
+    }
+    return tr;
+  });
+  $('timings').replaceChildren(...(rows.length?[head,...body]:[]));
+  $('timingInfo').textContent=rows.length
+    ?'Usa ALPHA un rato y vuelve a medir: cuantas más veces, mejor el número.'
+    :'Todavía no hay nada que medir. Usa ALPHA y vuelve aquí.';
+}
+function measureText(rows,version){
+  // Pensado para pegarlo tal cual en una conversación, no para una hoja de cálculo.
+  const lines=['MEDICIÓN DE ALPHA '+version+'   ·   '+new Date().toLocaleString('es-ES'),''];
+  for(const row of rows)lines.push(
+    (WORK[row.action]||row.action)+': '+times(row.runs)+' · mediana '+seconds(row.median_ms)
+    +' · 9 de cada 10 bajo '+seconds(row.p90_ms)+' · peor '+seconds(row.slowest_ms));
+  return lines.join('\n');
+}
+
 // ───── Apuntes del proyecto ───────────────────────────────────────────────────
 function entryView(rows){
   if(!$('entryList'))return;
@@ -972,6 +1016,24 @@ $('make').onclick=()=>{
     const out=await api('minutes',{model:$('model').value,source:$('source').value});
     $('minutes').value=out.text;edit();await flush();return 'Borrador guardado. Comprueba el texto con el audio.';
   });
+};
+$('measure').onclick=()=>task('Midiendo…',async()=>{
+  const out=await api('timings',{});
+  const rows=worthShowing(out.timings);
+  measured=measureText(rows,out.version);
+  timingView(rows);
+  $('copyMeasure').disabled=!rows.length;
+  return rows.length?null:'Todavía no hay nada que medir. Usa ALPHA un rato y vuelve.';
+});
+$('copyMeasure').onclick=async()=>{
+  // Si el portapapeles no está disponible, el texto tiene que poder copiarse a mano.
+  try{await navigator.clipboard.writeText(measured);notice('Medición copiada.')}
+  catch(e){
+    const box=document.createElement('textarea');
+    box.value=measured;box.className='fallback';
+    $('timings').after(box);box.select();
+    notice('Copia el texto de abajo a mano.',true);
+  }
 };
 $('findForm').onsubmit=e=>{
   e.preventDefault();

@@ -44,6 +44,10 @@ Hablando también puedes pedirle cosas, no solo conversar:
   "en qué proyecto estoy" / "abre el proyecto Torre Norte"
   "repite eso"  ·  "qué puedes hacer"
 
+En Equipo, "Que tarda ALPHA en este PC" mide, sobre lo que ya has
+usado, cuanto tarda cada operacion en esta maquina. "Copiar la
+medicion" deja un resumen listo para pegar.
+
 Lo que apuntas con "apunta que..." o /nota va a la lista de Apuntes, en
 Memoria, cada uno con su dia y se quita por separado. La caja de "Notas
 y criterios" sigue siendo tuya para escribir a mano: apuntar ya no la

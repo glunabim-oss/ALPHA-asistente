@@ -115,6 +115,29 @@ class Audit:
         except (sqlite3.Error, UnicodeError, TypeError, ValueError) as exc:
             raise AuditError() from exc
 
+    def timings(self, actions=None):
+        """Cuánto tarda de verdad cada operación, según lo que ya quedó registrado.
+
+        Esto no es un banco de pruebas: son los tiempos del uso real en esta máquina.
+        Un número medido aquí vale más que cualquiera que yo calcule en otro sitio.
+        """
+        with self._connect() as con:
+            rows = con.execute(
+                "SELECT action, elapsed_ms FROM events WHERE phase='OK' AND elapsed_ms>0"
+                + (" AND action IN (%s)" % ",".join("?" * len(actions)) if actions else "")
+                + " ORDER BY action", actions or ()).fetchall()
+        buckets = {}
+        for action, elapsed in rows:
+            buckets.setdefault(action, []).append(elapsed)
+        out = []
+        for action, times in sorted(buckets.items()):
+            times.sort()
+            out.append({"action": action, "runs": len(times),
+                        "median_ms": times[len(times) // 2],
+                        "slowest_ms": times[-1],
+                        "p90_ms": times[min(len(times) - 1, int(len(times) * 0.9))]})
+        return out
+
     def report(self, exclude=None, limit=100):
         """Comprueba la cadena completa en una instantánea y devuelve solo el tramo reciente."""
         try:
