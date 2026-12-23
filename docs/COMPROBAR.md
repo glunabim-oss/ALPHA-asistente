@@ -38,3 +38,16 @@ una vez, y la tecla de llamada se suelta al terminar.
 - **Que Whisper entienda tu voz.** Transcribe un segundo de silencio: prueba la
   tubería, no el acierto.
 - **La ventana.** Eso sí se prueba en el navegador, antes de cada entrega.
+
+## Las pruebas automáticas en Windows
+
+`.github/workflows/windows.yml` ejecuta las pruebas en un Windows de verdad en
+cada subida a `main` y en cada PR. Coge la clase de fallo del `-args`: PowerShell,
+las rutas de Windows, los finales de línea de los `.cmd`.
+
+**Solo se activa con el repositorio público.** En uno privado cada minuto de
+Windows cuenta doble contra los 2.000 gratis al mes; en uno público son
+ilimitados.
+
+Lo que un Windows de GitHub **no** tiene: gráfica, micrófono y Ollama. Por eso
+las dos cosas se complementan y ninguna sustituye a la otra.

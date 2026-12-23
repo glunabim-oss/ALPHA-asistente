@@ -12,6 +12,8 @@
 - La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
   reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
   misma voz que la conversación.
+- Las pruebas se ejecutan en un Windows de verdad en cada subida, en cuanto el
+  repositorio sea público.
 - COMPROBAR_TODO.cmd: prueba de una pasada las doce cosas que solo se pueden
   probar en Windows, sigue aunque alguna falle, y deja un informe.
 - La captura de pantalla no había funcionado nunca: el guion de PowerShell
