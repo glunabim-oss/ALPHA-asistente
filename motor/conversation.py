@@ -85,6 +85,9 @@ class Conversation:
             self._guard(token)
             turn = self._turn + 1
             context = self._context(heard)
+            # El bucle habla por turnos de chat; la conversación de siempre, por
+            # transcripción. Son dos formas distintas de decir lo mismo.
+            before = list(self._history)
             # Para «repite»: lo último que dijo ALPHA, que solo vive aquí.
             last = next((text for who, text in reversed(self._history) if who == "ALPHA"), "")
         # Una orden reconocida se ejecuta tal cual: el modelo no decide qué se hace.
@@ -96,13 +99,14 @@ class Conversation:
         else:
             # La fecha y con quién habla van en las instrucciones, no en la conversación:
             # cambian en cada turno y no son algo que haya dicho nadie.
+            loop = bool(self._reason and pid and (not self._tools_on or self._tools_on()))
             extra = ((self._facts(pid) if self._facts and pid else "")
-                     + (self._ground(heard) if self._ground else ""))
-            if self._reason and pid and (not self._tools_on or self._tools_on()):
+                     + (self._ground(heard, loop) if self._ground else ""))
+            if loop:
                 # El bucle. Con una vuelta y sin herramientas cuesta lo mismo que
                 # la conversacion de siempre: lo que se paga de mas es el
                 # catalogo en el prompt, y solo crece cuando de verdad encadena.
-                out = self._reason(pid, d["model"], context, extra)
+                out = self._reason(pid, d["model"], heard, extra, before)
                 answer, elapsed = out["answer"], out["elapsed"]
                 asked = out["asks"]
                 failed = out["failed"]

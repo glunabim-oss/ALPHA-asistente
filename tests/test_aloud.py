@@ -94,7 +94,7 @@ class SwitchTests(unittest.TestCase):
             self.used.append("conversación")
             return "Contesto sin herramientas.", 120
 
-        def reason(pid, model, context, extra):
+        def reason(pid, model, heard, extra, history=()):
             self.used.append("bucle")
             return {"answer": "Con herramientas.", "asks": [], "failed": [],
                     "elapsed": 300}
@@ -129,6 +129,70 @@ class SwitchTests(unittest.TestCase):
 
     def test_what_needs_permission_travels_back_from_the_voice(self):
         asked = [{"tool": "quitar_pendiente", "tier": "pedir", "args": {}}]
-        self.talk._reason = lambda pid, model, context, extra: {
+        self.talk._reason = lambda pid, model, heard, extra, history=(): {
             "answer": "¿Lo quito?", "asks": asked, "failed": [], "elapsed": 200}
         self.assertEqual(self._say()["asks"], asked)
+
+
+class EchoTests(unittest.TestCase):
+    """El eco: ALPHA repetía tu frase palabra por palabra.
+
+    La causa fue mía. Al bucle le llegaba la conversación entera metida en un
+    solo mensaje de usuario, acabada en «ALPHA:». Eso es un prompt de
+    autocompletar dentro de una API de chat, y lo que hace un modelo con eso es
+    CONTINUAR la transcripción, no contestar.
+    """
+
+    def setUp(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        self.sent = []
+
+        def tools(model, messages, offered, tokens=700):
+            self.sent.append(messages)
+            return "Te escucho.", [], 0.1
+
+        self.app = Assistant(Projects(root), engines(tools))
+
+    def test_the_conversation_arrives_as_chat_turns(self):
+        self.app.think_aloud("qwen3:8b", 1, "¿me escuchas?", "",
+                             history=[("Tú", "hola"), ("ALPHA", "Dime.")])
+        roles = [m["role"] for m in self.sent[0]]
+        self.assertEqual(roles, ["system", "user", "assistant", "user"])
+        self.assertEqual(self.sent[0][-1]["content"], "¿me escuchas?")
+
+    def test_no_message_is_a_transcript_waiting_to_be_continued(self):
+        self.app.think_aloud("qwen3:8b", 1, "¿me escuchas?", "",
+                             history=[("Tú", "hola"), ("ALPHA", "Dime.")])
+        for message in self.sent[0]:
+            self.assertFalse(message["content"].rstrip().endswith("ALPHA:"),
+                             "un mensaje acabado en «ALPHA:» pide que lo continúen")
+            self.assertNotIn("Conversación hasta ahora:", message["content"])
+
+    def test_with_no_history_it_is_just_the_question(self):
+        self.app.think_aloud("qwen3:8b", 1, "¿qué hora es?", "")
+        self.assertEqual([m["role"] for m in self.sent[0]], ["system", "user"])
+
+
+class SpokenGroundingTests(unittest.TestCase):
+    """Hablando no se recita lo guardado: se contesta."""
+
+    def test_it_is_not_asked_to_cite_the_source_aloud(self):
+        from motor.memory import grounding
+        hits = [{"project": "Torre Norte", "where": "un apunte", "stamp": "",
+                 "text": "los filtros son F7"}]
+        # Escrito, citar está bien. Dicho, «en lo que dijiste del 23 de
+        # diciembre a las 02:37» no es una respuesta: es un volcado.
+        self.assertIn("Di de dónde lo sacas", grounding(hits))
+        self.assertNotIn("Di de dónde lo sacas", grounding(hits, spoken=True))
+        self.assertIn("No recites", grounding(hits, spoken=True))
+
+    def test_what_is_already_in_the_conversation_is_not_handed_over_again(self):
+        from motor.memory import grounding
+        hits = [{"project": "Personal", "where": "lo que dijiste",
+                 "stamp": "23/12 02:37", "text": "hola hola me escuchaste"},
+                {"project": "Personal", "where": "lo que respondió ALPHA",
+                 "stamp": "23/12 02:37", "text": "Hola hola me escuchaste."}]
+        self.assertEqual(grounding(hits, spoken=True), "",
+                         "repetirle lo ya conversado le invita a recitarlo")
+        self.assertIn("hola hola", grounding(hits))

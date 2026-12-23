@@ -228,7 +228,7 @@ Como hablas:
 
 
 def think(ask, model, skills, projects, memory, pid, heard, facts="", owner="usuario",
-          steps=STEPS, watch=None, style=None):
+          steps=STEPS, watch=None, style=None, history=()):
     """Una peticion entera: el modelo planifica, encadena y contesta.
 
     `ask` es run_tools. `watch(name, tier, outcome)` recibe cada paso para la
@@ -239,8 +239,15 @@ def think(ask, model, skills, projects, memory, pid, heard, facts="", owner="usu
     """
     tools = declare(skills)
     talk = [{"role": "system",
-             "content": (style or RULES).format(owner=owner, facts=facts)},
-            {"role": "user", "content": heard}]
+             "content": (style or RULES).format(owner=owner, facts=facts)}]
+    # Lo hablado va como turnos de chat, no como una transcripcion metida en un
+    # solo mensaje. Pasarsela entera, acabada en "ALPHA:", es un prompt de
+    # autocompletar dentro de una API de chat: el modelo CONTINUA la
+    # transcripcion en vez de contestar, y lo que sale es un eco de la frase.
+    for who, what in history:
+        talk.append({"role": "user" if who == "Tú" else "assistant",
+                     "content": what})
+    talk.append({"role": "user", "content": heard})
     did, asks, failed = [], [], []
     for step in range(steps):
         text, wanted, _ = ask(model, talk, tools)

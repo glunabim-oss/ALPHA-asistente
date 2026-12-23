@@ -212,7 +212,8 @@ class Harness:
                                  recall=app.projects.spoken_context,
                                  facts=lambda pid: facts(app.projects.owner(),
                                                          app.projects.title(pid)),
-                                 ground=lambda heard: grounding(relevant(app.memory, heard)),
+                                 ground=lambda heard, spoken=False: grounding(
+                                     relevant(app.memory, heard), spoken),
                                  reason=self._reason(app, audit),
                                  tools_on=lambda: app.projects.setting("voice_tools") != "no")
         self.tools = registry(app, audit, self.talk)
@@ -226,9 +227,9 @@ class Harness:
         if app.engines.tools is None:
             return None
 
-        def reason(pid, model, context, extra):
+        def reason(pid, model, heard, extra, history=()):
             steps = []
-            out = app.think_aloud(model, pid, context, extra,
+            out = app.think_aloud(model, pid, heard, extra, history=history,
                                   watch=lambda name, tier, code: steps.append(
                                       {"tool": name, "tier": tier, "code": code}))
             out["steps"] = steps

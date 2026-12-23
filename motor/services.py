@@ -333,7 +333,7 @@ class Assistant:
             self.engines.ear.prefer(on)
         return {"on": kept == "si"}
 
-    def think_aloud(self, model, pid, context, extra, watch=None):
+    def think_aloud(self, model, pid, heard, extra, watch=None, history=()):
         """El bucle, hablando. Las mismas herramientas y el carácter hablado.
 
         Lo que cambia respecto a escribir: el estilo del prompt y que el tiempo
@@ -346,9 +346,9 @@ class Assistant:
                       if name not in OUTSIDE_SKILLS}
         start = time.monotonic()
         out = think(self.engines.tools, model, skills, self.projects, self.memory,
-                    pid, context, facts=extra,
+                    pid, heard, facts=extra,
                     owner=self.projects.owner().get("name") or "usuario",
-                    watch=watch, style=SPOKEN)
+                    watch=watch, style=SPOKEN, history=history)
         said = [row["said"] for row in out["did"] if row["said"]]
         answer = out["answer"]
         if said:

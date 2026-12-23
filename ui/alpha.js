@@ -302,6 +302,25 @@ function folderView(folder){
   if(name)$('folderExample').textContent=name;
 }
 
+// ───── Qué voz está sonando ─────────
+// Caer en la voz de Windows sin decirlo es lo peor: suena a robot y parece que
+// ALPHA es así. Si la natural no está puesta, que se vea y se diga qué ejecutar.
+function voiceWords(out){
+  if(out.installed&&out.alive)return 'Natural, cargada y lista.';
+  if(out.installed)return 'Natural instalada; se carga en la primera frase.';
+  return 'Estás oyendo la voz de Windows. Para la natural, ejecuta '
+       + 'ACTIVAR_VOZ_NATURAL.cmd en la carpeta de ALPHA.'
+       + (out.why?' ('+out.why+')':'');
+}
+async function loadNaturalVoice(){
+  try{
+    const out=await api('voice_state',{});
+    $('naturalVoice').textContent=voiceWords(out);
+    $('naturalVoice').classList.toggle('warn',!out.installed);
+  }catch(e){$('naturalVoice').textContent='';}
+}
+$('checkVoice').onclick=loadNaturalVoice;
+
 // ───── La tecla que llama a ALPHA ───
 // Se pregunta de vez en cuando si la pulsaste. Ese sondeo no se audita: la caja
 // negra recuerda lo que ALPHA hizo, y preguntar "¿me has llamado?" no es nada.
@@ -1537,7 +1556,7 @@ async function start(){
     // Los ajustes se leen a la vez: son lecturas sueltas y encadenarlas solo
     // hace que ALPHA tarde más en abrir.
     await Promise.all([loadOutside(),loadVoiceTools(),loadLivingEar(),
-                       loadLastLetter(),loadHotkey()]);
+                       loadLastLetter(),loadHotkey(),loadNaturalVoice()]);
     await refresh();busy(false);
     const today=(await api('agenda',{scope:'today'})).agenda;
     greet(me.name,today);

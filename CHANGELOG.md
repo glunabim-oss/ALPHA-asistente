@@ -12,6 +12,13 @@
 - La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
   reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
   misma voz que la conversación.
+- El eco: hablando, ALPHA repetía tu frase palabra por palabra. Al bucle le
+  llegaba la conversación entera en un solo mensaje, acabada en «ALPHA:», que es
+  un prompt de autocompletar dentro de una API de chat. Ahora va por turnos.
+- Hablando ya no recita lo guardado ni dice dónde está: contesta. Y los turnos
+  ya conversados no se le pasan otra vez como dato.
+- Equipo dice qué voz está sonando. Caer en la de Windows en silencio parecía
+  que ALPHA sonaba así.
 - La tecla que llama a ALPHA: Ctrl + Alt + Espacio en todo Windows trae la
   ventana al frente y abre la conversación. Combinación de una lista cerrada, no
   interrumpe si ya te está atendiendo, y fuera de Windows lo dice en vez de
