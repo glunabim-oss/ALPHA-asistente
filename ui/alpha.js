@@ -557,9 +557,12 @@ $('saveOwner').onclick=()=>task('Guardando…',async()=>{
 $('probeVoice').onclick=()=>task('Comprobando Whisper con una señal sintética…',async()=>{
   $('probeResult').textContent='Cargando el modelo local…';
   try{
-    await api('probe');
+    const out=await api('probe');
     if(info)info.audio=true;
-    $('probeResult').textContent='Whisper completó la prueba en CPU. Falta comprobar el micrófono con Dictar.';
+    // Ya no es siempre la CPU: decirlo mal escondería justo lo que queremos ver.
+    $('probeResult').textContent='Whisper completó la prueba '
+      +(out&&out.device==='cuda'?'en la gráfica':'en la CPU')
+      +'. Falta comprobar el micrófono con Dictar.';
     return 'Motor de voz comprobado. Ya puedes probar el dictado.';
   }catch(e){
     $('probeResult').textContent=e.message;

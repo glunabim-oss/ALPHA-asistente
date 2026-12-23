@@ -3,6 +3,9 @@ import io
 import math
 import struct
 import subprocess
+from types import SimpleNamespace
+import tempfile
+from pathlib import Path
 import unittest
 from unittest import mock
 from unittest.mock import patch
@@ -82,3 +85,67 @@ class MarkTests(unittest.TestCase):
     def test_something_that_looks_like_a_mark_inside_the_sentence_stays(self):
         with mock.patch.object(voice, "_run", return_value="[00:00:00] son las [12:30:00] en punto"):
             self.assertEqual(voice.transcribe(b"x", dictate=True), "son las [12:30:00] en punto")
+
+
+class DeviceTests(unittest.TestCase):
+    """Whisper intenta la gráfica una vez y recuerda el resultado. Un CUDA a
+    medias puede tumbar el proceso en cada frase, así que lo decide quien ve
+    el código de salida, no el propio proceso."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        home = Path(self.folder.name) / "whisper-small"
+        home.mkdir(parents=True)
+        self.addCleanup(mock.patch.object(voice, "DEVICE", home / "motor").stop)
+        mock.patch.object(voice, "DEVICE", home / "motor").start()
+        self.addCleanup(mock.patch.object(voice, "audio_ready", return_value=True).stop)
+        mock.patch.object(voice, "audio_ready", return_value=True).start()
+
+    def ran_on(self, calls):
+        return [c.args[2] for c in calls]
+
+    def test_it_tries_the_graphics_card_first_and_remembers_it_worked(self):
+        ok = SimpleNamespace(returncode=0, stdout=b"hola", stderr=b"")
+        with mock.patch.object(voice, "_attempt", return_value=ok) as run:
+            self.assertEqual(voice._run(b"x", "--dictar"), "hola")
+        self.assertEqual(self.ran_on(run.call_args_list), ["cuda"])
+        self.assertEqual(voice.chosen_device(), "cuda")
+
+    def test_if_the_graphics_card_fails_it_falls_back_and_does_not_retry_it(self):
+        bad = SimpleNamespace(returncode=1, stdout=b"", stderr=b"ALPHA_STEP MODEL RuntimeError")
+        ok = SimpleNamespace(returncode=0, stdout=b"hola", stderr=b"")
+        with mock.patch.object(voice, "_attempt", side_effect=[bad, ok]) as run:
+            self.assertEqual(voice._run(b"x", "--dictar"), "hola")
+        self.assertEqual(self.ran_on(run.call_args_list), ["cuda", "cpu"])
+        self.assertEqual(voice.chosen_device(), "cpu")
+        with mock.patch.object(voice, "_attempt", return_value=ok) as again:
+            voice._run(b"x", "--dictar")
+        self.assertEqual(self.ran_on(again.call_args_list), ["cpu"])
+
+    def test_a_short_recording_is_not_blamed_on_the_engine(self):
+        """Devolver 2 es «hablaste poco», no «la gráfica no sirve»."""
+        short = SimpleNamespace(returncode=2, stdout=b"", stderr=b"ALPHA_STEP SHORT")
+        with mock.patch.object(voice, "_attempt", return_value=short) as run:
+            with self.assertRaises(Problem):
+                voice._run(b"x", "--dictar")
+        self.assertEqual(self.ran_on(run.call_args_list), ["cuda"])
+        self.assertIsNone(voice.chosen_device())
+
+    def test_a_failure_on_the_remembered_engine_is_not_retried_elsewhere(self):
+        voice.remember_device("cpu")
+        bad = SimpleNamespace(returncode=1, stdout=b"", stderr=b"ALPHA_STEP INFER RuntimeError")
+        with mock.patch.object(voice, "_attempt", return_value=bad) as run:
+            with self.assertRaises(Problem):
+                voice._run(b"x", "--dictar")
+        self.assertEqual(self.ran_on(run.call_args_list), ["cpu"])
+
+    def test_nonsense_in_the_marker_is_ignored(self):
+        voice.DEVICE.write_text("la grafica", encoding="utf-8")
+        self.assertIsNone(voice.chosen_device())
+
+    def test_the_probe_says_which_engine_it_used(self):
+        for said, where in ((b"ALPHA_PROBE_OK cuda", "cuda"), (b"ALPHA_PROBE_OK cpu", "cpu")):
+            with mock.patch.object(voice, "_attempt",
+                                   return_value=SimpleNamespace(returncode=0, stdout=said, stderr=b"")):
+                self.assertEqual(voice.probe_voice()["device"], where)

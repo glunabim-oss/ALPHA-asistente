@@ -7,7 +7,12 @@ SI YA TIENES ALPHA 0.1.0 O 0.1.1-rc1
 2. Extrae el ZIP completo en una carpeta nueva y ejecuta INICIAR_ALPHA.cmd.
    Se conserva la base de proyectos. No hace falta descargar Qwen ni volver
    a instalar Whisper si ya estaba preparado.
-3. En Equipo, pulsa Probar Whisper. El motor procesa un segundo de silencio
+3. Whisper transcribe en el procesador. Si tienes una NVIDIA, ejecuta
+ACTIVAR_GRAFICA.cmd una vez: descarga cerca de 1 GB de bibliotecas de
+CUDA y ALPHA probara la grafica. Si no funciona vuelve al procesador
+solo y te lo dice en Equipo, Probar Whisper.
+
+En Equipo, pulsa Probar Whisper. El motor procesa un segundo de silencio
    sintético en CPU y no enciende el micrófono. Esto comprueba la carga y
    la inferencia. La calidad del reconocimiento se verifica aparte.
 4. Ve a Asistente, pulsa Dictar y di «Revisar el caudal de extracción de la

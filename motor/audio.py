@@ -54,8 +54,14 @@ def main():
                 return 2
         stage = "MODEL"
         mark(stage)
-        engine = WhisperModel(str(model), device="cpu", compute_type="int8", cpu_threads=4,
-                              local_files_only=True)
+        # El padre decide el motor y recuerda el resultado: aqui no se adivina.
+        # En la grafica faltan a veces las bibliotecas de CUDA, y eso puede
+        # tumbar el proceso entero, no lanzar una excepcion. Por eso lo decide
+        # quien puede ver el codigo de salida.
+        cuda = os.environ.get("ALPHA_WHISPER_DEVICE") == "cuda"
+        engine = WhisperModel(str(model), local_files_only=True,
+                              **({"device": "cuda", "compute_type": "float16"} if cuda
+                                 else {"device": "cpu", "compute_type": "int8", "cpu_threads": 4}))
         if setup:
             (model / "listo").write_text("small CPU int8", encoding="utf-8")
             return 0
@@ -75,7 +81,7 @@ def main():
         stage = "OUTPUT"
         mark(stage)
         if probe:
-            sys.stdout.buffer.write(b"ALPHA_PROBE_OK\n")
+            sys.stdout.buffer.write(b"ALPHA_PROBE_OK " + (b"cuda" if cuda else b"cpu") + b"\n")
         sys.stdout.buffer.flush()
         return 0
     except Exception as exc:
