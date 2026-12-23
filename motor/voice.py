@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import time
 
 from .contracts import Problem
 
@@ -41,6 +42,41 @@ def fallback_reason():
         return WHY.read_text(encoding="utf-8").strip()[:300] or None
     except OSError:
         return None
+
+
+# En que se fue la ultima transcripcion. Diagnostico: si se pierde, da igual.
+LAST_VOICE = {}
+# Que significa cada tramo, en el orden en que ocurre.
+LEGS = (("IMPORT", "DECODE", "cargar las bibliotecas"),
+        ("DECODE", "MODEL", "leer el audio"),
+        ("MODEL", "INFER", "cargar el modelo"),
+        ("INFER", "OUTPUT", "transcribir"))
+
+
+def legs(stderr: bytes, total_ms: int) -> dict:
+    """Los tramos de un proceso de voz, a partir de sus marcas de reloj.
+
+    Cada marca es el reloj al empezar esa etapa, asi que un tramo es la resta
+    de dos. Lo que el padre midio de mas es arrancar Python: ese tiempo existe
+    y se cobra, aunque el proceso no lo vea.
+    """
+    clock = {}
+    for line in stderr.decode("utf-8", "replace").splitlines():
+        if line.startswith("ALPHA_MS"):
+            parts = line.split()
+            if len(parts) == 3 and parts[2].isdigit():
+                clock.setdefault(parts[1], int(parts[2]))
+    if "IMPORT" not in clock:
+        return {}
+    out = {"total_ms": total_ms, "startup_ms": max(0, total_ms - max(clock.values()))}
+    for first, second, name in LEGS:
+        if first in clock and second in clock:
+            out[name] = max(0, clock[second] - clock[first])
+    return out
+
+
+def last_voice() -> dict:
+    return dict(LAST_VOICE)
 
 
 def explain(result):
@@ -142,6 +178,7 @@ def _attempt(data: bytes, mode: str, device: str):
 def _run(data: bytes, mode: str) -> str:
     if not audio_ready():
         raise Problem("Activa primero el motor con ACTIVAR_AUDIO.cmd.", "VOICE_MISSING", 409)
+    started = time.monotonic()
     known = chosen_device()
     # Sin respuesta previa se prueba la grafica una vez. Si no sale, se apunta
     # el repliegue y se repite en el procesador: lo peor que pasa es lo de antes.
@@ -157,6 +194,9 @@ def _run(data: bytes, mode: str) -> str:
         remember_device("cuda")
     if result.returncode:
         raise worker_failure(result)
+    LAST_VOICE.clear()
+    LAST_VOICE.update(legs(result.stderr, round((time.monotonic() - started) * 1000)),
+                      device=known or chosen_device() or "cpu")
     try:
         words = result.stdout.decode("utf-8").strip()
     except UnicodeError:

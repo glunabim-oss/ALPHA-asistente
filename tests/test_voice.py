@@ -272,3 +272,43 @@ class FallbackReasonTests(unittest.TestCase):
                                return_value=SimpleNamespace(returncode=0, stdout=b"ALPHA_PROBE_OK cpu", stderr=b"")):
             out = voice.probe_voice()
         self.assertEqual((out["remembered"], out["why"]), ("cpu", None))
+
+
+class LegsTests(unittest.TestCase):
+    """En qué se va una transcripción. Decide si vale la pena mantener vivo el
+    proceso entre frases, o si el tiempo se va en otra cosa."""
+
+    SALIDA = (b"ALPHA_STEP IMPORT\nALPHA_MS IMPORT 2\nALPHA_STEP DECODE\nALPHA_MS DECODE 310\n"
+              b"ALPHA_STEP MODEL\nALPHA_MS MODEL 352\nALPHA_STEP INFER\nALPHA_MS INFER 940\n"
+              b"ALPHA_STEP OUTPUT\nALPHA_MS OUTPUT 1245\n")
+
+    def test_each_leg_is_the_gap_between_two_marks(self):
+        out = voice.legs(self.SALIDA, 1400)
+        self.assertEqual(out["cargar las bibliotecas"], 308)
+        self.assertEqual(out["cargar el modelo"], 588)
+        self.assertEqual(out["transcribir"], 305)
+
+    def test_what_the_parent_measured_extra_is_starting_python(self):
+        """Ese tiempo existe y se cobra, aunque el proceso no lo vea."""
+        self.assertEqual(voice.legs(self.SALIDA, 1400)["startup_ms"], 155)
+
+    def test_the_legs_add_up_to_the_whole(self):
+        out = voice.legs(self.SALIDA, 1400)
+        parts = sum(v for k, v in out.items() if k != "total_ms")
+        self.assertLessEqual(parts, out["total_ms"])
+
+    def test_a_probe_has_no_audio_to_read(self):
+        """Sin DECODE, ese tramo no se inventa."""
+        out = voice.legs(b"ALPHA_MS IMPORT 2\nALPHA_MS MODEL 300\nALPHA_MS INFER 800\n"
+                         b"ALPHA_MS OUTPUT 1000\n", 1100)
+        self.assertNotIn("leer el audio", out)
+        self.assertEqual(out["cargar el modelo"], 500)
+
+    def test_nothing_readable_gives_nothing(self):
+        self.assertEqual(voice.legs(b"ALPHA_STEP IMPORT\nbasura\n", 900), {})
+        self.assertEqual(voice.legs(b"ALPHA_MS IMPORT tarde\n", 900), {})
+
+    def test_a_clock_that_runs_backwards_does_not_make_negative_time(self):
+        out = voice.legs(b"ALPHA_MS IMPORT 500\nALPHA_MS DECODE 100\n", 50)
+        self.assertEqual(out["cargar las bibliotecas"], 0)
+        self.assertEqual(out["startup_ms"], 0)

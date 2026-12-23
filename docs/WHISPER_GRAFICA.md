@@ -99,12 +99,21 @@ unos **2,1 s**. Eso es conversación, no espera.
 Los 97 s de la respuesta escrita no eran lentitud del modelo: era Ollama descargándolo de
 memoria a los dos minutos, así que cada pregunta pagaba la carga entera otra vez.
 
-## Lo que queda por ahí
+## En qué se va una transcripción
 
 Cada transcripción lanza un proceso nuevo que vuelve a cargar Whisper en la tarjeta. Es
 deliberado —así la memoria se libera siempre y un fallo no se lleva nada por delante—,
-pero significa que parte de esos 1,4 s es carga, no trabajo. Cuánto, no lo sabemos: haría
-falta medir las etapas del proceso por separado, como se hizo con Ollama.
+pero significa que parte de ese tiempo es preparación, no trabajo.
+
+ALPHA lo mide: en Equipo, bajo la medición, dice en qué se fue la última. Cada etapa del
+proceso de voz apunta el reloj, y un tramo es la resta de dos marcas. Lo que el padre
+midió de más es arrancar Python: ese tiempo existe y se cobra, aunque el proceso no lo
+vea.
+
+Los tramos son: arrancar Python, cargar las bibliotecas, leer el audio, cargar el modelo
+y transcribir. Si la suma de los cuatro primeros pesa más que el último, mantener el
+proceso vivo entre frases es la mejora que queda; si manda el último, no hay nada que
+ganar por ahí.
 
 ## Lo que no sé
 

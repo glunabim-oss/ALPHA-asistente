@@ -6,7 +6,7 @@ import time
 
 from .contracts import Problem
 from .hardware import inspect_hardware
-from .voice import ROOT, audio_ready
+from .voice import ROOT, audio_ready, last_voice
 
 MODELS = ("qwen3:8b", "qwen3:4b")
 HOST = socket.gethostname()
@@ -87,7 +87,7 @@ def _breakdown(res):
 
 def engine_state():
     """Donde vive ahora el modelo: en la grafica o en la memoria del PC."""
-    state = {"loaded": [], "last": dict(LAST)}
+    state = {"loaded": [], "last": dict(LAST), "voice": last_voice()}
     try:
         rows = ask_server("ps").get("models")
     except Problem as exc:

@@ -3,11 +3,20 @@ import io
 import os
 from pathlib import Path
 import sys
+import time
 import wave
+
+
+BEGAN = time.monotonic()
 
 
 def mark(stage, detail=""):
     print("ALPHA_STEP", stage, *([detail] if detail else []), file=sys.stderr, flush=True)
+    # En una linea aparte, para no estorbar a quien lee las etapas. Es el reloj
+    # desde que arranco el proceso: la diferencia entre dos marcas es lo que
+    # costo lo que hay en medio.
+    print("ALPHA_MS", stage, round((time.monotonic() - BEGAN) * 1000),
+          file=sys.stderr, flush=True)
 
 
 def samples(data, np):

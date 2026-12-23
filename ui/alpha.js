@@ -158,6 +158,16 @@ function engineView(state){
     :(state.error==='MODEL_OFFLINE'
         ?'Ollama no está abierto, así que no puedo decirte dónde corre el modelo.'
         :'Ningún modelo cargado ahora mismo. Pregúntale algo a ALPHA y vuelve a medir.');
+  // En que se fue la ultima transcripción: decide si vale la pena mantener
+  // vivo el proceso de voz entre frases, o si el tiempo se va en otra cosa.
+  const v=state.voice||{};
+  const legs=['cargar las bibliotecas','leer el audio','cargar el modelo','transcribir']
+    .filter(name=>v[name]>=10).map(name=>seconds(v[name])+' en '+name);
+  if(v.startup_ms>=10)legs.unshift(seconds(v.startup_ms)+' en arrancar Python');
+  $('voiceLegs').textContent=v.total_ms
+    ?`Última transcripción (${v.device==='cuda'?'gráfica':'CPU'}): `
+      +`${seconds(v.total_ms)}, de los que ${legs.join(', ')}.`
+    :'';
   const last=state.last||{};
   if(!last.total_s){$('engineLast').textContent='';return}
   const partes=[];
