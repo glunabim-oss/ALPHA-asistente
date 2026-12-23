@@ -564,10 +564,18 @@ function whyView(out){
     :'Decidió usar la CPU en algún intento anterior, sin apuntar el motivo.';
   $('retryGpu').hidden=!onCpu;
 }
-$('retryGpu').onclick=()=>task('Olvidando lo decidido…',async()=>{
+$('retryGpu').onclick=()=>task('Probando la gráfica otra vez…',async()=>{
   await api('retry_gpu',{});
   $('gpuWhy').textContent='';$('retryGpu').hidden=true;
-  return 'Listo. Pulsa Probar Whisper y volverá a intentar la gráfica.';
+  // El botón dice «volver a probar», así que prueba: dejarlo a medias y pedir
+  // otro clic es hacer que el usuario adivine el segundo paso.
+  const out=await api('probe');
+  if(info)info.audio=true;
+  const won=out&&out.device==='cuda';
+  $('probeResult').textContent='Whisper completó la prueba '
+    +(won?'en la gráfica':'en la CPU')+'. Falta comprobar el micrófono con Dictar.';
+  whyView(out);
+  return won?'Ahora usa la gráfica.':'Sigue en la CPU. Mira el motivo debajo.';
 });
 $('probeVoice').onclick=()=>task('Comprobando Whisper con una señal sintética…',async()=>{
   $('probeResult').textContent='Cargando el modelo local…';

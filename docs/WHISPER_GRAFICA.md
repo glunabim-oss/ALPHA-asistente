@@ -69,6 +69,22 @@ voz pidiéndole la gráfica, con un segundo de silencio, y deja todo lo que cont
 la lista de bibliotecas instaladas— en `diagnostico-grafica.txt`, junto al programa. No
 cambia nada: solo mira.
 
+## Lo que hizo falta de verdad, en MOONBIM
+
+Tres intentos, y el fallo nunca estuvo en la gráfica:
+
+1. **Las DLL de CUDA no estaban en la ruta de búsqueda de Windows.** Resuelto abriendo
+   las carpetas antes de importar.
+2. **`add_dll_directory` no basta.** Esa lista solo la consulta quien carga con la
+   búsqueda extendida, y ctranslate2 pide cuDNN **ya empezada la transcripción** —por eso
+   la etapa MODEL pasaba y INFER moría—. Hubo que añadir las carpetas **también al
+   `PATH`** del proceso. Esto fue la causa real.
+3. **El motor publicaba el tipo del error y no el mensaje**, así que los dos primeros
+   intentos se diagnosticaron a ciegas.
+
+El equipo: i5-12400F, RTX 3060 12 GB, `ctranslate2 4.9.4` con `nvidia-cudnn-cu12 9.29` y
+`nvidia-cublas-cu12 12.9`.
+
 ## Lo que no sé
 
 No tengo una NVIDIA donde probarlo, así que no sé si esas dos bibliotecas bastan en
