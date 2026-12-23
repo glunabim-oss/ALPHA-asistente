@@ -1,0 +1,192 @@
+"""Mandar en el PC. Lo que se vigila: que ALPHA no ejecute texto.
+
+Cada orden es una función con nombre. Lo único que viene de la frase es CUÁL de
+ellas, elegida de una tabla cerrada, y como mucho cuántas veces.
+"""
+
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from motor import control
+from motor.actions import Actions
+from motor.contracts import Problem
+from motor.intents import read
+from motor.projects import Projects
+
+
+class KeyTests(unittest.TestCase):
+    def setUp(self):
+        self.pressed = []
+        self.old_platform = sys.platform
+
+    def tearDown(self):
+        sys.platform = self.old_platform
+
+    def _windows(self):
+        """Hacer pasar esto por Windows, con un teclado de mentira."""
+        sys.platform = "win32"
+
+        class Fake:
+            user32 = type("U", (), {
+                "keybd_event": staticmethod(
+                    lambda code, a, flags, b: self.pressed.append((code, flags))),
+                "LockWorkStation": staticmethod(lambda: 1)})
+
+        control.ctypes = type("C", (), {"windll": Fake})
+        self.addCleanup(self._restore)
+
+    def _restore(self):
+        import ctypes
+        control.ctypes = ctypes
+
+    def test_a_key_outside_the_table_is_refused(self):
+        with self.assertRaises(Problem) as caught:
+            control.press("formatear_disco")
+        self.assertEqual(caught.exception.code, "KEY_DENIED")
+
+    def test_outside_windows_it_says_so_instead_of_breaking(self):
+        sys.platform = "linux"
+        with self.assertRaises(Problem) as caught:
+            control.press("volume_up")
+        self.assertEqual(caught.exception.code, "ONLY_WINDOWS")
+
+    def test_it_presses_down_and_up(self):
+        self._windows()
+        control.press("volume_up", 1)
+        self.assertEqual(self.pressed, [(0xAF, 0), (0xAF, control.KEYUP)])
+
+    def test_it_cannot_be_asked_for_a_hundred_presses(self):
+        # «Sube el volumen» no puede dejarlo al máximo de golpe.
+        self._windows()
+        control.press("volume_up", 500)
+        self.assertEqual(len(self.pressed), control.MOST_PRESSES * 2)
+
+    def test_zero_or_negative_still_presses_once(self):
+        self._windows()
+        control.press("play_pause", 0)
+        self.assertEqual(len(self.pressed), 2)
+
+
+class HeardTests(unittest.TestCase):
+    """Que la frase elija la tecla, y que no se pase de lista."""
+
+    def test_the_spoken_orders(self):
+        for said, key in (("sube el volumen", "volume_up"),
+                          ("baja la música", "volume_down"),
+                          ("quita el sonido", "volume_mute"),
+                          ("siguiente canción", "next_track"),
+                          ("canción anterior", "previous_track"),
+                          ("pausa", "play_pause")):
+            intent = read(said)
+            self.assertEqual((intent.kind, intent.text), ("pc", key), said)
+
+    def test_airflow_is_not_the_stereo(self):
+        # En climatización el volumen es caudal de aire. «Sube el volumen del
+        # VEX-03» no es subir el sonido, y confundirlo sería ridículo.
+        self.assertIsNone(read("sube el volumen del VEX-03"))
+        self.assertIsNone(read("qué volumen mueve el conducto"))
+
+    def test_politeness_does_not_break_the_order(self):
+        self.assertEqual(read("sube el volumen por favor").text, "volume_up")
+        self.assertEqual(read("baja el volumen un poco").text, "volume_down")
+
+    def test_locking_is_its_own_kind(self):
+        self.assertEqual(read("bloquea el pc").kind, "pc_big")
+        # Con cola, ya no es una orden: puede ser una frase sobre otra cosa.
+        self.assertIsNone(read("bloquea el pc cuando acabes"))
+
+    def test_a_screenshot_is_understood(self):
+        self.assertEqual(read("haz una captura").kind, "shot")
+        self.assertEqual(read("pantallazo").kind, "shot")
+
+
+class ActionTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        self.projects = Projects(root)
+        self.root = root
+        self.actions = Actions(self.projects)
+
+    def test_volume_moves_a_step_not_a_single_notch(self):
+        done = []
+        import motor.actions as module
+        module.press = lambda key, times=1: done.append((key, times))
+        self.addCleanup(setattr, module, "press", control.press)
+        out = self.actions.run(1, "sube el volumen")
+        self.assertEqual(done, [("volume_up", control.STEP)])
+        self.assertEqual(out["answer"], "Subo el volumen.")
+        self.assertFalse(out["kept"])
+
+    def test_a_track_change_is_one_press(self):
+        done = []
+        import motor.actions as module
+        module.press = lambda key, times=1: done.append((key, times))
+        self.addCleanup(setattr, module, "press", control.press)
+        self.actions.run(1, "siguiente canción")
+        self.assertEqual(done, [("next_track", 1)])
+
+    def test_the_screenshot_goes_to_the_project_folder_when_there_is_one(self):
+        asked = []
+        import motor.actions as module
+        module.screenshot = lambda folder: (asked.append(Path(folder)),
+                                            {"shot": str(Path(folder) / "p.png")})[1]
+        self.addCleanup(setattr, module, "screenshot", control.screenshot)
+        obra = self.root / "obra"
+        obra.mkdir()
+        self.projects.set_folder(1, str(obra))
+        out = self.actions.run(1, "haz una captura")
+        self.assertEqual(asked[0], obra / "Capturas ALPHA")
+        self.assertIn("p.png", out["answer"])
+
+    def test_without_a_project_folder_it_still_has_somewhere_to_put_it(self):
+        # Projects no tiene .root: usarlo dejaba esto roto justo en el caso
+        # normal, el del proyecto sin carpeta.
+        asked = []
+        import motor.actions as module
+        module.screenshot = lambda folder: (asked.append(Path(folder)),
+                                            {"shot": str(Path(folder) / "p.png")})[1]
+        self.addCleanup(setattr, module, "screenshot", control.screenshot)
+        self.actions.run(1, "pantallazo")
+        self.assertEqual(asked[0], self.root / "capturas")
+
+    def test_the_answer_says_what_it_did(self):
+        import motor.actions as module
+        module.press = lambda key, times=1: None
+        self.addCleanup(setattr, module, "press", control.press)
+        self.assertEqual(self.actions.run(1, "quita el sonido")["answer"], "Silencio.")
+
+
+class ShapeTests(unittest.TestCase):
+    """Que todas las acciones hablen igual.
+
+    `_open` devolvía "action" donde el resto devuelve "acted". El arnés lee
+    "acted", así que abrir algo se anotaba como DONE en la bitácora y la ventana
+    no sabía cómo llamarlo. Un fallo de una letra que nada detectaba.
+    """
+
+    def test_every_handler_uses_the_same_key(self):
+        import inspect
+
+        import motor.actions as module
+
+        source = inspect.getsource(module)
+        self.assertNotIn('"action":', source,
+                         'una acción devuelve "action" en vez de "acted"')
+
+    def test_the_window_has_a_name_for_every_code(self):
+        import inspect
+        import re
+        from pathlib import Path as P
+
+        import motor.actions as module
+
+        codes = set(re.findall(r'"acted": "(ACT_[A-Z_]+)"', inspect.getsource(module)))
+        codes |= set(re.findall(r'"(ACT_[A-Z_]+)"', inspect.getsource(module)))
+        window = P("ui/alpha.js").read_text(encoding="utf-8")
+        named = set(re.findall(r"(ACT_[A-Z_]+):", window))
+        missing = sorted(codes - named)
+        self.assertEqual(missing, [], "la ventana no sabe cómo llamar a: %s" % missing)

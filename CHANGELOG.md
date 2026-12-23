@@ -12,6 +12,9 @@
 - La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
   reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
   misma voz que la conversación.
+- Mandar en el PC (`motor/control.py`): volumen, multimedia, bloquear la sesión
+  y captura de pantalla, dicho hablando. Sin modelo, sin internet y sin
+  dependencias. Ver `docs/MANDAR.md`.
 - El bucle de agente (`motor/agent.py`): el modelo elige qué herramienta llamar
   y encadena, viendo el resultado de cada una. El permiso por niveles decide si
   se ejecuta; lo que no se puede deshacer se para y pregunta.
@@ -23,6 +26,8 @@
   procesador al máximo.
 - Sin voz natural y sin voz en español en Windows, ALPHA se quedaba muda sin
   decir por qué. Ahora lo dice y nombra el instalador.
+- `_open` devolvía `"action"` donde el resto devuelve `"acted"`: abrir algo se
+  anotaba como `DONE` en la bitácora y la ventana no sabía nombrarlo.
 - Cada medición dejaba una conexión de SQLite abierta: `with` sobre una conexión
   cierra la transacción, no la conexión. La medición se consulta en cada
   arranque.

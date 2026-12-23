@@ -783,7 +783,10 @@ function stampText(s){return s.replace(/^\[\d\d:\d\d:\d\d\]\s*/gm,'').replace(/\
 const MARKS={'/busca':'buscado en lo guardado','/pendientes':'lo que queda por hacer',
   '/hoy':'lo de hoy','/semana':'esta semana'};
 const ACTED={ACT_NOTE:'nota guardada',ACT_NOTES:'notas',ACT_PROJECT:'proyecto',
-  ACT_HELP:'qué sé hacer',ACT_REPEAT:'repetido',ACT_REMIND:'apuntado como pendiente',ACT_PENDING:'lo que queda por hacer',ACT_AGENDA:'lo de hoy',ACT_DONE:'dado por hecho',ACT_SEARCH:'buscado en lo guardado',ACT_REFUSED:'no lo hago dictado'};
+  ACT_HELP:'qué sé hacer',ACT_REPEAT:'repetido',ACT_REMIND:'apuntado como pendiente',ACT_PENDING:'lo que queda por hacer',ACT_AGENDA:'lo de hoy',ACT_DONE:'dado por hecho',ACT_SEARCH:'buscado en lo guardado',ACT_REFUSED:'no lo hago dictado',
+  ACT_OPEN:'abierto',ACT_PC:'mandado al equipo',ACT_PC_LOCK:'sesión bloqueada',
+  ACT_SHOT:'captura hecha',ACT_CONFIRMED:'hecho con tu permiso',
+  ACT_ASKED:'te he preguntado'};
 const STATES={escuchando:'Te escucho…',transcribiendo:'Entendiendo lo que dijiste…',
   pensando:'ALPHA está pensando…',hablando:'ALPHA responde…',
   pausa:'En pausa · el micrófono está en silencio',reposo:''};

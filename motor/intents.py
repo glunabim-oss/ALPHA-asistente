@@ -38,6 +38,46 @@ AGENDA_MARKS = (("today", ("que tengo para hoy", "que hay para hoy", "que tengo 
                 ("all", ("todo lo que tengo pendiente", "todos los pendientes",
                          "todos mis pendientes", "en todos los proyectos",
                          "de todos los proyectos", "pendientes de todo")))
+# Mandar en el PC. Cada entrada es lo que se dice y lo que hace: aqui no se
+# interpreta nada, se compara. Lo mas largo primero, para que "baja el volumen"
+# no lo atrape "baja".
+PC_ORDERS = (
+    ("sube el volumen", "volume_up"), ("sube la musica", "volume_up"),
+    ("mas volumen", "volume_up"), ("sube el sonido", "volume_up"),
+    ("baja el volumen", "volume_down"), ("baja la musica", "volume_down"),
+    ("menos volumen", "volume_down"), ("baja el sonido", "volume_down"),
+    ("quita el sonido", "volume_mute"), ("silencia el sonido", "volume_mute"),
+    ("silencia la musica", "volume_mute"), ("mutea", "volume_mute"),
+    ("siguiente cancion", "next_track"), ("pasa de cancion", "next_track"),
+    ("siguiente tema", "next_track"), ("pon la siguiente", "next_track"),
+    ("cancion anterior", "previous_track"), ("tema anterior", "previous_track"),
+    ("vuelve a la anterior", "previous_track"),
+    ("para la musica", "stop_media"),
+    ("pausa la musica", "play_pause"), ("pausa el video", "play_pause"),
+    ("reanuda la musica", "play_pause"), ("dale al play", "play_pause"),
+    ("pausa", "play_pause"),
+)
+BIG_ORDERS = (
+    ("bloquea el pc", "lock"), ("bloquea el ordenador", "lock"),
+    ("bloquea la sesion", "lock"), ("bloquea el equipo", "lock"),
+)
+SHOT_MARKS = ("haz una captura", "captura de pantalla", "haz una foto de la pantalla",
+              "pantallazo", "captura la pantalla")
+# Lo que puede ir detras de una orden del PC sin cambiarla. Sin esto, «sube el
+# volumen DEL VEX-03» se tomaba por subir el sonido, y en climatizacion el
+# volumen es caudal de aire: una orden del PC tiene que ser la frase entera.
+POLITE = ("", "por favor", "porfa", "ya", "anda", "gracias", "un poco", "algo",
+          "un momento", "otra vez", "mas", "un poquito", "venga")
+
+
+def whole_order(joined, orders):
+    """Cual de estas ordenes ES la frase, no cual aparece dentro de ella."""
+    for said, what in sorted(orders, key=lambda pair: -len(pair[0])):
+        if joined == said or joined.startswith(said + " "):
+            if joined[len(said):].strip() in POLITE:
+                return what
+    return None
+
 PENDING_MARKS = ("que tengo pendiente", "que tengo que hacer", "que hay pendiente",
                  "que esta pendiente", "mis pendientes", "los pendientes",
                  "lista de pendientes", "que me falta", "que queda por hacer", "pendientes")
@@ -145,6 +185,17 @@ def read(heard: str):
                                 ("lee", "leeme", "leer", "dime", "dame", "cuales", "que", "mis",
                                  "repasa", "recuerdame")):
         return Intent("notes")
+
+    # Mandar en el PC. Va antes que «abre» y que «proyecto» porque son frases
+    # enteras y cerradas: «sube el volumen» no se parece a nada mas.
+    key = whole_order(joined, PC_ORDERS)
+    if key:
+        return Intent("pc", text=key)
+    big = whole_order(joined, BIG_ORDERS)
+    if big:
+        return Intent("pc_big", text=big)
+    if whole_order(joined, [(mark, "shot") for mark in SHOT_MARKS]):
+        return Intent("shot")
 
     if "proyecto" in words:
         if any(word in words for word in ("abre", "abreme", "cambia", "pasa", "abrir", "cambiar")):

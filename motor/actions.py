@@ -4,8 +4,11 @@ El modelo no elige nada de esto: la orden la reconoce `intents`, con reglas fija
 y aquí solo se ejecuta sobre las mismas piezas que usan los botones. Lo que borra
 o cierra no se acepta dictado, por si una palabra llega mal.
 """
+from pathlib import Path
+
 from .contracts import Problem
 from .intents import normalize, read
+from .control import STEP, lock, press, screenshot
 from .launch import open_thing, resolve
 from .memory import Memory
 from .pending import ALOUD, due, key_words, spoken
@@ -93,6 +96,40 @@ class Actions:
         return {"answer": "Estás en " + space["project"]["name"] + "." + more,
                 "acted": "ACT_PROJECT"}
 
+    # Lo que se contesta a cada orden del PC. Se dice lo que se ha hecho, no
+    # "hecho": una orden que no se puede comprobar no vale.
+    PC_SAID = {"volume_up": "Subo el volumen.", "volume_down": "Bajo el volumen.",
+               "volume_mute": "Silencio.", "play_pause": "Listo.",
+               "next_track": "Siguiente.", "previous_track": "La anterior.",
+               "stop_media": "Parado."}
+
+    def _pc(self, pid, intent):
+        """Volumen y multimedia. Es pulsar la tecla que pulsarias tu."""
+        veces = STEP if intent.text in ("volume_up", "volume_down") else 1
+        press(intent.text, veces)
+        return {"answer": self.PC_SAID.get(intent.text, "Hecho."),
+                "acted": "ACT_PC", "kept": False}
+
+    def _pc_big(self, pid, intent):
+        """Bloquear la sesion. Interrumpe lo que estes haciendo, asi que se
+        avisa de lo que va a pasar y se hace: no hay vuelta atras que dar, pero
+        tampoco se pierde nada."""
+        if intent.text != "lock":
+            raise Problem("Eso no se puede hacer.", "PC_DENIED", 400)
+        lock()
+        return {"answer": "Bloqueo la sesión. Hasta ahora.",
+                "acted": "ACT_PC_LOCK", "kept": False}
+
+    def _shot(self, pid, intent):
+        """Una captura, guardada en la carpeta del proyecto si tiene, y si no
+        en la de ALPHA. Donde quedo se dice: una captura perdida no sirve."""
+        folder = (self.projects.open(pid)["project"].get("folder") or "").strip()
+        where = (Path(folder) / "Capturas ALPHA" if folder
+                 else self.projects.path.parent / "capturas")
+        out = screenshot(where)
+        return {"answer": "Captura guardada en " + out["shot"],
+                "acted": "ACT_SHOT", "kept": False}
+
     def _open(self, pid, intent):
         """Abrir algo del PC. Lo que se abre sale de lo que hay instalado y de
         las carpetas de los proyectos: la frase elige, no crea."""
@@ -100,7 +137,7 @@ class Actions:
         open_thing(thing)
         said = {"programa": "Abriendo", "carpeta": "Abriendo la carpeta",
                 "web": "Abriendo"}[thing.kind]
-        return {"answer": f"{said} {thing.name}.", "action": "ACT_OPEN", "kept": False}
+        return {"answer": f"{said} {thing.name}.", "acted": "ACT_OPEN", "kept": False}
 
     def _project_open(self, pid, intent):
         space = self.projects.open(pid)
