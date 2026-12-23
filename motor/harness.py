@@ -9,6 +9,7 @@ from typing import Callable
 
 from .audit import Audit, AuditError
 from .contracts import Problem
+from .actions import Actions
 from .conversation import OUTCOMES, Conversation
 from .ducts import velocity
 from .services import Assistant
@@ -74,7 +75,7 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "dictate": Tool((), lambda data, _: {"text": engines.transcribe(data, dictate=True)},
                         heavy=True, binary=True, limit=8 * MIB),
         # La voz no pasa por el intérprete de órdenes ni toca los proyectos.
-        "converse": Tool((("session", str), ("model", str), ("heard", str)),
+        "converse": Tool((("id", int), ("session", str), ("model", str), ("heard", str)),
                          lambda d, _: talk.speak(d), heavy=True),
         # Colgar nunca es una tarea pesada: debe funcionar con un turno en vuelo.
         "hush": Tool((("session", str),), lambda d, _: talk.stop(d["session"])),
@@ -88,7 +89,7 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
 class Harness:
     def __init__(self, app: Assistant, audit: Audit):
         self.audit = audit
-        self.talk = Conversation(app.engines.complete)
+        self.talk = Conversation(app.engines.complete, Actions(app.projects).run)
         self.tools = registry(app, audit, self.talk)
         self._lock = threading.Lock()
         self._heavy = False
@@ -163,7 +164,9 @@ class Harness:
                     event("RUN", "VALIDATED")
                     executing = True
                     result = tool.execute(data, run_id)
-                    event("OK", "DONE")
+                    # Si la voz ejecutó una orden, la bitácora dice cuál; nunca el texto.
+                    acted = result.get("acted") if isinstance(result, dict) else None
+                    event("OK", acted if isinstance(acted, str) else "DONE")
                     return result
             except Problem as exc:
                 event("ERROR" if executing else "REJECT", exc.code)

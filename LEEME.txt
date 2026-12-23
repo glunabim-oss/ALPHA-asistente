@@ -28,6 +28,17 @@ lectura y vuelve a escucharte enseguida. Si algo falla a mitad, ALPHA
 dice en qué etapa fue y se queda en pausa: pulsa Reanudar para seguir.
 Cerrar ALPHA funciona en plena conversación; espera al turno en curso.
 
+Hablando también puedes pedirle cosas, no solo conversar:
+
+  "cuál es la velocidad de un ducto de 1395 por 300 por 300"
+  "apunta que hay que revisar el VEX-03 el lunes"
+  "léeme las notas"
+  "en qué proyecto estoy" / "abre el proyecto Torre Norte"
+
+La nota se guarda en el proyecto abierto y la verás en Memoria.
+Borrar y cerrar no se hacen dictados, a propósito: para eso están los
+botones, y así una palabra mal oída no se lleva nada por delante.
+
 Necesita el reconocimiento de voz preparado en Equipo y una voz en
 español instalada en Windows. Lo que hablas no se guarda en el proyecto
 ni se ejecuta como orden, y la bitácora anota el turno pero no su texto.

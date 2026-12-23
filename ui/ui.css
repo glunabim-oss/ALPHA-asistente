@@ -40,6 +40,7 @@ p{color:var(--dim);line-height:1.6;margin:9px 0 20px;max-width:74ch}
 article{max-width:94%;padding:14px 0;overflow-wrap:anywhere;line-height:1.7;white-space:pre-wrap}
 article small{display:block;color:var(--a);font-size:12px;font-weight:600;margin-bottom:5px}
 article.user{width:fit-content;max-width:84%;margin:16px 0 14px auto;padding:12px 20px;background:#192b40;border-radius:16px 16px 2px 16px}
+article.acted{border-left:3px solid var(--ring);padding-left:14px;margin-left:-17px}
 article.user small{color:#afc8e1}#activity{font-size:14px;color:var(--a);padding:0 4px 9px}
 .panel{padding:clamp(20px,5vw,56px);width:min(100%,1100px);margin:auto;overflow:auto}
 .card,#result{background:#111c2a;border:1px solid var(--line);border-radius:16px;padding:21px 24px;margin:14px 0}

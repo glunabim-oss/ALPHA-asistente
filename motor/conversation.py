@@ -1,6 +1,7 @@
 """Conversación por voz. El contexto vive en memoria y muere con la sesión."""
 import secrets
 import threading
+from time import monotonic
 
 from .contracts import Problem
 
@@ -19,14 +20,15 @@ OUTCOMES = {"fin": "spoken_done", "corte": "spoken_cut", "fallo": "spoken_failed
 
 
 class Conversation:
-    """Una sola sesión activa, un solo turno válido. Nada toca el disco.
+    """Una sola sesión activa, un solo turno válido.
 
-    No se llama al intérprete de órdenes ni a los proyectos: lo que la persona dice
-    se responde, no se ejecuta.
+    Lo que se dice se responde. Si además es una de las órdenes reconocidas, la
+    ejecuta `actions`, con reglas fijas y sin preguntarle al modelo qué hacer.
     """
 
-    def __init__(self, complete, turns: int = TURNS):
+    def __init__(self, complete, act=None, turns: int = TURNS):
         self._complete = complete
+        self._act = act
         self._turns = turns
         self._lock = threading.Lock()
         self._token = ""
@@ -56,14 +58,21 @@ class Conversation:
             self._guard(token)
             turn = self._turn + 1
             context = self._context(heard)
-        answer, elapsed = self._complete(d["model"], INSTRUCTIONS, context, TOKENS)
+        # Una orden reconocida se ejecuta tal cual: el modelo no decide qué se hace.
+        started = monotonic()
+        done = self._act(d.get("id", 0), heard) if self._act else None
+        if done:
+            answer, elapsed = done["answer"], int((monotonic() - started) * 1000)
+        else:
+            answer, elapsed = self._complete(d["model"], INSTRUCTIONS, context, TOKENS)
         with self._lock:
             # La sesión pudo terminar mientras el modelo pensaba: ese turno ya no vale.
             self._guard(token)
             self._turn = turn
             self._history += [("Tú", heard), ("ALPHA", answer)]
             del self._history[:-2 * self._turns]
-        return {"session": token, "turn": turn, "answer": answer, "elapsed": elapsed}
+        return {**(done or {}), "session": token, "turn": turn, "answer": answer,
+                "elapsed": elapsed}
 
     def stop(self, token: str) -> dict:
         """Termina la sesión y olvida el contexto. Un turno en vuelo deja de valer."""

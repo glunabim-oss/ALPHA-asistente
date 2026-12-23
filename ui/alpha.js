@@ -90,10 +90,12 @@ function saveBlob(blob,name){
 function filename(type,ext){
   return type+'_'+current.name.replace(/[^a-zA-Z0-9_-]/g,'_')+'_'+new Date().toISOString().replace(/\D/g,'').slice(0,14)+'.'+ext;
 }
-function message(speaker,body,stamp){
+function message(speaker,body,stamp,mark){
   const el=document.createElement('article');
   if(speaker==='Tú')el.className='user';else lastAnswer=body;
-  const who=document.createElement('small');who.textContent=speaker+'   ·   '+stamp;
+  if(mark)el.className='acted';
+  const who=document.createElement('small');
+  who.textContent=speaker+'   ·   '+stamp+(mark?'   ·   '+mark:'');
   el.append(who,document.createTextNode(body));$('thread').append(el);$('welcome').hidden=true;
   $('chatlog').scrollTop=$('chatlog').scrollHeight;
 }
@@ -306,6 +308,9 @@ function stampText(s){return s.replace(/^\[\d\d:\d\d:\d\d\]\s*/gm,'').replace(/\
 
 /* Conversacion por voz. El turno de palabra vive en talk.js; aqui estan el
    microfono, la voz del sistema y la pantalla. Nada de esto se guarda. */
+// Lo que ALPHA hizo, para que se vea en la conversación y no solo se oiga.
+const ACTED={ACT_DUCT:'cálculo',ACT_NOTE:'nota guardada',ACT_NOTES:'notas',
+  ACT_PROJECT:'proyecto',ACT_REFUSED:'no lo hago dictado'};
 const STATES={escuchando:'Te escucho…',transcribiendo:'Entendiendo lo que dijiste…',
   pensando:'ALPHA está pensando…',hablando:'ALPHA responde…',
   pausa:'En pausa · el micrófono está en silencio',reposo:''};
@@ -413,6 +418,7 @@ $('talk').onclick=async()=>{
     hush:releaseMic,
     api,
     model:()=>$('model').value,
+    project:()=>current.id,
     state:name=>{
       talkStage=name;
       talkFace();
@@ -421,7 +427,17 @@ $('talk').onclick=async()=>{
       if(name!=='pausa'||!$('notice').classList.contains('error'))notice(STATES[name]||'',false,0);
     },
     heard:text=>message('Tú',text,clock()),
-    answer:text=>message('ALPHA',text,clock()),
+    answer:async(text,out)=>{
+      // Cambiar de proyecto se aplica antes de escribir, para no borrar la respuesta.
+      if(out&&out.project)show(await api('open',{id:out.project}));
+      if(out&&out.notes!==undefined){
+        // La nota ya está guardada: la ventana se pone al día, incluida la revisión,
+        // o su próximo guardado automático chocaría con el del servidor.
+        $('notes').value=current.notes=out.notes;current.revision=out.revision;
+        saved=dirty;$('saveState').textContent='Guardado en este PC';
+      }
+      message('ALPHA',text,clock(),ACTED[out&&out.acted]);
+    },
     fail:(e,stage)=>{
       if(stage){
         // La sesión sigue abierta: se dice dónde falló y se espera a la persona.

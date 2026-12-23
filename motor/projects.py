@@ -87,6 +87,18 @@ class Projects:
                               "REVISION_CONFLICT", 409)
             return {"revision": data["revision"] + 1}
 
+    def add_note(self, pid, text):
+        """Añade una nota sin guardar la conversación. La voz apunta, no transcribe."""
+        text = text.strip()
+        if not 1 <= len(text) <= 2000:
+            raise Problem("La nota tiene que caber en una frase.")
+        with self.connection() as con:
+            self._project(con, pid)
+            con.execute("UPDATE workspaces SET notes=trim(notes||char(10)||?,char(10)),"
+                        "revision=revision+1 WHERE id=?", (text, pid))
+            project = self._project(con, pid)
+            return {"notes": project["notes"], "revision": project["revision"]}
+
     def add_turn(self, pid, question, answer, note=None):
         stamp = datetime.now().strftime("%d/%m %H:%M")
         with self.connection() as con:

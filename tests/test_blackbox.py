@@ -88,9 +88,9 @@ class ClientTests(unittest.TestCase):
             reply = client.getresponse()
             return reply.status, reply.headers.get_content_type(), reply.read()
 
-    def test_a_voice_turn_never_runs_a_command_nor_touches_the_project(self):
-        """Lo dicho se responde; no se ejecuta ni se guarda en el proyecto."""
-        said = {"session": "", "model": "qwen", "heard": "/ducto 1395 300 300"}
+    def test_what_the_model_answers_is_never_executed(self):
+        """ALPHA ejecuta órdenes reconocidas, nunca lo que el modelo conteste."""
+        said = {"id": 1, "session": "", "model": "qwen", "heard": "/ducto 1395 300 300"}
         answer = self.request("converse", said)[1]
         self.assertEqual(answer["turn"], 1)
         self.assertTrue(answer["session"])
@@ -99,9 +99,23 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(project["history"], [])
         self.assertEqual(project["project"]["notes"], "")
 
+    def test_a_dictated_order_acts_and_the_audit_names_it(self):
+        """La orden se ejecuta sin pasar por el modelo, y queda su nombre, no su texto."""
+        said = {"id": 1, "session": "", "model": "qwen",
+                "heard": "apunta que hay que revisar el VEX-03"}
+        answer = self.request("converse", said)[1]
+        self.assertEqual(answer["acted"], "ACT_NOTE")
+        self.assertIn("VEX-03", answer["answer"])
+        self.assertIn("VEX-03", self.request("open", {"id": 1})[1]["project"]["notes"])
+        # Apuntar no guarda la conversación: la nota sí, lo hablado no.
+        self.assertEqual(self.request("open", {"id": 1})[1]["history"], [])
+        events = self.ok("audit")["events"]
+        self.assertIn("ACT_NOTE", [row["code"] for row in events])
+        self.assertNotIn("VEX", json.dumps(events, ensure_ascii=False))
+
     def test_the_audit_says_whether_the_answer_was_heard(self):
         """La respuesta del servidor acredita el texto; el canal, que llegó a sonar."""
-        answer = self.request("converse", {"session": "", "model": "qwen", "heard": "Hola"})[1]
+        answer = self.request("converse", {"id": 1, "session": "", "model": "qwen", "heard": "Hola"})[1]
         for outcome in ("fin", "corte"):
             self.ok("spoken", {"session": answer["session"], "turn": answer["turn"],
                                "outcome": outcome})
@@ -116,7 +130,7 @@ class ClientTests(unittest.TestCase):
     def test_closing_alpha_waits_for_the_voice_turn(self):
         """Un cierre no puede entrar con un turno en vuelo; colgar sí."""
         session = self.server.harness.talk.start()
-        said = {"session": session, "model": "wait", "heard": "¿Me oyes?"}
+        said = {"id": 1, "session": session, "model": "wait", "heard": "¿Me oyes?"}
         turn = []
         thread = threading.Thread(target=lambda: turn.append(self.request("converse", said)))
         thread.start()
@@ -132,7 +146,7 @@ class ClientTests(unittest.TestCase):
     def test_hanging_up_works_while_alpha_is_thinking(self):
         """Colgar no es tarea pesada: debe entrar con un turno en vuelo."""
         session = self.server.harness.talk.start()
-        said = {"session": session, "model": "wait", "heard": "¿Me oyes?"}
+        said = {"id": 1, "session": session, "model": "wait", "heard": "¿Me oyes?"}
         turn = []
         thread = threading.Thread(target=lambda: turn.append(self.request("converse", said)))
         thread.start()
