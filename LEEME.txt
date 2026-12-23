@@ -1,6 +1,28 @@
 ALPHA 0.1.1-rc2   /   GELA Engineering Lab
 Versión de prueba para MOONBIM, Windows 11 x64
 
+LA PANTALLA NUEVA
+
+Al abrir ALPHA ves una sola pantalla: su cara en el centro y, debajo, donde
+escribirle. No hay pestañas.
+
+- Para hablarle, pulsa el micrófono (o la tecla de llamada). Habla; ALPHA
+  espera a que termines, contesta en voz alta y vuelve a escucharte. Pulsa
+  el micrófono otra vez para colgar.
+- Para escribirle, escribe abajo y pulsa Intro. Contesta por escrito y en
+  voz alta. Si quieres que se calle, toca la cara.
+- Lo que hace se ve en la misma pantalla, en una línea azul: qué abrió, qué
+  apuntó, qué buscó. Lo que no se puede deshacer te lo pregunta antes, con
+  dos botones: «hazlo» y «déjalo».
+- Arriba a la derecha pone dónde piensa (la nube o este PC) y, si es en la
+  nube, lo que costó la última respuesta.
+- Un aviso en naranja sobre la caja de escribir es un fallo, con su motivo.
+
+Todo lo demás (proyectos, reuniones, pendientes, redactar y los ajustes de
+Equipo) sigue donde estaba: pulsa «panel», arriba a la derecha. Desde el
+panel se vuelve con «volver a ALPHA». En el resto de este documento, cuando
+se dice «en Equipo» o «pulsa Conversar», es dentro del panel.
+
 SI YA TIENES ALPHA 0.1.0 O 0.1.1-rc1
 
 1. Pulsa Cerrar ALPHA. Conserva la carpeta anterior.

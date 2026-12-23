@@ -3,6 +3,21 @@
 ## En preparación
 
 ### Añadido
+- La pantalla nueva: una sola, sin pestañas, con la cara de ALPHA en el centro.
+  Es un retrato generado —no es ninguna persona ni personaje— vuelto holograma:
+  respira, parpadea con un párpado que se despliega en arco, mueve la boca con
+  el volumen real de la voz y sigue al ratón. `ui/cara.js` dibuja y no sabe
+  nada del motor; `ui/puente.js` la une con él.
+- Lo que ALPHA hace se ve en la misma pantalla, un paso por línea, y un paso
+  que falla se ve como fallo. Lo que no se deshace espera «hazlo» o «déjalo».
+- La cabecera dice dónde piensa y lo que costó la última respuesta en la nube.
+  Si la nube cayó al modelo del PC, o no se pudo comprobar, lo dice.
+- El panel de antes (proyectos, reuniones, pendientes, redactar, Equipo) sigue
+  entero en `/panel`, con vuelta a la cara.
+- `tests/test_pantalla.py` y `tests/puente.test.js`: que la página solo pida
+  archivos que el servidor sirve, que el puente solo llame a rutas que el motor
+  tiene, que nada dependa de código dentro de la página, y el turno entero
+  contra un motor fingido.
 - La voz natural de ALPHA (`motor/speak.py`), que sustituye a la de Windows.
   Chatterbox hablando español imitando un timbre sintético, elegido escuchando
   23 muestras. El proceso vive mientras ALPHA viva, porque cargar el modelo
@@ -89,6 +104,11 @@
   se ejecuta; lo que no se puede deshacer se para y pregunta.
 
 ### Corregido
+- Cortar una respuesta dicha con la voz natural dejaba el turno esperando para
+  siempre: pausar un audio no avisa de que terminó. Pasaba en el panel desde
+  que existe la voz natural.
+- La animación medía cuadros y no tiempo: en un monitor de 144 Hz todo iba 2,4
+  veces más rápido. Ahora dura lo mismo a 60, 144 y 240 Hz.
 - La barra de progreso del motor de voz llenaba la tubería de `stderr` y dejaba
   el proceso bloqueado: ALPHA se habría quedado muda tras unas frases.
 - Un motor de voz vivo pero callado tenía a ALPHA esperando 90 segundos con el

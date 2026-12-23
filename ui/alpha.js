@@ -2,7 +2,8 @@
 const $=id=>document.getElementById(id);
 const secret=location.hash.slice(1)||sessionStorage.getItem('alpha-key')||'';
 sessionStorage.setItem('alpha-key',secret);
-history.replaceState(null,'','/');
+// Se queda donde esta (/panel): con '/' una recarga llevaba a la cara.
+history.replaceState(null,'',location.pathname||'/');
 let current=null, info=null, dirty=0, saved=0, writing=null, timer;
 let blocked=false, record=null, lastAnswer='', voice=null, activeURL='';
 let talking=null, mic=null, meter=null, talkStage='reposo', cutting=false;
@@ -1521,6 +1522,9 @@ function playBlob(blob){
     }
     sound.onended=()=>done('fin');
     sound.onerror=()=>done('fallo');
+    // Cortar es pausar, y pausar no avisa del final: sin esto, saltar una
+    // respuesta con la voz natural dejaba el turno esperando para siempre.
+    sound.onpause=()=>{if(cutting)done('corte')};
     sound.play().catch(()=>done('fallo'));
   });
 }

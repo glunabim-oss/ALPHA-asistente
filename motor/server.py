@@ -12,7 +12,16 @@ from .contracts import File, Problem
 from .harness import Harness
 
 WEB = Path(__file__).resolve().parent.parent / "ui"
-FILES = {"/": ("index.html", "text/html"), "/ui.css": ("ui.css", "text/css"),
+# La pantalla es la cara. El panel de antes (proyectos, reuniones, ajustes)
+# sigue entero, detras de /panel.
+FILES = {"/": ("index.html", "text/html"), "/cara.css": ("cara.css", "text/css"),
+         "/cara.js": ("cara.js", "text/javascript"),
+         "/puente.js": ("puente.js", "text/javascript"),
+         "/rostro.jpg": ("rostro.jpg", "image/jpeg"),
+         "/cerrados.jpg": ("cerrados.jpg", "image/jpeg"),
+         "/boca1.jpg": ("boca1.jpg", "image/jpeg"),
+         "/boca2.jpg": ("boca2.jpg", "image/jpeg"),
+         "/panel": ("panel.html", "text/html"), "/ui.css": ("ui.css", "text/css"),
          "/alpha.js": ("alpha.js", "text/javascript"), "/voice.js": ("voice.js", "text/javascript"),
          "/talk.js": ("talk.js", "text/javascript"),
          "/meeting.js": ("meeting.js", "text/javascript"),
@@ -73,7 +82,9 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({}, 404)
             return
         file, mime = FILES[self.path]
-        self.reply((WEB / file).read_bytes(), mime=mime + "; charset=utf-8")
+        # Una imagen no lleva juego de caracteres: decirlo seria mentir sobre lo que es.
+        text = not mime.startswith("image/") or mime == "image/svg+xml"
+        self.reply((WEB / file).read_bytes(), mime=mime + ("; charset=utf-8" if text else ""))
 
     def do_POST(self):
         if (not self.valid_host() or self.headers.get_all("Origin") != [self.server.origin]

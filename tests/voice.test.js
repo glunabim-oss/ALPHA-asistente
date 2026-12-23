@@ -43,7 +43,7 @@ test('Se conserva el contenedor original si el navegador no puede leerlo',async(
 });
 
 test('Los elementos usados por el cliente existen una sola vez y se carga primero la voz',()=>{
-  const html=fs.readFileSync(path.join(__dirname,'../ui/index.html'),'utf8');
+  const html=fs.readFileSync(path.join(__dirname,'../ui/panel.html'),'utf8');
   const js=fs.readFileSync(path.join(__dirname,'../ui/alpha.js'),'utf8');
   const ids=Array.from(html.matchAll(/\bid="([^"]+)"/g),m=>m[1]);
   assert.equal(new Set(ids).size,ids.length);

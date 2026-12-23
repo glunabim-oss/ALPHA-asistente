@@ -6,7 +6,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 
-const html=fs.readFileSync(path.join(__dirname,'../ui/index.html'),'utf8');
+const html=fs.readFileSync(path.join(__dirname,'../ui/panel.html'),'utf8');
 const script=fs.readFileSync(path.join(__dirname,'../ui/alpha.js'),'utf8');
 
 function element(){

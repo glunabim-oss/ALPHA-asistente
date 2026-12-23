@@ -396,7 +396,10 @@ class ClientTests(unittest.TestCase):
         """La ventana de aplicación toma el icono de la página."""
         for path, kind in (("/", "text/html"), ("/ui.css", "text/css"),
                            ("/alpha.js", "text/javascript"), ("/voice.js", "text/javascript"),
-                           ("/icono.svg", "image/svg+xml")):
+                           ("/icono.svg", "image/svg+xml"),
+                           # La cara nueva y el panel de antes, que ahora vive aparte.
+                           ("/panel", "text/html"), ("/cara.css", "text/css"),
+                           ("/puente.js", "text/javascript"), ("/rostro.jpg", "image/jpeg")):
             status, served, body = self.fetch(path)
             self.assertEqual((status, served), (200, kind), path)
             self.assertTrue(body)
