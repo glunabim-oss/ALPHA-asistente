@@ -2,7 +2,9 @@
 import os
 from pathlib import Path
 import re
+import json
 import subprocess
+import threading
 import time
 
 from .contracts import Problem
@@ -10,6 +12,8 @@ from .contracts import Problem
 ROOT = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".local/share"))) / "GELA" / "ALPHA"
 PYVOICE = ROOT / "voz" / "Scripts" / "python.exe"
 WORKER = Path(__file__).with_name("audio.py")
+TALKER = Path(__file__).with_name("speak.py")
+SPEAK_READY = ROOT / "voz-natural" / "listo"   # Lo deja el instalador.
 FAILURES = {
     "IMPORT": "No se pudieron cargar las bibliotecas de voz. Revisa el entorno de ACTIVAR_AUDIO.cmd.",
     "MODEL": "Whisper no pudo abrir el modelo local. Comprueba que terminó ACTIVAR_AUDIO.cmd.",
@@ -207,3 +211,142 @@ def _run(data: bytes, mode: str) -> str:
     if not words:
         raise Problem("No se detectó voz. Revisa el micrófono.", "VOICE_NO_SPEECH", 422)
     return words
+
+
+# ───────── La voz que habla ─────────
+#
+# A diferencia de Whisper, este proceso VIVE. Cargar el modelo tarda segundos
+# y ALPHA habla muchas veces por minuto: arrancarlo en cada frase seria pagar
+# esa carga entera cada vez. Asi que se arranca una vez y se vigila.
+
+TALK = {"process": None, "where": "", "why": ""}
+WAIT = 90          # Lo que se le da para cargar el modelo.
+PHRASE = 60        # Lo que se le da por frase.
+
+
+def speak_ready():
+    """Si la voz natural esta instalada. Sin ella ALPHA usa la del navegador."""
+    return PYVOICE.is_file() and SPEAK_READY.is_file()
+
+
+def speak_state():
+    alive = TALK["process"] is not None and TALK["process"].poll() is None
+    return {"installed": speak_ready(), "alive": alive,
+            "where": TALK["where"], "why": TALK["why"]}
+
+
+def start_speaking():
+    """Arranca la voz si no esta en pie. Devuelve si quedo lista."""
+    if TALK["process"] is not None and TALK["process"].poll() is None:
+        return True
+    if not speak_ready():
+        TALK["why"] = "La voz natural no esta instalada."
+        return False
+    TALK.update(process=None, where="", why="")
+    try:
+        process = subprocess.Popen(
+            [str(PYVOICE), "-I", str(TALKER)],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, encoding="utf-8", bufsize=1,
+            # El motor pinta una barra de progreso por stderr en cada frase. Sin
+            # esto son miles de bytes que nadie lee: la tuberia se llena y el
+            # proceso se queda bloqueado escribiendo, mudo para siempre.
+            env=dict(os.environ, TQDM_DISABLE="1"),
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError as exc:
+        TALK["why"] = f"No arranca el motor de voz ({type(exc).__name__})."
+        return False
+    # Esperar a que diga que esta listo, leyendo sus avisos de arranque.
+    began = time.monotonic()
+    while time.monotonic() - began < WAIT:
+        if process.poll() is not None:
+            TALK["why"] = _read_why(process)
+            return False
+        line = process.stderr.readline()
+        if not line:
+            # Se acabo lo que tenia que decir y no dijo que estuviera listo.
+            # Seguir leyendo seria dar vueltas en vacio hasta agotar la espera,
+            # con el procesador al maximo. Se corta aqui.
+            break
+        if line.startswith("ALPHA_SPEAK_READY"):
+            TALK.update(process=process, where=line.split()[-1], why="")
+            _drain(process)
+            return True
+        if line.startswith("ALPHA_WHY"):
+            TALK["why"] = line[len("ALPHA_WHY"):].strip()[:200]
+    process.kill()
+    if not TALK["why"]:
+        TALK["why"] = "El motor de voz ha tardado demasiado en cargar."
+    return False
+
+
+def _drain(process):
+    """Vaciar stderr sin parar, para que el motor nunca se bloquee escribiendo.
+
+    Apagar la barra de progreso ya quita casi todo, pero el motor tambien suelta
+    avisos propios. Si alguno vuelve a llenar la tuberia, ALPHA se queda mudo sin
+    decir por que. Asi que se lee siempre, y de paso se guarda el ultimo motivo.
+    """
+    def read():
+        for line in process.stderr:
+            if line.startswith("ALPHA_WHY"):
+                TALK["why"] = line[len("ALPHA_WHY"):].strip()[:200]
+    thread = threading.Thread(target=read, daemon=True, name="alpha-voz-stderr")
+    thread.start()
+    TALK["drain"] = thread
+    return thread
+
+
+def _read_why(process):
+    rest = (process.stderr.read() or "")
+    for line in rest.splitlines():
+        if line.startswith("ALPHA_WHY"):
+            return line[len("ALPHA_WHY"):].strip()[:200]
+    return "El motor de voz se ha cerrado al arrancar."
+
+
+def say(text):
+    """El audio de una frase. Devuelve {"wav", "seconds", "where"} o None.
+
+    None quiere decir "usa la voz del navegador": nunca se queda muda.
+    """
+    text = " ".join(str(text or "").split())[:600]
+    if not text or not start_speaking():
+        return None
+    process = TALK["process"]
+    try:
+        process.stdin.write(json.dumps({"text": text}) + "\n")
+        process.stdin.flush()
+        said = process.stdout.readline()
+    except (OSError, ValueError):
+        TALK.update(process=None, why="El motor de voz se ha caido.")
+        return None
+    if not said:
+        TALK.update(process=None, why="El motor de voz ha dejado de contestar.")
+        return None
+    try:
+        answer = json.loads(said)
+    except ValueError:
+        return None
+    if not answer.get("ok"):
+        TALK["why"] = "Esa frase no ha salido (" + str(answer.get("why", "?")) + ")."
+        return None
+    return {"wav": answer["wav"], "seconds": answer.get("seconds", 0),
+            "where": TALK["where"]}
+
+
+def stop_speaking():
+    """Al cerrar ALPHA. Un proceso que vive hay que enterrarlo."""
+    process = TALK["process"]
+    TALK.update(process=None)
+    if process is None or process.poll() is not None:
+        return False
+    try:
+        process.stdin.close()
+    except OSError:
+        pass
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+    return True
