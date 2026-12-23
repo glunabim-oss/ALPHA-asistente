@@ -41,17 +41,25 @@ if errorlevel 1 (
 )
 set /p VERSIONES=<"%APUNTE%"
 del "%APUNTE%" >nul 2>&1
-for /f "tokens=1,2" %%a in ("!VERSIONES!") do (
+for /f "tokens=1,2,3" %%a in ("!VERSIONES!") do (
   set "TORCH=%%a"
   set "AUDIO=%%b"
+  set "SABOR=%%c"
 )
-echo   PyTorch !TORCH! es el que pide el motor.
+echo   PyTorch !TORCH! es el que pide el motor, y el puesto es de !SABOR!.
+if not "!SABOR!"=="cpu" (
+  echo   Ya es el de la grafica. No hay nada que cambiar.
+  goto :modelo
+)
+rem  Se pide la version CON la marca (torch==2.6.0+cu126). Pedir "torch==2.6.0"
+rem  a secas no sirve: pip mira solo el numero, ve que ya hay un 2.6.0 puesto,
+rem  dice "already satisfied" y deja el de procesador. Pasaba en MOONBIM.
 rem  cu128 y posteriores no traen las versiones que fija el motor hoy, asi que
 rem  se prueban de la mas nueva a la mas vieja y se queda la primera que exista.
 for %%I in (cu126 cu124 cu118) do (
   if not defined PUESTO (
     echo   Probando el indice %%I...
-    "%PY%" -m pip install --index-url https://download.pytorch.org/whl/%%I torch==!TORCH! torchaudio==!AUDIO!
+    "%PY%" -m pip install --index-url https://download.pytorch.org/whl/%%I torch==!TORCH!+%%I torchaudio==!AUDIO!+%%I
     if not errorlevel 1 set "PUESTO=%%I"
   )
 )

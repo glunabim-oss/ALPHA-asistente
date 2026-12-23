@@ -3,6 +3,10 @@ __pycache__/
 *.sqlite*
 .venv/
 *.wav
+# La voz de ALPHA no es una grabacion tuya: es parte del programa, y sin
+# ella el motor de voz no arranca. La regla de arriba la dejo fuera del
+# ZIP sin que nada lo dijera, y la instalacion fallaba al final de 9 GB.
+!motor/voz-alpha.wav
 *.m4a
 *.mp3
 *.webm

@@ -156,3 +156,39 @@ voz va por el procesador.
 Al final el instalador **mira dónde habló de verdad** (`ALPHA_SPEAK_OK cuda`) y
 te lo dice. Que una voz se instale en el procesador sin avisar es el mismo
 fallo que tuvimos con Whisper.
+
+
+## Dos fallos que solo aparecieron instalando en Windows
+
+### La voz no viajaba con el programa
+
+`motor/voz-alpha.wav` **es** la voz de ALPHA: el audio del que el motor copia
+timbre y manera de hablar. Sin él no arranca.
+
+`.gitignore` tenía `*.wav`, puesto para que las grabaciones de nadie acaben en
+el repositorio. Esa regla se llevó por delante el único WAV que es el programa.
+
+Aquí todo pasaba, porque el archivo existe en la máquina donde se escribe. En
+el ZIP no estaba, y la instalación fallaba **al final, tras nueve gigas**:
+
+```
+FileNotFoundError: ...\motor\voz-alpha.wav
+```
+
+`tests/test_shipped.py` lo vigila ahora, y no solo para la voz: cualquier dato
+que el código abra por su nombre tiene que estar versionado.
+
+### pip decía «already satisfied» y dejaba el de procesador
+
+El paso 2 pedía `torch==2.6.0` al índice de CUDA. pip **mira solo el número**:
+con un 2.6.0 de procesador ya puesto le parece satisfecho y no cambia nada. El
+registro lo decía sin lugar a dudas:
+
+```
+Requirement already satisfied: torch==2.6.0 ...
+ALPHA_SPEAK_READY cpu
+```
+
+Se pide la versión **con la marca de la compilación**, `torch==2.6.0+cu126`,
+que para pip sí es otra versión. Y si lo que hay ya es de CUDA, el paso se
+salta en vez de rehacerlo.
