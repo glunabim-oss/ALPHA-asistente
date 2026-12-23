@@ -218,6 +218,21 @@ class FallbackReasonTests(unittest.TestCase):
         self.addCleanup(ready.stop)
         ready.start()
 
+    def test_the_message_matters_more_than_the_type(self):
+        """«RuntimeError» puede ser una DLL que falta, memoria que no alcanza
+        o una tarjeta que no sirve. Sin el mensaje no se distinguen."""
+        said = voice.explain(SimpleNamespace(returncode=1, stdout=b"", stderr=(
+            b"ALPHA_STEP IMPORT\nALPHA_CUDA_DIRS 3\nALPHA_STEP INFER\n"
+            b"ALPHA_STEP INFER RuntimeError\nALPHA_WHY Library cudnn_ops64_9.dll is not found.\n")))
+        self.assertEqual(said, "[VOICE_INFER] Library cudnn_ops64_9.dll is not found. "
+                               "(carpetas de CUDA encontradas: 3)")
+
+    def test_without_a_message_it_falls_back_to_what_the_stage_means(self):
+        said = voice.explain(SimpleNamespace(returncode=1, stdout=b"", stderr=(
+            b"ALPHA_STEP IMPORT\nALPHA_CUDA_DIRS 0\nALPHA_STEP MODEL ImportError\n")))
+        self.assertIn("carpetas de CUDA encontradas: 0", said)
+        self.assertIn("VOICE_MODEL", said)
+
     def test_the_reason_survives_the_fallback(self):
         bad = SimpleNamespace(returncode=1, stdout=b"", stderr=(
             b"ALPHA_STEP IMPORT\nALPHA_CUDA_DIRS 0\nALPHA_STEP MODEL RuntimeError\n"

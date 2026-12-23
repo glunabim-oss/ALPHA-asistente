@@ -44,14 +44,22 @@ def fallback_reason():
 
 
 def explain(result):
-    """La ultima etapa del proceso y lo que dijo, para un humano."""
+    """La etapa en que murio, lo que dijo, y cuantas carpetas de CUDA habia.
+
+    Ese ultimo numero separa dos causas que se parecen: que las bibliotecas no
+    esten donde se buscan, y que esten pero no carguen.
+    """
     problem = worker_failure(result)
-    tail = [line for line in result.stderr.decode("utf-8", "replace").splitlines()
-            if line.strip() and not line.startswith(("ALPHA_STEP", "ALPHA_CUDA_DIRS"))]
-    dirs = [line for line in result.stderr.decode("utf-8", "replace").splitlines()
-            if line.startswith("ALPHA_CUDA_DIRS")]
-    found = dirs[-1].split()[-1] if dirs else "?"
-    return f"[{problem.code}] {tail[-1].strip() if tail else problem.args[0]} " \
+    said = picked = None
+    found = "?"
+    for line in result.stderr.decode("utf-8", "replace").splitlines():
+        if line.startswith("ALPHA_WHY"):
+            said = line[len("ALPHA_WHY"):].strip()
+        elif line.startswith("ALPHA_CUDA_DIRS"):
+            found = line.split()[-1]
+        elif line.strip() and not line.startswith("ALPHA_STEP"):
+            picked = line.strip()
+    return f"[{problem.code}] {said or picked or problem.args[0]} " \
            f"(carpetas de CUDA encontradas: {found})"
 
 

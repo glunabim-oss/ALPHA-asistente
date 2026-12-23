@@ -56,9 +56,13 @@ def open_cuda_libraries():
             seen.add(key)
             try:
                 add(str(folder))
-                found.append(folder)
             except OSError:
-                pass
+                continue
+            # add_dll_directory solo lo ve quien carga con la busqueda
+            # extendida. ctranslate2 pide cuDNN ya empezada la transcripcion,
+            # y si lo hace con LoadLibrary a secas, mira el PATH.
+            os.environ["PATH"] = str(folder) + os.pathsep + os.environ.get("PATH", "")
+            found.append(folder)
     return found
 
 
@@ -131,6 +135,9 @@ def main():
         if setup:
             raise
         mark("MEMORY" if isinstance(exc, MemoryError) else stage, type(exc).__name__)
+        # El tipo solo no dice nada: «RuntimeError» puede ser una DLL que falta,
+        # memoria que no alcanza o una tarjeta que no sirve. El mensaje si.
+        print("ALPHA_WHY", " ".join(str(exc).split())[:400], file=sys.stderr, flush=True)
         return 1
 
 
