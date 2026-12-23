@@ -79,6 +79,15 @@ class WindowTests(unittest.TestCase):
         harness = Harness(Assistant(Projects(self.root), engines), Audit(self.root))
         job = threading.Thread(target=dictate, daemon=True)
         job.start()
+        # El orden importa, y addCleanup es al reves: lo ultimo apuntado corre
+        # primero. Asi que primero se suelta el hilo y DESPUES se le espera.
+        #
+        # Sin el join, el hilo seguia escribiendo en la carpeta temporal
+        # mientras esta se borraba: «OSError: Directory not empty». Aqui no
+        # pasaba nunca por azar de tiempos, y en el CI fallo a la primera. Lo
+        # registra `working_harness` y no cada prueba, para que ninguna que la
+        # use pueda olvidarselo.
+        self.addCleanup(job.join, 3)
         self.addCleanup(self.release.set)
         self.assertTrue(self.started.wait(3))
         return harness, job
