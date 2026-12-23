@@ -7,6 +7,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
+try {
 $raiz = [IO.Path]::GetFullPath($Carpeta)
 $programa = [IO.Path]::Combine($raiz, 'alpha.py')
 $icono = [IO.Path]::Combine($raiz, 'ui', 'icono.ico')
@@ -29,4 +30,11 @@ foreach ($destino in $destinos) {
     if (Test-Path -LiteralPath $icono) { $enlace.IconLocation = $icono }
     $enlace.Save()
     Write-Output "Acceso directo creado: $destino"
+}
+}
+catch {
+    # Con -File, un error sin capturar ya devuelve 1, pero el .cmd no debe
+    # depender de ese detalle para enterarse de que no se creo nada.
+    Write-Output $_.Exception.Message
+    exit 1
 }
