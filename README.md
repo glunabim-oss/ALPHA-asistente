@@ -24,6 +24,7 @@ En **Equipo** puedes probar Whisper sin activar el micrófono, verificar la caja
 | [Hoja de ruta](docs/ROADMAP.md) | Prioridades y criterios para pasar de una versión a la siguiente |
 | [Plan R00](docs/ALPHA_Plan_de_desarrollo_R00.pdf) | Alcance inicial, cronograma y supuestos originales |
 | [29 tareas originales](docs/ALPHA_Tareas_de_desarrollo_R00.md) | Identificadores A01 a A29 y horas de referencia |
+| [Conversación por voz](docs/CONVERSACION.md) | Hablar con ALPHA por turnos: qué hace, sus límites y qué falta medir |
 | [Aplicación de Windows](docs/APLICACION_WINDOWS.md) | Ventana propia, identidad, instalador y lo que falta |
 | [Forma de trabajo](docs/DESARROLLO.md) | Ramas, revisiones y empaquetado |
 | [Cambios por versión](CHANGELOG.md) | Qué recibió el usuario y qué falta validar |

@@ -15,6 +15,18 @@ SI YA TIENES ALPHA 0.1.0 O 0.1.1-rc1
 5. Si falla, conserva el código entre corchetes. En Equipo, pulsa Verificar
    bitácora para consultar la operación. No compartas el enlace de la consola.
 
+CONVERSAR CON ALPHA
+
+Pulsa Conversar una vez y habla. ALPHA espera a que termines la frase,
+la transcribe en este PC, responde y lee la respuesta en voz alta; luego
+vuelve a escucharte. No hay que pulsar nada entre frases. Pulsa Colgar
+para terminar: ahí se suelta el micrófono y se olvida la conversación.
+
+Necesita el reconocimiento de voz preparado en Equipo y una voz en
+español instalada en Windows. Lo que hablas no se guarda en el proyecto
+ni se ejecuta como orden, y la bitácora anota el turno pero no su texto.
+Para dejar un texto por escrito en el proyecto, usa Dictar y Enviar.
+
 ACCESO DIRECTO Y ARRANQUE SIN CONSOLA
 
 CREAR_ACCESO_DIRECTO.cmd deja ALPHA en el menú inicio, y en el escritorio

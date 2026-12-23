@@ -5,6 +5,7 @@ sessionStorage.setItem('alpha-key',secret);
 history.replaceState(null,'','/');
 let current=null, info=null, dirty=0, saved=0, writing=null, timer;
 let blocked=false, record=null, lastAnswer='', voice=null, activeURL='', lastCalc;
+let talking=null, mic=null, meter=null;
 let statusTimer;
 function notice(msg='',error=false,delay=6000){
   clearTimeout(statusTimer);
@@ -52,9 +53,11 @@ textFields.forEach(k=>$(k).oninput=edit);
 function busy(on,msg=''){
   blocked=on;
   for (let id of ['projects','create','clear','send','query','make','model','fileBtn','clearMeeting','pull','refresh',
-    'probeVoice','verifyAudit','addResult','export','mic','toText','quit','saveNotes','example','noteBtn'])$(id).disabled=on;
+    'probeVoice','verifyAudit','addResult','export','mic','talk','read','toText','quit','saveNotes','example','noteBtn'])$(id).disabled=on;
   for(let id of textFields)$(id).readOnly=on;
   $('mic').disabled=on && !record;
+  // Conversar debe seguir pulsable mientras se conversa: es el boton de colgar.
+  $('talk').disabled=on && !talking?.live;
   $('activity').hidden=!on;
   $('activity').textContent=msg;
   if(on)notice(msg,false,0);else notice();
@@ -284,7 +287,117 @@ $('read').onclick=()=>{
   u.onend=u.onerror=()=>{$('read').textContent='Leer respuesta'};
   $('read').textContent='Detener voz';speechSynthesis.speak(u);
 };
+const MIC_MESSAGES={
+  UnsupportedError:'Este navegador no permite grabar. Prueba con Edge. [MIC_UNSUPPORTED]',
+  NotAllowedError:'Permite el acceso al micrófono en Windows y en el navegador. [MIC_PERMISSION]',
+  NotFoundError:'No se encontró un micrófono activo. [MIC_MISSING]',
+  NotReadableError:'No se pudo abrir el micrófono. Revisa si otra aplicación lo está usando. [MIC_BUSY]',
+  OverconstrainedError:'El micrófono no admite la captura que pide ALPHA. [MIC_FORMAT]'
+};
+function micFailure(e){
+  return MIC_MESSAGES[e.name]||e.message||'No se pudo grabar en este navegador. Prueba con Edge. [MIC_START]';
+}
 function stampText(s){return s.replace(/^\[\d\d:\d\d:\d\d\]\s*/gm,'').replace(/\n/g,' ')}
+
+/* Conversacion por voz. El turno de palabra vive en talk.js; aqui estan el
+   microfono, la voz del sistema y la pantalla. Nada de esto se guarda. */
+const STATES={escuchando:'Te escucho…',transcribiendo:'Entendiendo lo que dijiste…',
+  pensando:'ALPHA está pensando…',hablando:'ALPHA responde…',reposo:''};
+function clock(){return new Date().toLocaleTimeString('es',{hour12:false})}
+function loudness(){
+  meter.analyser.getFloatTimeDomainData(meter.data);
+  let sum=0;
+  for(const x of meter.data)sum+=x*x;
+  return Math.sqrt(sum/meter.data.length);
+}
+async function openMic(){
+  if(!audioReady())throw Error('Falta preparar el reconocimiento de voz en Equipo. [VOICE_SETUP]');
+  voices();
+  if(!voice)throw Error('Instala una voz en español en Windows y abre ALPHA en Edge. [VOICE_MISSING]');
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder||!window.AudioContext)
+    throw Error('Este navegador no permite conversar. Prueba con Edge. [MIC_UNSUPPORTED]');
+  try{
+    mic=await navigator.mediaDevices.getUserMedia(
+      {audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});
+  }catch(e){throw Error(micFailure(e))}
+  const context=new AudioContext();
+  const analyser=context.createAnalyser();
+  analyser.fftSize=1024;
+  context.createMediaStreamSource(mic).connect(analyser);
+  meter={context,analyser,data:new Float32Array(analyser.fftSize)};
+}
+function recordPhrase(alive){
+  return new Promise((resolve,reject)=>{
+    let rec;
+    try{rec=new MediaRecorder(mic)}
+    catch(e){reject(Error('No se pudo grabar en este navegador. [MIC_RECORD]'));return}
+    const chunks=[], feed=AlphaTalk.phrase();
+    let said=false, closing=false;
+    const stop=()=>{closing=true;clearInterval(watch);if(rec.state==='recording')rec.stop();else resolve(null)};
+    const watch=setInterval(()=>{
+      if(closing)return;
+      if(!alive()){stop();return}
+      const verdict=feed(loudness(),performance.now());
+      if(verdict==='frase'){said=true;stop()}
+      else if(verdict==='nada')stop();
+    },100);
+    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    rec.onerror=()=>{clearInterval(watch);closing=true;
+      reject(Error('El navegador interrumpió la grabación. Revisa el micrófono. [MIC_RECORD]'))};
+    rec.onstop=async()=>{
+      clearInterval(watch);
+      if(!said||!alive()){resolve(null);return}
+      const clip=new Blob(chunks,{type:rec.mimeType});
+      resolve(clip.size?await AlphaVoice.prepare(clip):null);
+    };
+    rec.start();
+  });
+}
+function speak(text){
+  return new Promise(resolve=>{
+    if(!voice||!window.speechSynthesis){resolve();return}
+    const u=new SpeechSynthesisUtterance(text.slice(0,3000));
+    u.voice=voice;u.lang=voice.lang;
+    // Edge a veces no avisa del final con textos largos: el turno no puede quedarse colgado.
+    const rescue=setTimeout(done,Math.min(90000,5000+120*text.length));
+    function done(){clearTimeout(rescue);resolve()}
+    u.onend=u.onerror=done;
+    speechSynthesis.speak(u);
+  });
+}
+function releaseMic(){
+  window.speechSynthesis?.cancel();
+  mic?.getTracks().forEach(t=>t.stop());
+  meter?.context.close().catch(()=>{});
+  mic=null;meter=null;
+}
+$('talk').onclick=async()=>{
+  if(talking?.live){await talking.stop();busy(false);return}
+  if(blocked)return;
+  await flush().catch(()=>{});
+  talking=AlphaTalk.conversation({
+    open:openMic,
+    record:recordPhrase,
+    say:speak,
+    hush:releaseMic,
+    api,
+    model:()=>$('model').value,
+    state:name=>{
+      if(!blocked)return;
+      $('activity').textContent=STATES[name]||'';
+      notice(STATES[name]||'',false,0);
+    },
+    heard:text=>message('Tú',text,clock()),
+    answer:text=>message('ALPHA',text,clock()),
+    fail:e=>{busy(false);failure(e);$('talk').textContent='Conversar'}
+  });
+  busy(true,'Preparando el micrófono…');
+  $('talk').textContent='Colgar';
+  $('talk').disabled=false;
+  await talking.start();
+  $('talk').textContent='Conversar';
+  if(blocked)busy(false);
+};
 $('mic').onclick=async()=>{
   if(record){if(record.state==='recording')record.stop();return}
   if(!audioReady()||blocked)return;
@@ -331,13 +444,7 @@ $('mic').onclick=async()=>{
     busy(true,'Grabando hasta 60 s · Pulsa Detener para transcribir.');
   }catch(e){
     reset();
-    const messages={
-      UnsupportedError:'Este navegador no permite grabar. Prueba con Edge. [MIC_UNSUPPORTED]',
-      NotAllowedError:'Permite el acceso al micrófono en Windows y en el navegador. [MIC_PERMISSION]',
-      NotFoundError:'No se encontró un micrófono activo. [MIC_MISSING]',
-      NotReadableError:'No se pudo abrir el micrófono. Revisa si otra aplicación lo está usando. [MIC_BUSY]'
-    };
-    notice(messages[e.name]||'No se pudo grabar en este navegador. Prueba con Edge. [MIC_START]',true,0);
+    notice(micFailure(e),true,0);
   }
 };
 $('fileBtn').onclick=()=>$('file').click();

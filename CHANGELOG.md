@@ -2,6 +2,8 @@
 
 ## En preparación
 
+- Conversación por voz: Conversar escucha, transcribe, responde y lee la respuesta en voz alta por turnos, sin pulsar nada entre frases. El contexto vive en memoria y se pierde al colgar; lo hablado no se ejecuta como orden ni se guarda en el proyecto, y la bitácora registra los turnos sin su texto.
+
 Organización del repositorio, archivo del prototipo inicial en C#, plan, criterios de validación y plantillas de seguimiento.
 
 Correcciones propuestas sobre 0.1.1-rc2, aún sin número de versión propio:

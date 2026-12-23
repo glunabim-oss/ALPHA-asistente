@@ -9,6 +9,7 @@ from typing import Callable
 
 from .audit import Audit, AuditError
 from .contracts import Problem
+from .conversation import Conversation
 from .ducts import velocity
 from .services import Assistant
 
@@ -48,7 +49,7 @@ class Tool:
         return data
 
 
-def registry(app: Assistant, audit: Audit):
+def registry(app: Assistant, audit: Audit, talk: Conversation):
     """La lista es cerrada. No se resuelven rutas ni funciones a partir del texto recibido."""
     pid = (("id", int),)
     model = (("model", str),)
@@ -72,6 +73,11 @@ def registry(app: Assistant, audit: Audit):
                       heavy=True, binary=True, limit=128 * MIB),
         "dictate": Tool((), lambda data, _: {"text": engines.transcribe(data, dictate=True)},
                         heavy=True, binary=True, limit=8 * MIB),
+        # La voz no pasa por el intérprete de órdenes ni toca los proyectos.
+        "converse": Tool((("session", str), ("model", str), ("heard", str)),
+                         lambda d, _: talk.speak(d), heavy=True),
+        # Colgar nunca es una tarea pesada: debe funcionar con un turno en vuelo.
+        "hush": Tool((("session", str),), lambda d, _: talk.stop(d["session"])),
         "quit": Tool((), lambda d, _: {"done": True}),
     }
     return MappingProxyType(tools)
@@ -80,7 +86,8 @@ def registry(app: Assistant, audit: Audit):
 class Harness:
     def __init__(self, app: Assistant, audit: Audit):
         self.audit = audit
-        self.tools = registry(app, audit)
+        self.talk = Conversation(app.engines.complete)
+        self.tools = registry(app, audit, self.talk)
         self._lock = threading.Lock()
         self._heavy = False
         self._active = 0

@@ -41,6 +41,10 @@ class ClientTests(unittest.TestCase):
         def complete(model, system, prompt, *args):
             if model == "error":
                 raise RuntimeError("RUTA_PRIVADA")
+            if model == "wait":
+                self.started.set()
+                if not self.release.wait(5):
+                    raise RuntimeError()
             return "/nota RESPUESTA_PRIVADA", 0.1
 
         engines = Engines(lambda: {"online": False}, lambda name: {"ready": True},
@@ -83,6 +87,33 @@ class ClientTests(unittest.TestCase):
             client.request("GET", path)
             reply = client.getresponse()
             return reply.status, reply.headers.get_content_type(), reply.read()
+
+    def test_a_voice_turn_never_runs_a_command_nor_touches_the_project(self):
+        """Lo dicho se responde; no se ejecuta ni se guarda en el proyecto."""
+        said = {"session": "", "model": "qwen", "heard": "/ducto 1395 300 300"}
+        answer = self.request("converse", said)[1]
+        self.assertEqual(answer["turn"], 1)
+        self.assertTrue(answer["session"])
+        self.assertEqual(answer["answer"], "/nota RESPUESTA_PRIVADA")
+        project = self.request("open", {"id": 1})[1]
+        self.assertEqual(project["history"], [])
+        self.assertEqual(project["project"]["notes"], "")
+
+    def test_hanging_up_works_while_alpha_is_thinking(self):
+        """Colgar no es tarea pesada: debe entrar con un turno en vuelo."""
+        session = self.server.harness.talk.start()
+        said = {"session": session, "model": "wait", "heard": "¿Me oyes?"}
+        turn = []
+        thread = threading.Thread(target=lambda: turn.append(self.request("converse", said)))
+        thread.start()
+        self.addCleanup(self.release.set)
+        self.assertTrue(self.started.wait(5))
+        self.assertEqual(self.request("hush", {"session": session})[1], {"done": True, "ended": True})
+        self.release.set()
+        thread.join(8)
+        status, body, _ = turn[0]
+        self.assertEqual(status, 409)
+        self.assertEqual(body["code"], "VOICE_STALE")
 
     def test_the_window_receives_its_icon_with_the_interface(self):
         """La ventana de aplicación toma el icono de la página."""
