@@ -486,6 +486,12 @@ def say(text):
     if not text or not start_speaking():
         return None
     process = TALK["process"]
+    # Sin reloj, una frase que no vuelve cuelga el turno para siempre: readline
+    # espera sin limite. En el procesador una frase tarda decenas de segundos,
+    # asi que PHRASE no es una formalidad. Estaba declarado y sin usar.
+    alarm = threading.Timer(PHRASE, process.kill)
+    alarm.daemon = True
+    alarm.start()
     try:
         process.stdin.write(json.dumps({"text": text}) + "\n")
         process.stdin.flush()
@@ -493,8 +499,14 @@ def say(text):
     except (OSError, ValueError):
         TALK.update(process=None, why="El motor de voz se ha caido.")
         return None
+    finally:
+        alarm.cancel()
     if not said:
-        TALK.update(process=None, why="El motor de voz ha dejado de contestar.")
+        TALK.update(process=None,
+                    why=("El motor de voz ha tardado mas de " + str(PHRASE)
+                         + " segundos en decir una frase."
+                         if TALK["where"] == "cpu" else
+                         "El motor de voz ha dejado de contestar."))
         return None
     try:
         answer = json.loads(said)

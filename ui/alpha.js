@@ -1308,12 +1308,35 @@ function startRinging(every=RING_EVERY){
   ringing=setInterval(ring,every);
   return ringing;
 }
+// Un fallo NO condena la sesión a Helena. Antes `natural=false` era para
+// siempre: si la primera frase fallaba —el motor cargándose, una frase lenta—
+// ALPHA se quedaba con la voz de Windows hasta cerrar, sin decir nada. Ahora
+// solo se rinde si el servidor dice que no está instalada, y el motivo se
+// cuenta una vez.
+let naturalTold=false;
+async function whyBrowserVoice(){
+  if(naturalTold)return;
+  naturalTold=true;
+  try{
+    const out=await api('voice_state',{});
+    if(!out.installed)
+      notice('Hablo con la voz de Windows: la natural no está instalada. '
+            +'Ejecuta ACTIVAR_VOZ_NATURAL.cmd.',true);
+    else if(out.why)notice('Hablo con la voz de Windows: '+out.why,true);
+  }catch(e){}
+}
 async function alphaVoice(text){
   if(natural===false)return null;
   let got;
   try{got=await api('say',{text:text.slice(0,600)})}
-  catch(e){natural=false;return null}
-  if(!(got instanceof Blob)){natural=false;return null}
+  catch(e){whyBrowserVoice();return null}
+  if(!(got instanceof Blob)){
+    // Sin audio: puede ser que no esté instalada (y entonces no se insiste) o
+    // que esta frase no haya salido (y la siguiente sí puede).
+    try{natural=(await api('voice_state',{})).installed?null:false}catch(e){}
+    whyBrowserVoice();
+    return null;
+  }
   natural=true;
   return got;
 }

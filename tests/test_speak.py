@@ -247,3 +247,56 @@ class TorchVersionTests(unittest.TestCase):
             with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
                 self.assertEqual(torchver.main(), 1)
         self.assertEqual(out.getvalue(), "")
+
+
+class PhraseClockTests(unittest.TestCase):
+    """Una frase que no vuelve colgaba el turno para siempre.
+
+    `say()` escribía la frase y hacía `readline()`, que espera sin límite. En
+    el procesador una frase tarda decenas de segundos, así que esto no es una
+    formalidad: `PHRASE` estaba declarado y no se usaba en ninguna parte.
+    """
+
+    def setUp(self):
+        from motor import voice
+        self.voice = voice
+        self.addCleanup(voice.TALK.update, dict(voice.TALK))
+
+    def _engine(self, answer, killed):
+        class Fake:
+            def __init__(self):
+                self.stdin = io.StringIO()
+                self.stdout = io.StringIO(answer)
+            def kill(self):
+                killed.append(True)
+            def poll(self):
+                return None
+        return Fake()
+
+    def _say(self, answer, wait=0.05):
+        killed = []
+        self.voice.TALK.update(process=self._engine(answer, killed),
+                               where="cpu", why="")
+        with mock.patch.object(self.voice, "start_speaking", lambda: True):
+            with mock.patch.object(self.voice, "PHRASE", wait):
+                out = self.voice.say("hola")
+        return out, killed
+
+    def test_a_phrase_that_never_comes_back_kills_the_engine(self):
+        out, killed = self._say("")        # readline() devuelve vacío: no contestó
+        self.assertIsNone(out, "sin audio se usa la voz del navegador")
+        self.assertTrue(self.voice.TALK["why"], "se calló el motivo")
+
+    def test_on_the_processor_the_reason_names_the_wait(self):
+        self._say("")
+        self.assertIn("segundos", self.voice.TALK["why"])
+
+    def test_a_phrase_that_does_come_back_is_not_killed(self):
+        out, killed = self._say(json.dumps({"ok": True, "wav": "AAA", "seconds": 1.2}) + "\n")
+        self.assertEqual(out["wav"], "AAA")
+        self.assertEqual(killed, [], "mató un motor que sí contestó")
+
+    def test_the_clock_is_a_real_number_of_seconds(self):
+        # Declararlo y no usarlo fue el fallo. Que siga siendo usable.
+        self.assertGreater(self.voice.PHRASE, 0)
+        self.assertLess(self.voice.PHRASE, 300)

@@ -192,3 +192,43 @@ ALPHA_SPEAK_READY cpu
 Se pide la versión **con la marca de la compilación**, `torch==2.6.0+cu126`,
 que para pip sí es otra versión. Y si lo que hay ya es de CUDA, el paso se
 salta en vez de rehacerlo.
+
+
+## «Instalé la voz y se sigue oyendo la antigua»
+
+Tres cosas lo causaban, y las tres eran mías.
+
+### Un fallo condenaba la sesión entera
+
+La ventana guardaba `natural = false` en cuanto una llamada fallaba, **y no lo
+volvía a intentar nunca**. Si la primera frase fallaba —el motor cargándose, la
+tarjeta llena, una frase lenta— ALPHA se quedaba con la voz de Windows **hasta
+cerrarlo**, aunque la natural funcionara perfectamente a partir del segundo
+intento.
+
+Ahora solo se rinde si el servidor dice que **no está instalada**. Si está
+instalada y una frase no sale, la siguiente se vuelve a intentar.
+
+### El repliegue era mudo
+
+Caía en Helena sin decir nada. Ahora lo dice una vez, con el motivo:
+
+> Hablo con la voz de Windows: Esa frase no ha salido (OutOfMemory).
+
+O, si no está instalada, con lo que hay que ejecutar.
+
+### Una frase sin respuesta colgaba el turno
+
+`say()` escribía la frase y hacía `readline()`, **que espera sin límite**.
+`PHRASE = 60` estaba declarado y no se usaba en ninguna parte. En el procesador
+una frase tarda decenas de segundos, así que eso no es una formalidad.
+
+## Si te sigue sonando Helena
+
+En **Equipo**:
+
+1. **La voz de ALPHA → Comprobar.** Dice si está instalada y, si no, qué
+   ejecutar.
+2. **Quién ocupa la gráfica.** La voz pide unos 3,5 GB. Si están ocupados,
+   pulsa **Soltar la gráfica** y prueba otra vez.
+3. Y mira lo que diga el aviso al hablar: ahora lleva el motivo.

@@ -11,9 +11,11 @@ const vm=require('node:vm');
 // Se carga solo el trozo de alpha.js que habla, con su estado.
 function load(api,{voice=null,blobIsAudio=true}={}){
   const src=fs.readFileSync(path.join(__dirname,'../ui/alpha.js'),'utf8');
-  const pieces=['async function alphaVoice','function playBlob','async function speak',
+  const pieces=['async function whyBrowserVoice','async function alphaVoice',
+                'function playBlob','async function speak',
                 'function browserVoice','function silence'];
-  let code='let natural=null, spoken=null, cutting=false;\n';
+  let code='let natural=null, spoken=null, cutting=false, naturalTold=false;\n'
+          +'const notices=[]; function notice(t){notices.push(t)}\n';
   for(const head of pieces){
     const from=src.indexOf(head);
     assert.notEqual(from,-1,'falta '+head);
@@ -43,7 +45,7 @@ function load(api,{voice=null,blobIsAudio=true}={}){
   box.globalThis=box;
   Object.assign(box,{played,spokenText});
   return vm.runInNewContext(
-    code+'\n({speak,silence,state:()=>({natural,spoken}),played,spokenText})',box);
+    code+'\n({speak,silence,state:()=>({natural,spoken}),played,spokenText,notices})',box);
 }
 
 test('Con voz natural suena el audio de ALPHA, no el del navegador',async()=>{
@@ -64,13 +66,42 @@ test('Si ALPHA contesta que no hay voz natural, habla el navegador',async()=>{
   assert.deepEqual(alpha.spokenText,['Hola.']);
 });
 
-test('Si la llamada falla, habla el navegador y no se reintenta',async()=>{
+test('Si la voz NO está instalada, deja de pedirla',async()=>{
   let veces=0;
-  const alpha=load(async()=>{veces++;throw Error('sin conexión')},{voice:{lang:'es-ES'}});
+  const alpha=load(async(ruta)=>{
+    if(ruta==='voice_state')return {installed:false,why:''};
+    veces++;return {natural:false,why:'no instalada'};
+  },{voice:{lang:'es-ES'}});
   await alpha.speak('Una.');
   await alpha.speak('Dos.');
-  assert.equal(veces,1,'una vez que falla, no se vuelve a pedir');
+  assert.equal(veces,1,'si no está instalada, insistir no sirve de nada');
   assert.deepEqual(alpha.spokenText,['Una.','Dos.']);
+});
+
+test('Instalada pero con una frase fallida, la siguiente se reintenta',async()=>{
+  // Este era el fallo: natural=false era para siempre, así que una primera
+  // frase fallida dejaba a ALPHA con la voz de Windows hasta cerrarla.
+  let veces=0;
+  const alpha=load(async(ruta)=>{
+    if(ruta==='voice_state')return {installed:true,why:'Esa frase no ha salido.'};
+    veces++;
+    return veces===1?{natural:false,why:'Esa frase no ha salido.'}:new Blob(['wav']);
+  },{voice:{lang:'es-ES'}});
+  await alpha.speak('Una.');
+  await alpha.speak('Dos.');
+  assert.equal(veces,2,'estando instalada, la siguiente frase se vuelve a pedir');
+  assert.deepEqual(alpha.spokenText,['Una.'],'la segunda sonó con la voz natural');
+  assert.equal(alpha.played.length,1);
+});
+
+test('El repliegue dice por qué, una sola vez',async()=>{
+  const alpha=load(async(ruta)=>ruta==='voice_state'
+    ?{installed:false,why:''}:{natural:false,why:'no instalada'},
+    {voice:{lang:'es-ES'}});
+  await alpha.speak('Una.');
+  await alpha.speak('Dos.');
+  assert.equal(alpha.notices.length,1,'repetirlo en cada frase sería ruido');
+  assert.match(alpha.notices[0],/ACTIVAR_VOZ_NATURAL/);
 });
 
 test('Sin voz natural y sin voz del navegador, no se queda colgada',async()=>{
