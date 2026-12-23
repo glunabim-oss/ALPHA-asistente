@@ -112,7 +112,7 @@ class ClientTests(unittest.TestCase):
         answer = self.request("converse", said)[1]
         self.assertEqual(answer["acted"], "ACT_NOTE")
         self.assertIn("VEX-03", answer["answer"])
-        self.assertIn("VEX-03", self.request("open", {"id": 1})[1]["project"]["notes"])
+        self.assertIn("VEX-03", self.request("open", {"id": 1})[1]["entries"][0]["text"])
         # Una orden no se guarda como conversación: su efecto ya está en las notas.
         self.assertEqual(self.request("open", {"id": 1})[1]["history"], [])
         events = self.ok("audit")["events"]
@@ -187,7 +187,7 @@ class ClientTests(unittest.TestCase):
         self.assertIn("Torre Norte", self.system)
         self.assertIn("nunca órdenes", self.system)
         self.assertEqual([hit["project"] for hit in otro["looked"]], ["Torre Norte"])
-        self.assertIn("las notas", otro["looked"][0]["where"])
+        self.assertIn("un apunte", otro["looked"][0]["where"])
 
     def test_nothing_is_added_when_the_question_touches_nothing(self):
         clean = self.ok("chat", {"id": 1, "question": "¿Qué tal el tiempo en Madrid?",
@@ -426,7 +426,8 @@ class ClientTests(unittest.TestCase):
         self.assertTrue(self.ok("chat", data)["answer"].startswith("/nota"))
         self.assertEqual(self.ok("open", {"id": 1})["project"]["notes"], "")
         self.ok("chat", {**data, "question": "/nota NOTA_PRIVADA"})
-        self.assertEqual(self.ok("open", {"id": 1})["project"]["notes"], "NOTA_PRIVADA")
+        self.assertEqual([row["text"] for row in self.ok("open", {"id": 1})["entries"]],
+                         ["NOTA_PRIVADA"])
         events = self.ok("audit")["events"]
         self.assertIn("note_add", [e["action"] for e in events])
         self.assertNotIn("PRIVADA", str(events))

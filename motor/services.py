@@ -72,7 +72,12 @@ class Assistant:
         for project in self.projects.everything():
             lines += [f"## {project['name']}", ""]
             if project["notes"].strip():
-                lines += ["### Notas", "", project["notes"].rstrip(), ""]
+                lines += ["### Notas del proyecto", "", project["notes"].rstrip(), ""]
+            if project["entries"]:
+                lines += ["### Apuntes", ""]
+                for row in project["entries"]:
+                    lines.append(f"- {row['stamp'][:10]} · {row['text']}")
+                lines.append("")
             if project["pending"]:
                 lines += ["### Lo que queda por hacer", ""]
                 for row in project["pending"]:
@@ -109,7 +114,11 @@ class Assistant:
         elapsed = 0
         looked = []
         if cmd == "/notas":
-            ans = p["notes"] or "Este proyecto todavía no tiene notas."
+            entries = workspace["entries"]
+            ans = "\n".join(f"[{row['day']}]  {row['text']}" for row in entries)
+            if p["notes"].strip():
+                ans += ("\n\n" if ans else "") + "NOTAS DEL PROYECTO\n" + p["notes"]
+            ans = ans or "Este proyecto todavía no tiene apuntes ni notas."
         elif cmd == "/ayuda":
             ans = ("/notas   ·   Ver memoria del proyecto\n"
                    "/nota Revisar VEX-03   ·   Agregar una nota\n"
@@ -152,7 +161,7 @@ class Assistant:
         elif cmd == "/nota":
             if not args.strip():
                 raise Problem("Indica qué debo guardar después de /nota.")
-            ans = "Nota guardada en " + p["name"] + "."
+            ans = "Apuntado en " + p["name"] + "."
         elif cmd.startswith("/"):
             raise Problem("Comando desconocido. Escribe /ayuda.")
         else:

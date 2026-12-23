@@ -44,6 +44,11 @@ Hablando también puedes pedirle cosas, no solo conversar:
   "en qué proyecto estoy" / "abre el proyecto Torre Norte"
   "repite eso"  ·  "qué puedes hacer"
 
+Lo que apuntas con "apunta que..." o /nota va a la lista de Apuntes, en
+Memoria, cada uno con su dia y se quita por separado. La caja de "Notas
+y criterios" sigue siendo tuya para escribir a mano: apuntar ya no la
+toca. Lo que ya tengas escrito ahi se queda donde esta.
+
 En Memoria, "Buscar en todo" busca en notas, actas, reuniones,
 documentos, pendientes y lo conversado de TODOS los proyectos. Ilumina
 lo buscado, dice de donde sale cada pasaje y te lleva al proyecto.

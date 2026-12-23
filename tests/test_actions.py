@@ -43,22 +43,30 @@ class ActionTests(unittest.TestCase):
     def test_a_dictated_note_reaches_the_project(self):
         done = self.run_("apunta que hay que revisar el VEX-03 el lunes")
         self.assertEqual(done["acted"], "ACT_NOTE")
-        notes = self.projects.open(self.pid)["project"]["notes"]
-        self.assertIn("revisar el VEX-03 el lunes", notes)
-        # La ventana abierta necesita la revisión nueva, o su próximo guardado chocará.
-        self.assertEqual(done["revision"], self.projects.open(self.pid)["project"]["revision"])
-        self.assertEqual(done["notes"], notes)
+        entries = self.projects.open(self.pid)["entries"]
+        self.assertEqual([row["text"] for row in entries],
+                         ["hay que revisar el VEX-03 el lunes"])
+        self.assertEqual(done["entries"], entries)
+
+    def test_a_dictated_note_does_not_touch_what_you_are_writing(self):
+        """Antes se pegaba a las notas del proyecto y les subía la revisión, así que
+        la ventana tenía que ponerse al día para que su guardado no chocara."""
+        before = self.projects.open(self.pid)["project"]
+        self.run_("apunta que hay que revisar el VEX-03")
+        after = self.projects.open(self.pid)["project"]
+        self.assertEqual((after["notes"], after["revision"]),
+                         (before["notes"], before["revision"]))
 
     def test_notes_are_read_back(self):
-        self.assertIn("todavía no tiene notas", self.run_("léeme las notas")["answer"])
+        self.assertIn("todavía no tiene apuntes", self.run_("léeme las notas")["answer"])
         self.run_("apunta pedir cotización")
         self.assertIn("pedir cotización", self.run_("léeme las notas")["answer"])
 
-    def test_only_the_last_notes_are_read_aloud(self):
+    def test_only_the_newest_notes_are_read_aloud(self):
         for number in range(12):
             self.run_(f"apunta nota número {number}")
         answer = self.run_("léeme las notas")["answer"]
-        self.assertIn("Tienes 12 notas", answer)
+        self.assertIn("Tienes 12 apuntes", answer)
         self.assertIn("Y 4 anteriores", answer)
         self.assertNotIn("número 3 ", answer)
 

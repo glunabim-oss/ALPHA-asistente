@@ -86,6 +86,12 @@ class Memory:
         found = []
         with self.projects.connection() as con:
             for project in con.execute("SELECT id,name,notes,minutes FROM workspaces ORDER BY id"):
+                # Cada apunte es suyo y trae su fecha; las notas del proyecto son el
+                # texto largo que escribes a mano.
+                for row in con.execute("SELECT text,stamp FROM entries WHERE project=? "
+                                       "ORDER BY id DESC", (project["id"],)):
+                    found += self._hits(row["text"], wanted, project["name"],
+                                        "un apunte", told(row["stamp"]))
                 for field, where in (("notes", "las notas"), ("minutes", "el acta")):
                     found += self._hits(project[field], wanted, project["name"], where, "")
                 # Las reuniones guardadas también se buscan: para eso se guardan.

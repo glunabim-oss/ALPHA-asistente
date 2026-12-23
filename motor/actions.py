@@ -67,19 +67,21 @@ class Actions:
     def _note(self, pid, intent):
         saved = self.projects.add_note(pid, intent.text)
         return {"answer": "Apuntado: " + intent.text, "acted": "ACT_NOTE",
-                "notes": saved["notes"], "revision": saved["revision"]}
+                "entries": saved["entries"]}
 
     def _note_empty(self, pid, intent):
         return {"answer": "Dime qué apunto.", "acted": "ACT_ASKED"}
 
     def _notes(self, pid, intent):
-        notes = self.projects.open(pid)["project"]["notes"].strip()
-        if not notes:
-            return {"answer": "Este proyecto todavía no tiene notas.", "acted": "ACT_NOTES"}
-        lines = [line.strip() for line in notes.splitlines() if line.strip()]
-        shown = lines[-NOTES_ALOUD:]
+        # Los apuntes se leen del más nuevo al más viejo: hablando, lo último es lo
+        # que importa, y lo de hace tres semanas sobra.
+        lines = [row["text"] for row in self.projects.open(pid)["entries"]]
+        if not lines:
+            return {"answer": "Este proyecto todavía no tiene apuntes.", "acted": "ACT_NOTES"}
+        shown = lines[:NOTES_ALOUD]
         older = len(lines) - len(shown)
-        head = f"Tienes {len(lines)} notas. " if len(lines) > 1 else "Tienes una nota. "
+        head = (f"Tienes {len(lines)} apuntes. " if len(lines) > 1
+                else "Tienes un apunte. ")
         tail = f" Y {older} anteriores." if older else ""
         return {"answer": head + " ".join(shown) + tail, "acted": "ACT_NOTES"}
 

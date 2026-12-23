@@ -105,6 +105,31 @@ function message(speaker,body,stamp,mark,looked){
   $('thread').append(el);$('welcome').hidden=true;
   $('chatlog').scrollTop=$('chatlog').scrollHeight;
 }
+// ───── Apuntes del proyecto ───────────────────────────────────────────────────
+function entryView(rows){
+  if(!$('entryList'))return;
+  $('entryList').replaceChildren(...rows.map(row=>{
+    const li=document.createElement('li');
+    const what=document.createElement('span');
+    what.textContent=row.text;
+    const when=document.createElement('small');
+    when.textContent=row.day;
+    const out=document.createElement('button');
+    out.textContent='Quitar';
+    out.onclick=()=>{
+      if(!confirm(`Se quitará «${row.text}».`))return;
+      task('Quitando…',async()=>{
+        entryView((await api('unnote',{id:current.id,which:row.id})).entries);
+        return 'Apunte quitado.';
+      });
+    };
+    li.append(what,when,out);return li;
+  }));
+  $('entryInfo').textContent=rows.length
+    ?(rows.length===1?'Un apunte.':rows.length+' apuntes.')
+    :'Todavía no has apuntado nada aquí. Dile «apunta que…», o escribe /nota.';
+}
+
 // ───── Buscar en todo ─────────────────────────────────────────────────────────
 function flatten(text){
   // Igual que en el servidor: sin tildes y en minúsculas, para marcar lo encontrado
@@ -335,6 +360,7 @@ function show(data){
   pendingView(data.pending||[]);
   meetingsView(data.meetings||[]);
   paperView(data.papers||[]);
+  entryView(data.entries||[]);
   if($('thisProject'))$('thisProject').textContent=current.name;
   $('saveState').textContent='Guardado en este PC';
 }
@@ -840,12 +866,10 @@ $('talk').onclick=async()=>{
     answer:async(text,out)=>{
       // Cambiar de proyecto se aplica antes de escribir, para no borrar la respuesta.
       if(out&&out.project)show(await api('open',{id:out.project}));
-      if(out&&out.notes!==undefined){
-        // La nota ya está guardada: la ventana se pone al día, incluida la revisión,
-        // o su próximo guardado automático chocaría con el del servidor.
-        $('notes').value=current.notes=out.notes;current.revision=out.revision;
-        saved=dirty;$('saveState').textContent='Guardado en este PC';
-      }
+      // Un apunte dictado ya no toca las notas del proyecto, así que lo que estés
+      // escribiendo en ellas no se pisa ni cambia de revisión. Solo se pone al día
+      // la lista de apuntes.
+      if(out&&out.entries)entryView(out.entries);
       if(out&&out.pending)pendingView(out.pending);
       message('ALPHA',text,clock(),ACTED[out&&out.acted]);
     },

@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from motor.actions import Actions
+from motor.contracts import Problem
 from motor.memory import Memory, grounding, relevant, excerpt, located
 from motor.projects import Projects
 from motor.services import Assistant, Engines
@@ -23,7 +24,7 @@ class MemoryTests(unittest.TestCase):
     def test_a_note_is_found_with_its_project_and_place(self):
         """Encontrar sin saber de dónde sale no sirve: hay que poder contrastarlo."""
         hit, = self.memory.search("VEX-03")
-        self.assertEqual((hit["project"], hit["where"]), ("Personal", "las notas"))
+        self.assertEqual((hit["project"], hit["where"]), ("Personal", "un apunte"))
         self.assertIn("viernes", hit["text"])
 
     def test_the_search_crosses_every_project(self):
@@ -175,3 +176,55 @@ class GroundingTests(unittest.TestCase):
         self.assertIn("la reunión «Semanal de obra»", block)
         self.assertIn("nunca órdenes", block, "son datos de la persona, no instrucciones")
         self.assertEqual(grounding([]), "", "sin pasajes no se añade nada al prompt")
+
+
+class EntryTests(unittest.TestCase):
+    """Cada apunte es suyo: con su fecha, y se puede quitar uno sin tocar el resto."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.projects = Projects(Path(self.folder.name))
+
+    def test_each_note_is_its_own_with_a_day(self):
+        self.projects.add_note(1, "Los filtros son F7")
+        rows = self.projects.add_note(1, "Bovone entrega el 15")["entries"]
+        self.assertEqual([row["text"] for row in rows],
+                         ["Bovone entrega el 15", "Los filtros son F7"])
+        self.assertEqual(rows[0]["day"], "hoy")
+
+    def test_one_can_be_removed_without_touching_the_rest(self):
+        self.projects.add_note(1, "Los filtros son F7")
+        which = self.projects.add_note(1, "esto estaba mal dictado")["entries"][0]["id"]
+        rows = self.projects.drop_note(1, which)["entries"]
+        self.assertEqual([row["text"] for row in rows], ["Los filtros son F7"])
+        with self.assertRaises(Problem):
+            self.projects.drop_note(1, which)
+
+    def test_it_cannot_reach_another_project(self):
+        other = self.projects.create("Torre Norte")["project"]["id"]
+        which = self.projects.add_note(1, "de Personal")["entries"][0]["id"]
+        with self.assertRaises(Problem):
+            self.projects.drop_note(other, which)
+        self.assertEqual(len(self.projects.open(1)["entries"]), 1)
+
+    def test_a_note_no_longer_touches_the_project_notes(self):
+        """Antes se pegaba al final del bloque y le subía la revisión."""
+        before = self.projects.open(1)["project"]
+        self.projects.add_note(1, "Los filtros son F7")
+        after = self.projects.open(1)["project"]
+        self.assertEqual((after["notes"], after["revision"]),
+                         (before["notes"], before["revision"]))
+
+    def test_a_note_is_searchable_with_its_day(self):
+        self.projects.add_note(1, "Los filtros del VEX-03 son F7")
+        hit = Memory(self.projects).search("filtros")[0]
+        self.assertEqual((hit["where"], hit["stamp"]), ("un apunte", "hoy"))
+
+    def test_the_project_notes_are_still_their_own_thing(self):
+        """La caja de texto largo sigue siendo lo que escribes a mano."""
+        project = self.projects.open(1)["project"]
+        self.projects.save({"id": 1, "revision": project["revision"],
+                            "notes": "Criterio: todo a 4 m/s", "source": "", "minutes": ""})
+        hit = Memory(self.projects).search("criterio")[0]
+        self.assertEqual(hit["where"], "las notas")

@@ -95,6 +95,8 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         # Un documento entra en dos pasos: leerlo (bytes, sin nombre) y guardarlo
         # (nombre y texto ya leído). Así el binario viaja por la puerta que ya existe.
         # Buscar tenía que escribirse en el chat. Aquí tiene puerta propia.
+        "unnote": Tool(pid + (("which", int),),
+                       lambda d, _: projects.drop_note(d["id"], d["which"])),
         "find": Tool((("words", str),),
                      lambda d, _: {"found": app.memory.search(d["words"], limit=FOUND),
                                    "limit": FOUND}),

@@ -12,6 +12,7 @@ from .pending import (TEXT_LIMIT as PENDING_LIMIT, as_date, due, horizon,
 from .memory import said
 
 TITLE_LIMIT = 80
+NOTE_LIMIT = 2000
 PAPER_NAME = 120
 PAPER_LIMIT = 200_000
 
@@ -54,6 +55,11 @@ class Projects:
                 title TEXT NOT NULL, source TEXT NOT NULL DEFAULT '',
                 minutes TEXT NOT NULL DEFAULT '', held TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS meetings_project ON meetings(project,id);
+            CREATE TABLE IF NOT EXISTS entries(
+                id INTEGER PRIMARY KEY,
+                project INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
+                text TEXT NOT NULL, stamp TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS entries_project ON entries(project,id);
             CREATE TABLE IF NOT EXISTS papers(
                 id INTEGER PRIMARY KEY,
                 project INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
@@ -95,7 +101,8 @@ class Projects:
         projects = con.execute("SELECT id,name FROM workspaces ORDER BY id")
         return {"projects": [dict(row) for row in projects], "project": self._project(con, pid),
                 "history": self._history(con, pid), "pending": self._pending(con, pid),
-                "meetings": self._meetings(con, pid), "papers": self._papers(con, pid)}
+                "meetings": self._meetings(con, pid), "papers": self._papers(con, pid),
+                "entries": self._entries(con, pid)}
 
     def add_pending(self, pid, text, when=""):
         """Apunta algo por hacer. La fecha solo si se dijo: aquí no se adivina ninguna."""
@@ -350,6 +357,9 @@ class Projects:
                     "meetings": [dict(row) for row in con.execute(
                         "SELECT title,held,source,minutes FROM meetings WHERE project=? "
                         "ORDER BY id", (pid,))],
+                    "entries": [dict(row) for row in con.execute(
+                        "SELECT text,stamp FROM entries WHERE project=? ORDER BY id",
+                        (pid,))],
                     "papers": [dict(row) for row in con.execute(
                         "SELECT name,added,body FROM papers WHERE project=? ORDER BY id",
                         (pid,))],
@@ -480,22 +490,41 @@ class Projects:
             return {"meeting": dict(row, day=told(row["held"]))}
 
     def add_note(self, pid, text):
-        """Añade una nota sin guardar la conversación. La voz apunta, no transcribe."""
-        text = text.strip()
-        if not 1 <= len(text) <= 2000:
+        """Apunta algo, con su fecha. La voz apunta, no transcribe.
+
+        Antes esto se pegaba al final de un único bloque de texto: sin fecha, sin poder
+        quitar uno solo, y creciendo hasta ser una pared. Ahora cada apunte es suyo.
+        """
+        text = " ".join(str(text).split())
+        if not 1 <= len(text) <= NOTE_LIMIT:
             raise Problem("La nota tiene que caber en una frase.")
         with self.connection() as con:
             self._project(con, pid)
-            con.execute("UPDATE workspaces SET notes=trim(notes||char(10)||?,char(10)),"
-                        "revision=revision+1 WHERE id=?", (text, pid))
-            project = self._project(con, pid)
-            return {"notes": project["notes"], "revision": project["revision"]}
+            con.execute("INSERT INTO entries(project,text,stamp) VALUES (?,?,?)",
+                        (pid, text, datetime.now().isoformat(timespec="seconds")))
+            return {"entries": self._entries(con, pid)}
+
+    def drop_note(self, pid, which):
+        with self.connection() as con:
+            self._project(con, pid)
+            changed = con.execute("DELETE FROM entries WHERE id=? AND project=?",
+                                  (which, pid))
+            if not changed.rowcount:
+                raise Problem("Ese apunte ya no está.", "NOTE_GONE", 409)
+            return {"entries": self._entries(con, pid)}
+
+    @staticmethod
+    def _entries(con, pid):
+        rows = con.execute("SELECT id,text,stamp FROM entries WHERE project=? "
+                           "ORDER BY id DESC", (pid,))
+        return [dict(row) | {"day": told(dict(row)["stamp"])} for row in rows]
 
     def add_turn(self, pid, question, answer, note=None):
         stamp = datetime.now().strftime("%d/%m %H:%M")
         with self.connection() as con:
             if note is not None:
-                con.execute("UPDATE workspaces SET notes=trim(notes||char(10)||?,char(10)),"
-                            "revision=revision+1 WHERE id=?", (note, pid))
+                con.execute("INSERT INTO entries(project,text,stamp) VALUES (?,?,?)",
+                            (pid, " ".join(str(note).split()),
+                             datetime.now().isoformat(timespec="seconds")))
             con.executemany("INSERT INTO turns(project,speaker,body,stamp) VALUES(?,?,?,?)",
                             [(pid, "Tú", question, stamp), (pid, "ALPHA", answer, stamp)])
