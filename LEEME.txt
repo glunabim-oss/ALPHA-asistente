@@ -30,10 +30,15 @@ Cerrar ALPHA funciona en plena conversación; espera al turno en curso.
 
 Hablando también puedes pedirle cosas, no solo conversar:
 
-  "cuál es la velocidad de un ducto de 1395 por 300 por 300"
+  "qué velocidad lleva un ducto de 300 por 300 con 1395"
+  "y qué caudal pasa a 4 metros por segundo por ese mismo ducto"
+  "qué sección necesito para 1395 a 4 metros por segundo"
+  "diámetro equivalente de 300 por 200"
+  "cuántos metros cúbicos por hora son 500 CFM"
   "apunta que hay que revisar el VEX-03 el lunes"
   "léeme las notas"
   "en qué proyecto estoy" / "abre el proyecto Torre Norte"
+  "repite eso"  ·  "qué puedes hacer"
 
 La nota se guarda en el proyecto abierto y la verás en Memoria.
 Borrar y cerrar no se hacen dictados, a propósito: para eso están los

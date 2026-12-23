@@ -34,6 +34,7 @@ class Conversation:
         self._token = ""
         self._closed = ""
         self._history: list[tuple[str, str]] = []
+        self._duct = None
         self._turn = 0
 
     @property
@@ -46,6 +47,7 @@ class Conversation:
         with self._lock:
             self._token = secrets.token_hex(8)
             self._history = []
+            self._duct = None
             self._turn = 0
             return self._token
 
@@ -58,9 +60,12 @@ class Conversation:
             self._guard(token)
             turn = self._turn + 1
             context = self._context(heard)
+            # Para «repite»: lo último que dijo ALPHA, que solo vive aquí.
+            last = next((text for who, text in reversed(self._history) if who == "ALPHA"), "")
         # Una orden reconocida se ejecuta tal cual: el modelo no decide qué se hace.
         started = monotonic()
-        done = self._act(d.get("id", 0), heard) if self._act else None
+        done = self._act(d.get("id", 0), heard, last, self._duct) if self._act else None
+        remembered = done.pop("duct", None) if done else None
         if done:
             answer, elapsed = done["answer"], int((monotonic() - started) * 1000)
         else:
@@ -69,6 +74,7 @@ class Conversation:
             # La sesión pudo terminar mientras el modelo pensaba: ese turno ya no vale.
             self._guard(token)
             self._turn = turn
+            self._duct = remembered or self._duct
             self._history += [("Tú", heard), ("ALPHA", answer)]
             del self._history[:-2 * self._turns]
         return {**(done or {}), "session": token, "turn": turn, "answer": answer,

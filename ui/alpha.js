@@ -309,8 +309,9 @@ function stampText(s){return s.replace(/^\[\d\d:\d\d:\d\d\]\s*/gm,'').replace(/\
 /* Conversacion por voz. El turno de palabra vive en talk.js; aqui estan el
    microfono, la voz del sistema y la pantalla. Nada de esto se guarda. */
 // Lo que ALPHA hizo, para que se vea en la conversación y no solo se oiga.
-const ACTED={ACT_DUCT:'cálculo',ACT_NOTE:'nota guardada',ACT_NOTES:'notas',
-  ACT_PROJECT:'proyecto',ACT_REFUSED:'no lo hago dictado'};
+const ACTED={ACT_DUCT:'cálculo',ACT_CONVERT:'conversión',ACT_NOTE:'nota guardada',
+  ACT_NOTES:'notas',ACT_PROJECT:'proyecto',ACT_HELP:'qué sé hacer',ACT_REPEAT:'repetido',
+  ACT_REFUSED:'no lo hago dictado'};
 const STATES={escuchando:'Te escucho…',transcribiendo:'Entendiendo lo que dijiste…',
   pensando:'ALPHA está pensando…',hablando:'ALPHA responde…',
   pausa:'En pausa · el micrófono está en silencio',reposo:''};

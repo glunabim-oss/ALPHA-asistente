@@ -6,16 +6,55 @@ que cambia es que algunas frases hacen algo en el proyecto abierto.
 
 ## Las órdenes que reconoce
 
-| Dices algo como | ALPHA hace | En la conversación aparece |
+### Ductos
+
+| Dices algo como | ALPHA hace |
+| --- | --- |
+| «qué velocidad lleva un ducto de 300 por 300 con 1395 metros cúbicos por hora» | v = Q / 3600 / A |
+| «qué velocidad lleva un redondo de 300 con 1395» | Lo mismo, con sección circular |
+| «qué caudal pasa a 4 metros por segundo por ese ducto» | Q = v · A · 3600 |
+| «qué sección necesito para 1395 metros cúbicos por hora a 4 metros por segundo» | El lado cuadrado y el diámetro que la dan |
+| «diámetro equivalente de 300 por 200» | De = 1,30 · (a·b)^0,625 / (a+b)^0,25 |
+
+### Conversiones
+
+| Dices algo como | ALPHA hace |
+| --- | --- |
+| «cuántos metros cúbicos por hora son 500 CFM» | m³/h ↔ CFM ↔ litros por segundo |
+| «500 pascales cuántos milímetros de columna de agua son» | Pa ↔ mmca |
+
+También entiende medidas en milímetros, centímetros, metros y pulgadas.
+
+### Proyecto y conversación
+
+| Dices algo como | ALPHA hace | Marca |
 | --- | --- | --- |
-| «cuál es la velocidad de un ducto de 1395 metros cúbicos por hora y 300 por 300» | Calcula y contesta hablando | `cálculo` |
 | «apunta que hay que revisar el VEX-03 el lunes» | Guarda la nota en el proyecto abierto | `nota guardada` |
 | «léeme las notas» | Lee las últimas ocho en voz alta | `notas` |
-| «en qué proyecto estoy» | Dice cuál está abierto y cuáles hay | `proyecto` |
-| «abre el proyecto Torre Norte» | Cambia de proyecto | `proyecto` |
+| «en qué proyecto estoy» · «abre el proyecto Torre Norte» | Lo dice · cambia | `proyecto` |
+| «repite eso» | Vuelve a decir lo último | `repetido` |
+| «qué puedes hacer» | Enumera esto mismo, hablando | `qué sé hacer` |
 | «borra la conversación», «ciérrate» | No lo hace y lo explica | `no lo hago dictado` |
 
 Cualquier otra cosa es conversación y la responde el modelo, como antes.
+
+## La unidad manda sobre el orden
+
+«1395 metros cúbicos por hora en 300 por 300» y «300 por 300 con 1395 metros cúbicos
+por hora» son la misma pregunta, y dan la misma respuesta. ALPHA mira **qué unidad
+acompaña a cada número**, no en qué puesto llegó.
+
+Esto nació de un fallo real: cuando solo contaba el orden, decir las medidas primero
+daba 0,20 m/s en vez de 4,31. Sin aviso, con pinta de respuesta correcta. Si no se
+dice ninguna unidad —«velocidad del ducto 1395 por 300 por 300»— sigue valiendo el
+orden de siempre: caudal, ancho, alto.
+
+## El ducto del que se viene hablando
+
+Dentro de una conversación, ALPHA recuerda el último ducto, así que se puede seguir
+preguntando sobre él: «¿y qué caudal pasa a 4 metros por segundo?». **La respuesta
+siempre dice qué ducto usó**, para que un recuerdo equivocado se vea en el acto. Ese
+recuerdo muere al colgar, como el resto del contexto.
 
 ## Por qué el modelo no decide esto
 
@@ -52,12 +91,15 @@ mandaría las notas siguientes al sitio equivocado, y eso se nota tarde.
 
 ## Qué está comprobado
 
-En Linux, con un navegador real y motores simulados: cinco órdenes dictadas
-seguidas, sin tocar un botón, ejecutadas las cinco sin que ninguna llegara al
-modelo; la nota apareció en el proyecto y en la caja de Memoria; escribir a mano
-después de dictar una nota se guardó sin conflicto y sobrevivió a una recarga; y
-la bitácora quedó con `ACT_DUCT`, `ACT_NOTE`, `ACT_NOTES`, `ACT_PROJECT` y
-`ACT_REFUSED`, sin una palabra de lo dicho.
+En Linux, con un navegador real y motores simulados: siete órdenes dictadas
+seguidas, sin tocar un botón, ejecutadas las siete sin que ninguna llegara al
+modelo, incluida una pregunta de seguimiento sobre «ese mismo ducto»; la nota
+apareció en el proyecto y en la caja de Memoria; escribir a mano después de
+dictar una nota se guardó sin conflicto y sobrevivió a una recarga; y la bitácora
+quedó con el nombre de cada orden —`ACT_DUCT`, `ACT_CONVERT`, `ACT_NOTE`,
+`ACT_REPEAT`, `ACT_HELP`…— sin una palabra de lo dicho.
+
+El diámetro equivalente se contrastó con el valor de tabla: 300 × 300 da 328 mm.
 
 **Falta MOONBIM**: con Whisper de verdad, una orden puede llegar con las palabras
 cambiadas. Lo que hay que mirar allí es cuántas veces se reconoce bien una orden

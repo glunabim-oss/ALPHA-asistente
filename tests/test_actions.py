@@ -29,6 +29,80 @@ class ActionTests(unittest.TestCase):
         self.assertIn("4,31 metros por segundo", done["answer"])
         self.assertNotIn("\n", done["answer"])
 
+    def test_the_same_question_said_either_way_gives_one_answer(self):
+        """El fallo que esto vigila contestaba 0,20 m/s en vez de 4,31, sin avisar."""
+        derecho = self.run_("velocidad de un ducto de 1395 metros cúbicos por hora "
+                            "y 300 por 300")
+        revés = self.run_("velocidad de un ducto de 300 por 300 con 1395 metros "
+                          "cúbicos por hora")
+        self.assertEqual(derecho["answer"], revés["answer"])
+        self.assertIn("4,31", derecho["answer"])
+
+    def test_the_round_duct_has_its_own_area(self):
+        self.assertIn("5,48 metros por segundo",
+                      self.run_("velocidad de un redondo de 300 con 1395 metros "
+                                "cúbicos por hora")["answer"])
+
+    def test_the_flow_that_fits_at_a_given_speed(self):
+        answer = self.run_("qué caudal pasa a 4 metros por segundo por 300 por 300")["answer"]
+        self.assertIn("1296 metros cúbicos por hora", answer)
+
+    def test_the_size_needed_is_given_square_and_round(self):
+        answer = self.run_("qué sección necesito para 1395 metros cúbicos por hora "
+                           "a 4 metros por segundo")["answer"]
+        self.assertIn("311 milímetros de lado", answer)
+        self.assertIn("351 milímetros", answer)
+
+    def test_the_equivalent_diameter_matches_the_table(self):
+        """300 × 300 da 328 mm en las tablas de siempre."""
+        self.assertIn("328 milímetros", self.run_("diámetro equivalente de 300 por 300")["answer"])
+
+    def test_conversions_both_ways(self):
+        self.assertIn("849,51", self.run_("cuántos metros cúbicos por hora son 500 CFM")["answer"])
+        self.assertIn("50,99", self.run_("500 pascales cuántos milímetros de columna "
+                                         "de agua son")["answer"])
+
+    def test_alpha_can_say_what_it_understands(self):
+        """Con una lista cerrada de órdenes, poder preguntarla no es un adorno."""
+        answer = self.actions.run(self.pid, "qué puedes hacer")["answer"]
+        for word in ("velocidad", "caudal", "nota", "proyecto"):
+            self.assertIn(word, answer)
+
+    def test_repeating_says_the_last_answer_again(self):
+        done = self.actions.run(self.pid, "repite", last="La velocidad es de 4,31.")
+        self.assertEqual((done["acted"], done["answer"]), ("ACT_REPEAT", "La velocidad es de 4,31."))
+        self.assertIn("Todavía no", self.actions.run(self.pid, "repite")["answer"])
+
+    def test_an_order_without_its_numbers_asks_for_them(self):
+        for heard, piece in [("velocidad del ducto", "caudal y las medidas"),
+                             ("qué caudal lleva el ducto", "velocidad y las medidas"),
+                             ("diámetro equivalente", "dos medidas")]:
+            done = self.run_(heard)
+            self.assertEqual(done["acted"], "ACT_ASKED", heard)
+            self.assertIn(piece, done["answer"], heard)
+
+    def test_the_duct_being_talked_about_is_remembered(self):
+        """«Y qué caudal pasa por ese mismo ducto» es como se pregunta en obra."""
+        first = self.actions.run(self.pid, "velocidad de un ducto de 300 por 300 "
+                                           "con 1395 metros cúbicos por hora")
+        self.assertEqual(first["duct"], (300.0, 300.0))
+        after = self.actions.run(self.pid, "y qué caudal pasa a 4 metros por segundo "
+                                           "por ese mismo ducto", duct=first["duct"])
+        self.assertIn("1296 metros cúbicos por hora", after["answer"])
+        # La respuesta dice qué ducto usó, para que un recuerdo equivocado se vea.
+        self.assertIn("300 por 300 milímetros", after["answer"])
+
+    def test_without_that_memory_it_asks_instead_of_assuming(self):
+        done = self.run_("y qué caudal pasa a 4 metros por segundo")
+        self.assertEqual(done["acted"], "ACT_ASKED")
+        self.assertNotIn("duct", done)
+
+    def test_a_round_duct_is_remembered_as_round(self):
+        first = self.run_("velocidad de un redondo de 400 con 1395 metros cúbicos por hora")
+        after = self.actions.run(self.pid, "y a 5 metros por segundo qué caudal lleva",
+                                 duct=first["duct"])
+        self.assertIn("redondo de 400 milímetros", after["answer"])
+
     def test_a_dictated_note_reaches_the_project(self):
         done = self.run_("apunta que hay que revisar el VEX-03 el lunes")
         self.assertEqual(done["acted"], "ACT_NOTE")
