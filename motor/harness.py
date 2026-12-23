@@ -166,7 +166,11 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
                          lambda d, _: projects.save_owner(d["name"], d["about"])),
         "diagnostic": Tool((), lambda d, _: engines.diagnose()),
         # Donde corre el modelo y en que se fue el tiempo de la ultima respuesta.
-        "engine": Tool((), lambda d, _: engines.engine_state()),
+        # El oído va con el motor y no aparte: la pregunta que contesta esto es
+        # «quién ocupa la gráfica», y el oído es uno de los tres inquilinos.
+        "engine": Tool((), lambda d, _: dict(
+            engines.engine_state(),
+            ear=engines.ear.state() if engines.ear is not None else {})),
         # Olvidar lo decidido sobre la grafica, para volver a probarla.
         "retry_gpu": Tool((), lambda d, _: engines.retry_gpu()),
         "probe": Tool((), lambda d, _: engines.probe_voice(), heavy=True),
@@ -179,6 +183,7 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         # ventana pregunta cada segundo y medio, y eso no es nada que ALPHA
         # haya hecho. Lo que si queda anotado es la descarga.
         "pull_state": Tool((), lambda d, _: engines.pull_state(), quiet=True),
+        "release_gpu": Tool((), lambda d, _: app.release_gpu()),
         "audio": Tool((), lambda data, _: {"text": engines.transcribe(data, dictate=False)},
                       heavy=True, binary=True, limit=128 * MIB),
         "dictate": Tool((), lambda data, _: {"text": engines.transcribe(data, dictate=True)},

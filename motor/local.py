@@ -198,6 +198,37 @@ PULL = {"model": "", "doing": "", "done": 0, "total": 0,
 PULL_LOCK = threading.Lock()
 
 
+# Lo que pide el modelo de voz para caber en la grafica: 3 GB de pesos mas lo
+# que gasta al generar. Medido sobre los ficheros del modelo, no inventado.
+VOICE_GB = 3.5
+
+
+def release_models():
+    """Suelta lo que Ollama tenga en la grafica. Devuelve que solto.
+
+    La grafica es de 12 GB y hay tres cosas que la quieren: el modelo que
+    conversa (5,9 GB), el oido, y la voz (3,5 GB). Caben, pero justo, y hasta
+    ahora no habia ninguna forma de pedirle a Ollama que soltara.
+    """
+    try:
+        rows = ask_server("ps").get("models")
+    except Problem:
+        return {"freed": [], "why": "Ollama no responde."}
+    freed = []
+    for row in rows if isinstance(rows, list) else []:
+        name = row.get("name") if isinstance(row, dict) else None
+        if not isinstance(name, str) or not name:
+            continue
+        try:
+            # keep_alive 0 es como se le dice a Ollama que lo descargue ya.
+            ask_server("generate", {"model": name, "prompt": "",
+                                    "keep_alive": 0}, timeout=30)
+            freed.append(name)
+        except Problem:
+            pass
+    return {"freed": freed, "why": ""}
+
+
 def pull_state():
     with PULL_LOCK:
         return dict(PULL)

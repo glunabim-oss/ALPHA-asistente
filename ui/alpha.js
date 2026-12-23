@@ -155,6 +155,7 @@ function timingView(rows){
 const PLACE={gpu:'en la gráfica',cpu:'en la memoria del PC, sin usar la gráfica',
   mixed:'repartido entre la gráfica y la memoria del PC'};
 function engineView(state){
+  loadGpuUse(state,state.ear);
   const row=(state.loaded||[])[0];
   const gb=n=>String(n).replace('.',',')+' GB';
   $('engineWhere').textContent=row
@@ -301,6 +302,48 @@ function folderView(folder){
   const name=$('projectName').textContent;
   if(name)$('folderExample').textContent=name;
 }
+
+// ───── Quién ocupa la gráfica ───────
+// 12 GB y tres inquilinos: el modelo que conversa (5,9 GB), el oído y la voz
+// (3,5 GB). La pregunta «por qué tengo tan poca GPU» se contesta con la cuenta,
+// no con una suposición.
+const VOICE_GB=3.5;
+function gpuUse(state,ear){
+  const rows=[];
+  for(const m of state?.loaded||[])
+    rows.push(m.name+': '+String(m.gpu_gb).replace('.',',')+' GB'
+             +(m.where==='gpu'?'':' ('+m.gpu_share+'% en la gráfica)'));
+  // «alive», no «where»: where recuerda dónde cargó la última vez, y un oído
+  // retirado seguía apareciendo como si ocupara sitio.
+  if(ear?.alive)rows.push('El oído (Whisper)'+(ear.where==='cuda'?', en la gráfica':''));
+  return rows;
+}
+function loadGpuUse(state,ear){
+  const rows=gpuUse(state,ear);
+  $('gpuUse').textContent=rows.length?rows.join(' · ')
+                                     :'Nada de ALPHA está cargado ahora mismo.';
+}
+// La pregunta «por qué tengo tan poca GPU» se hace al abrir Equipo, no después
+// de medir. Así que se lee al entrar, no solo al pulsar Medir.
+async function loadEngine(){
+  try{engineView(await api('engine',{}));}
+  catch(e){$('gpuUse').textContent='Ollama no responde, así que no puedo decirte qué la ocupa.';}
+}
+$('freeGpu').onclick=async()=>{
+  $('freeGpu').disabled=true;
+  $('freeGpuState').textContent='Soltando…';
+  try{
+    const out=await api('release_gpu',{});
+    const dicho=[];
+    if(out.freed?.length)dicho.push(out.freed.join(' y '));
+    if(out.ear)dicho.push('el oído');
+    $('freeGpuState').textContent=dicho.length
+      ?'Soltado: '+dicho.join(', ')+'. Vuelven solos cuando hagan falta.'
+      :(out.why||'No había nada cargado.');
+    await loadEngine();
+  }catch(e){$('freeGpuState').textContent=e.message;}
+  finally{$('freeGpu').disabled=false;}
+};
 
 // ───── Qué voz está sonando ─────────
 // Caer en la voz de Windows sin decirlo es lo peor: suena a robot y parece que
@@ -1596,7 +1639,7 @@ async function start(){
     // Los ajustes se leen a la vez: son lecturas sueltas y encadenarlas solo
     // hace que ALPHA tarde más en abrir.
     await Promise.all([loadOutside(),loadVoiceTools(),loadLivingEar(),
-                       loadLastLetter(),loadHotkey(),loadNaturalVoice()]);
+                       loadLastLetter(),loadHotkey(),loadNaturalVoice(),loadEngine()]);
     await refresh();busy(false);
     const today=(await api('agenda',{scope:'today'})).agenda;
     greet(me.name,today);

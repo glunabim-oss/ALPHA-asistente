@@ -51,6 +51,7 @@ class Engines:
     # colarlo en medio le cambia el sentido a todos ellos a la vez.
     ear: object = None          # El oído vivo: cómo está y si lo quieres.
     pull_state: Callable[[], dict] = None   # Cómo va la descarga de un modelo.
+    release: Callable[[], dict] = None      # Soltar la gráfica: la quieren tres cosas.
 
 
 class Assistant:
@@ -322,6 +323,20 @@ class Assistant:
             raise Problem("No hay nada escrito que descargar.", "LETTER_EMPTY", 400)
         return File(word(self.projects.open(d["id"])["project"]["name"], body,
                          title=KINDS[kind]["title"], note="Borrador"), DOCX)
+
+    def release_gpu(self) -> dict:
+        """Soltar la gráfica entera: los modelos de Ollama y el oído.
+
+        La tarjeta es de 12 GB y la quieren tres cosas: el modelo que conversa
+        (5,9 GB), el oído y la voz (3,5 GB). Caben, pero justo, y hasta ahora
+        no había ninguna forma de pedir sitio.
+
+        El oído se va también, pero sin dejar de quererlo: vuelve solo en la
+        siguiente frase, y mientras tanto no ocupa el sitio que la voz necesita.
+        """
+        out = self.engines.release() if self.engines.release else {"freed": [], "why": ""}
+        out["ear"] = bool(self.engines.ear and self.engines.ear.release())
+        return out
 
     def set_living_ear(self, on: bool) -> dict:
         """Si quieres el oído vivo. Se guarda y se aplica ahora mismo.

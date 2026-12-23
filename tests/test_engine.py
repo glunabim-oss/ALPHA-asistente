@@ -124,3 +124,64 @@ class PullProgressTests(unittest.TestCase):
         with self.assertRaises(Problem):
             self.local.pull_model("algo-raro:1b")
         self.assertFalse(self.local.pull_state()["running"])
+
+
+class ReleaseTests(unittest.TestCase):
+    """Soltar la gráfica. Son 12 GB y la quieren tres cosas.
+
+    El modelo que conversa ocupa 5,9 GB, el oído otro poco y la voz 3,5 GB.
+    Caben, pero justo, y hasta ahora no había ninguna forma de pedir sitio: el
+    modelo se quedaba media hora cargado tanto si hacía falta como si no.
+    """
+
+    def setUp(self):
+        from motor import local
+        self.local = local
+        self.asked = []
+
+    def _with(self, rows, fail=()):
+        def fake(path, body=None, timeout=4):
+            self.asked.append((path, dict(body or {})))
+            if path == "ps":
+                return {"models": rows}
+            from motor.contracts import Problem
+            if body and body.get("model") in fail:
+                raise Problem("no", "MODEL_REJECTED", 502)
+            return {}
+        old = self.local.ask_server
+        self.local.ask_server = fake
+        self.addCleanup(setattr, self.local, "ask_server", old)
+        return self.local.release_models()
+
+    def test_it_asks_ollama_to_drop_each_one(self):
+        out = self._with([{"name": "qwen3:8b"}, {"name": "qwen2.5vl:7b"}])
+        self.assertEqual(out["freed"], ["qwen3:8b", "qwen2.5vl:7b"])
+        # keep_alive 0 es como se le dice a Ollama que lo descargue ya.
+        drops = [body for path, body in self.asked if path == "generate"]
+        self.assertEqual([d["keep_alive"] for d in drops], [0, 0])
+
+    def test_nothing_loaded_is_not_an_error(self):
+        out = self._with([])
+        self.assertEqual(out["freed"], [])
+        self.assertEqual(out["why"], "")
+
+    def test_one_that_refuses_does_not_stop_the_rest(self):
+        out = self._with([{"name": "terco:1b"}, {"name": "qwen3:8b"}],
+                         fail={"terco:1b"})
+        self.assertEqual(out["freed"], ["qwen3:8b"])
+
+    def test_rows_that_make_no_sense_are_skipped(self):
+        out = self._with([{"name": ""}, "ruido", {"sin": "nombre"}, {"name": "qwen3:8b"}])
+        self.assertEqual(out["freed"], ["qwen3:8b"])
+
+    def test_with_ollama_shut_it_says_so_instead_of_pretending(self):
+        from motor.contracts import Problem
+
+        def caido(path, body=None, timeout=4):
+            raise Problem("no", "MODEL_OFFLINE", 503)
+        old = self.local.ask_server
+        self.local.ask_server = caido
+        self.addCleanup(setattr, self.local, "ask_server", old)
+        out = self.local.release_models()
+        self.assertEqual(out["freed"], [])
+        self.assertTrue(out["why"])

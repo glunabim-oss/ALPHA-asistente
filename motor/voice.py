@@ -212,6 +212,10 @@ class Ear:
             retire_hearing(force=True)      # Suelta la tarjeta ahora, no luego.
         return LIVING["on"]
 
+    def release(self) -> bool:
+        """Suelta la tarjeta sin dejar de quererlo: vuelve en la siguiente frase."""
+        return retire_hearing(force=True)
+
 
 def hear_state():
     alive = HEAR["process"] is not None and HEAR["process"].poll() is None
