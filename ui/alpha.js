@@ -301,7 +301,9 @@ $('mic').onclick=async()=>{
     busy(true,'Solicitando acceso al micrófono…');
     window.speechSynthesis?.cancel();
     if(!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder){
-      throw Error('MIC_UNSUPPORTED');
+      const unsupported=Error('Sin grabación en este navegador.');
+      unsupported.name='UnsupportedError';
+      throw unsupported;
     }
     stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1}});
     const rec=new MediaRecorder(stream);
@@ -330,6 +332,7 @@ $('mic').onclick=async()=>{
   }catch(e){
     reset();
     const messages={
+      UnsupportedError:'Este navegador no permite grabar. Prueba con Edge. [MIC_UNSUPPORTED]',
       NotAllowedError:'Permite el acceso al micrófono en Windows y en el navegador. [MIC_PERMISSION]',
       NotFoundError:'No se encontró un micrófono activo. [MIC_MISSING]',
       NotReadableError:'No se pudo abrir el micrófono. Revisa si otra aplicación lo está usando. [MIC_BUSY]'

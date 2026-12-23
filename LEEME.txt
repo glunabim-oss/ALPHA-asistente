@@ -29,7 +29,11 @@ poder detectar un reemplazo de la base, guarda una copia independiente del
 JSON. Desde la carpeta de ALPHA, puedes contrastarla en modo solo lectura
 con este comando, cambiando la ruta por la de tu archivo.
 
-    py -3.12 -m motor.verify "D:\Respaldo\ALPHA_Bitacora_ejemplo.json"
+    py -3 -m motor.verify "D:\Respaldo\ALPHA_Bitacora_ejemplo.json"
+
+Sirve cualquier Python 3.11 o posterior de 64 bits. Si este equipo no tiene
+el lanzador py, usa el Python del entorno de voz en su lugar:
+"%LOCALAPPDATA%\GELA\ALPHA\voz\Scripts\python.exe" -m motor.verify "ruta".
 
 La bitácora técnica guarda fechas, duración, versión, operación, estado,
 códigos e identificadores. No guarda audio ni contenido del proyecto. El

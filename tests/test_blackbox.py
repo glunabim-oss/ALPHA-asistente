@@ -2,10 +2,14 @@
 from contextlib import closing
 from http.client import HTTPConnection
 from io import BytesIO
+import contextlib
+import io
 import json
 from pathlib import Path
+import socket
 import tempfile
 import threading
+import time
 import unittest
 from zipfile import ZipFile
 
@@ -168,3 +172,41 @@ class ClientTests(unittest.TestCase):
 
     def test_quit(self):
         self.assertEqual(self.ok("quit"), {"done": True})
+
+    def test_rejected_exit_keeps_the_application_usable(self):
+        """Un cierre que no llega a ejecutarse no debe dejar ALPHA bloqueada."""
+        status, body, _ = self.request("quit", {"inesperado": 1})
+        self.assertEqual((status, body["code"]), (400, "BAD_FIELDS"))
+        self.assertEqual(len(self.ok("open", {"id": 1})["projects"]), 1)
+        self.assertEqual(self.ok("quit"), {"done": True})
+
+    def raw_request(self, route, body):
+        """Cliente que abandona la conexión antes de recibir la respuesta."""
+        with closing(socket.create_connection(("127.0.0.1", self.server.server_port), 8)) as client:
+            client.sendall(b"POST /api/" + route.encode() + b" HTTP/1.0\r\n"
+                           + b"Host: " + self.server.authority.encode() + b"\r\n"
+                           + b"Origin: " + self.server.origin.encode() + b"\r\n"
+                           + b"X-Alpha: " + self.server.key.encode() + b"\r\n"
+                           + b"Content-Length: " + str(len(body)).encode() + b"\r\n\r\n" + body)
+            self.assertTrue(self.started.wait(2))
+
+    def wait_until_idle(self, timeout=5):
+        """Espera a que la bitácora no tenga operaciones abiertas."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            status, body, _ = self.request("audit")
+            if status == 200 and not body["unfinished"]:
+                return body
+            time.sleep(0.05)
+        self.fail("La operación no terminó dentro del plazo de la prueba.")
+
+    def test_closed_window_does_not_print_a_trace(self):
+        """La consola de ALPHA solo muestra mensajes previstos."""
+        console = io.StringIO()
+        with contextlib.redirect_stderr(console):
+            self.raw_request("audio", b"wait")
+            self.release.set()
+            self.wait_until_idle()
+            time.sleep(0.3)
+        self.assertEqual(console.getvalue(), "")
+        self.ok("dictate", b"otra vez")
