@@ -64,6 +64,12 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "word": Tool(pid, lambda d, _: app.export(d["id"])),
         "pending": Tool(pid, lambda d, _: projects.pending(d["id"])),
         "agenda": Tool((("scope", str),), lambda d, _: projects.agenda(d["scope"])),
+        # Proponer y apuntar son dos herramientas a propósito: lo que el modelo saca
+        # del acta no se guarda hasta que alguien lo marca.
+        "propose": Tool(model + (("source", str),),
+                        lambda d, _: app.propose(d["model"], d["source"]), heavy=True),
+        "remind": Tool(pid + (("text", str), ("due", str)),
+                       lambda d, _: projects.add_pending(d["id"], d["text"], d["due"])),
         "finish": Tool(pid + (("which", int),),
                        lambda d, _: projects.finish_pending(d["id"], d["which"])),
         "owner": Tool((), lambda d, _: {"owner": projects.owner()}),

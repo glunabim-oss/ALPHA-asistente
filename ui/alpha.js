@@ -57,7 +57,7 @@ function busy(on,msg=''){
   if(!$('projects'))return;                     // al cerrar ALPHA la pagina ya se vacio
   for (let id of ['projects','create','clear','send','query','make','model','fileBtn','clearMeeting','pull','refresh',
     'probeVoice','verifyAudit','export','mic','talk','read','toText','quit','saveNotes','noteBtn',
-    'saveOwner'])$(id).disabled=on;
+    'saveOwner','propose','keep','dropProposal'])$(id).disabled=on;
   for(let id of textFields)$(id).readOnly=on;
   $('mic').disabled=on && !record;
   // Una reunión dura una hora: ni la bloquea el trabajo de fondo ni ella bloquea esto.
@@ -411,6 +411,51 @@ function recordPhrase(alive){
     rec.start();
   });
 }
+/* Los pendientes que el acta deja escritos. ALPHA los propone; apuntarlos es
+   un clic de quien revisa, no del modelo. */
+function proposalView(rows){
+  $('proposed').hidden=!rows.length;
+  $('proposedList').replaceChildren(...rows.map((row,i)=>{
+    const li=document.createElement('li');
+    const box=document.createElement('input');
+    box.type='checkbox';box.checked=true;box.id='prop'+i;
+    const label=document.createElement('label');
+    label.htmlFor=box.id;label.className='';
+    const what=document.createElement('span');
+    what.textContent=row.text;
+    const when=document.createElement('time');
+    when.textContent=row.when;
+    li.append(box,what,when);
+    li.dataset.text=row.text;li.dataset.due=row.due;
+    return li;
+  }));
+  // Las propuestas nacen debajo de los dos cuadros de texto: sin esto el aviso dice
+  // que hay tres y no se ve ninguna.
+  if(rows.length)$('proposed').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function marked(){
+  return [...$('proposedList').children]
+    .filter(li=>li.querySelector('input').checked)
+    .map(li=>({text:li.dataset.text,due:li.dataset.due}));
+}
+$('propose').onclick=()=>task('Leyendo el acta en este equipo…',async()=>{
+  const out=await api('propose',{model:$('model').value,source:$('minutes').value||$('source').value});
+  proposalView(out.proposed);
+  return out.proposed.length
+    ?`${out.proposed.length} pendiente${out.proposed.length===1?'':'s'} en el acta. Marca los que quieras apuntar.`
+    :'No he leído nada pendiente en el acta.';
+});
+$('dropProposal').onclick=()=>{proposalView([])};
+$('keep').onclick=()=>task('Apuntando…',async()=>{
+  const chosen=marked();
+  if(!chosen.length){proposalView([]);return 'No había nada marcado.'}
+  let last;
+  for(const one of chosen)last=await api('remind',{id:current.id,text:one.text,due:one.due});
+  proposalView([]);
+  if(last)pendingView(last.pending);
+  return `Apuntado${chosen.length>1?'s':''} ${chosen.length} en Memoria.`;
+});
+
 /* Grabar una reunion. El reparto en tramos vive en meeting.js; aqui estan el
    microfono y la pantalla. El audio no sale de este PC. */
 let meeting=null, meetMic=null, carry=null, flight=null, meetClock=null;
@@ -468,7 +513,7 @@ function meetFace(state){
     ?`Grabando  ·  ${mins}:${String(secs).padStart(2,'0')}${waiting}`
     :(state.pending?`Terminando${waiting}`:'');
   // El micrófono y el reconocimiento de voz son los mismos: o se graba o se conversa.
-  for(const id of ['talk','mic','toText','make','export','fileBtn','clearMeeting'])
+  for(const id of ['talk','mic','toText','make','export','fileBtn','clearMeeting','propose'])
     $(id).disabled=on||blocked;
   $('meetState').classList.toggle('error',!!state?.slow);
   if(state?.slow)notice('Este PC transcribe más despacio de lo que dura la reunión. '
@@ -684,7 +729,8 @@ $('make').onclick=()=>{
 };
 $('clearMeeting').onclick=()=>{
   if(!confirm('Se borrarán el acta y la transcripción de este proyecto. ¿Ya descargaste lo que necesitas?'))return;
-  task('Preparando reunión…',async()=>{unload();$('source').value='';$('minutes').value='';edit();await flush()});
+  task('Preparando reunión…',async()=>{unload();$('source').value='';$('minutes').value='';
+    proposalView([]);edit();await flush()});
 };
 $('export').onclick=()=>task('Preparando Word…',async()=>{
   saveBlob(await api('word',{id:current.id}),filename('Acta','docx'));

@@ -67,7 +67,12 @@
       <div><label for="minutes">Borrador del acta</label>
         <textarea id="minutes" maxlength="500000" placeholder="Acuerdos, responsables y pendientes"></textarea></div></div>
     <div class="toolbar"><button id="make" class="primary">Generar acta</button><button id="export">Descargar Word</button>
-    <button id="clearMeeting">Nueva reunión</button></div>
+    <button id="propose">Sacar los pendientes</button><button id="clearMeeting">Nueva reunión</button></div>
+    <div id="proposed" hidden><p class="muted">Lo que ALPHA ha leído en el acta. <b>Nada se apunta hasta que lo marques.</b>
+      Solo propone lo que está escrito: si falta algo, apúntalo tú.</p>
+      <ul id="proposedList"></ul>
+      <div class="toolbar"><button id="keep" class="primary">Apuntar lo marcado</button>
+        <button id="dropProposal">Descartar</button></div></div>
     <p class="muted">Un borrador por proyecto. Revisa las cifras y los acuerdos, y descarga el Word antes de empezar otra reunión.</p>
   </section>
   <section id="memory" class="panel">

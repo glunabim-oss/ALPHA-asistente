@@ -44,6 +44,11 @@ Hablando también puedes pedirle cosas, no solo conversar:
   "en qué proyecto estoy" / "abre el proyecto Torre Norte"
   "repite eso"  ·  "qué puedes hacer"
 
+En Reuniones, "Sacar los pendientes" lee el acta y propone lo que queda
+por hacer. Propone, no apunta: nada se guarda hasta que lo marcas y
+pulsas "Apuntar lo marcado". Si algo no esta escrito en el acta, no
+sale; si falta algo, apuntalo tu.
+
 En Reuniones, "Grabar la reunion" graba en este PC y va escribiendo la
 transcripcion por tramos de dos minutos, con la hora de cada tramo. Los
 tramos se pisan medio segundo para no perder palabras, asi que alguna

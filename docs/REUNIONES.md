@@ -35,6 +35,24 @@ pone al día cuando se para. Nada se descarta por ir con retraso.
   de dar la reunión por transcrita.
 - Un tramo en el que nadie habló no escribe una línea en blanco.
 
+## Los pendientes que el acta deja escritos
+
+**Sacar los pendientes** lee el acta y propone lo que queda por hacer. Lo importante
+está en el verbo: **propone**. Nada se apunta hasta que lo marcas y pulsas «Apuntar lo
+marcado». El modelo no escribe en tu proyecto; tú sí.
+
+Dos cosas no las decide el modelo:
+
+- **Las fechas.** Las lee la misma regla de siempre, la que no adivina. «Antes del
+  viernes» es un plazo; lo que no encaja se queda sin fecha y se ve así en la lista.
+- **Lo que no está en el acta no sale.** Si las palabras de una propuesta no están
+  escritas en el texto, se cae antes de llegar a la pantalla. Se exigen dos tercios de
+  las palabras con peso: pedirlas todas tiraba acuerdos de verdad por una conjugación
+  («entregar» frente a «entrega»), y no pedir casi ninguna dejaba pasar lo inventado.
+
+Un pendiente inventado dentro de un acta es peor que uno que falte, porque tiene cara
+de acuerdo. Por eso el filtro es estricto y por eso **si falta algo, lo apuntas tú**.
+
 ## Lo que no hace
 
 - **No separa quién habla.** La transcripción es un texto corrido.

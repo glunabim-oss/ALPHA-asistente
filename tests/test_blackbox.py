@@ -131,6 +131,34 @@ class ClientTests(unittest.TestCase):
         self.assertIn("ACT_REMIND", [row["code"] for row in events])
         self.assertNotIn("Hidrotec", json.dumps(events, ensure_ascii=False))
 
+    def test_proposing_from_the_minutes_writes_nothing(self):
+        """El modelo lee el acta y propone. Apuntarlo es un clic de quien revisa."""
+        acta = "Se acuerda revisar el caudal del VEX-03 antes del viernes.\n"
+        self.request("chat", {"id": 1, "question": "/nota " + acta, "model": "qwen"})
+        status, body, _ = self.request("propose", {"model": "qwen", "source": acta})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.ok("pending", {"id": 1})["pending"], [],
+                         "propuso, pero no apuntó nada")
+
+    def test_what_the_model_proposes_is_not_what_it_answers(self):
+        """El modelo contesta «/nota RESPUESTA_PRIVADA»: nada de eso puede colarse."""
+        _, body, _ = self.request("propose", {"model": "qwen", "source": "Nada que hacer."})
+        self.assertEqual(body["proposed"], [])
+
+    def test_marking_one_writes_it_with_its_date(self):
+        out = self.ok("remind", {"id": 1, "text": "Entregar el acta", "due": "2027-01-05"})
+        self.assertEqual([row["text"] for row in out["pending"]], ["Entregar el acta"])
+        self.assertEqual(out["pending"][0]["when"], "el martes 5 de enero")
+        events = self.ok("audit")["events"]
+        self.assertIn("remind", [row["action"] for row in events])
+        self.assertNotIn("Entregar el acta", json.dumps(events, ensure_ascii=False))
+
+    def test_a_date_that_is_not_a_date_is_refused(self):
+        """La fecha viene del cliente: «mañana» no es una fecha, es una palabra."""
+        status, body, _ = self.request("remind", {"id": 1, "text": "Lo que sea", "due": "mañana"})
+        self.assertEqual(status, 400, body)
+        self.assertEqual(self.ok("pending", {"id": 1})["pending"], [])
+
     def test_today_crosses_every_project(self):
         """Lo que ALPHA saluda al abrir: lo de hoy, venga del proyecto que venga."""
         other = self.ok("create", {"name": "Torre Norte"})["project"]["id"]

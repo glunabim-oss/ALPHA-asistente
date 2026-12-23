@@ -70,6 +70,14 @@ class Projects:
         text = " ".join(str(text).split())
         if not 1 <= len(text) <= PENDING_LIMIT:
             raise Problem(f"Un pendiente cabe en {PENDING_LIMIT} caracteres.")
+        # La fecha puede venir del cliente, así que aquí se comprueba que sea una fecha.
+        # Guardar «mañana» como si lo fuera rompía después la agenda de todos los
+        # proyectos, que la lee para ordenar.
+        if when:
+            try:
+                date.fromisoformat(when)
+            except ValueError:
+                raise Problem("Esa fecha no es una fecha.", "BAD_DATE") from None
         with self.connection() as con:
             self._project(con, pid)
             con.execute("INSERT INTO pending(project,text,due,created) VALUES(?,?,?,?)",
