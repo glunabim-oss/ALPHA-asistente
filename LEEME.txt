@@ -62,8 +62,8 @@ PRIMER INICIO
    Si el equipo no tiene Edge ni Chrome, ALPHA abre una pestaña en el
    navegador predeterminado y la consola permanece a la vista. Usa el
    enlace temporal de la consola solo en ese mismo PC y mantenlo privado.
-   Si no aparece la ventana al abrir un segundo iniciador, cierra primero
-   la instancia anterior. Se recomienda usar una sola ventana.
+   Si abres el iniciador otra vez con ALPHA ya en marcha, no se levanta un
+   segundo ALPHA: se trae al frente la ventana que ya estaba abierta.
 4. En Equipo, revisa el nombre del PC, CPU, memoria, GPU y discos. La
    referencia de MOONBIM es i5-12400F, 24 GB de RAM y RTX 3060 de 12 GB.
    Si deseas compartir las lecturas, usa «Descargar diagnóstico». El JSON

@@ -19,6 +19,8 @@ BROWSERS = (
     ("LOCALAPPDATA", "Google/Chrome/Application/chrome.exe"),
 )
 SW_MINIMIZE = 6
+SW_RESTORE = 9
+LOCK = "alpha.lock"
 
 
 def find_browser():
@@ -50,6 +52,66 @@ def open_window(link: str, profile: Path, size: str = "1280,880"):
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except (OSError, ValueError):
         return None
+
+
+def claim_single_instance(root: Path):
+    """Reserva el turno de ALPHA en este perfil. Devuelve el archivo abierto, o None.
+
+    El bloqueo lo mantiene el sistema mientras viva el proceso, así que una caída
+    no deja a ALPHA sin poder abrirse. El archivo no guarda nada.
+    """
+    root.mkdir(parents=True, exist_ok=True)
+    try:
+        handle = open(root / LOCK, "a+b")
+    except OSError:
+        return None
+    try:
+        lock_exclusively(handle)
+    except (OSError, ImportError, ValueError):
+        handle.close()
+        return None
+    return handle
+
+
+def lock_exclusively(handle):
+    """Bloqueo sin espera. Falla si otra instancia ya lo tiene."""
+    try:
+        import msvcrt
+    except ImportError:
+        import fcntl
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    else:
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+
+
+def focus_existing_window(title: str = "ALPHA") -> bool:
+    """Trae al frente la ventana de la instancia que ya estaba abierta."""
+    try:
+        user32 = ctypes.windll.user32
+        signature = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    except (AttributeError, OSError):
+        return False
+    found = []
+
+    def visit(handle, _):
+        length = user32.GetWindowTextLengthW(handle)
+        if length and user32.IsWindowVisible(handle):
+            text = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(handle, text, length + 1)
+            if text.value.startswith(title):
+                found.append(handle)
+                return False
+        return True
+
+    try:
+        user32.EnumWindows(signature(visit), None)
+        for handle in found:
+            user32.ShowWindow(handle, SW_RESTORE)
+            user32.SetForegroundWindow(handle)
+    except OSError:
+        return False
+    return bool(found)
 
 
 def minimize_console():

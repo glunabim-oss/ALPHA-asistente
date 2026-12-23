@@ -18,23 +18,33 @@ Abre ALPHA desde un acceso directo, ve una ventana con el nombre y el icono de A
 | Perfil separado del navegador personal | Hecho. `%LOCALAPPDATA%\GELA\ALPHA\ventana`. Sin extensiones ni sesiones del perfil de trabajo, y el permiso del micrófono queda recordado solo para ALPHA. |
 | Consola fuera del camino | Hecho. Queda minimizada en la barra de tareas, disponible para el diagnóstico. |
 | Cerrar la ventana termina el servicio | Hecho. Antes de detenerse espera a que termine la operación en curso, hasta 180 segundos, para no perder una transcripción. |
+| Icono propio en la ventana y la barra de tareas | Hecho. La ventana de aplicación toma el icono de la página, `ui/icono.svg`, con la misma alfa de la marca. |
+| Un solo ALPHA a la vez | Hecho. El segundo iniciador no levanta otro servicio: trae al frente la ventana abierta y termina. El bloqueo lo mantiene Windows mientras viva el proceso, así que una caída no deja ALPHA sin poder abrirse. |
 | Equipo sin Edge ni Chrome | ALPHA abre una pestaña en el navegador predeterminado y deja la consola a la vista, como en 0.1.0. |
 
-**Lo que todavía delata que no es un programa instalado.** El icono y el nombre en la barra de tareas son los del navegador. Hay que extraer un ZIP y ejecutar un `.cmd`. Dos iniciadores abren dos ALPHA. La consola existe, aunque esté minimizada.
+**Lo que todavía delata que no es un programa instalado.** Hay que extraer un ZIP y ejecutar un `.cmd` desde la carpeta, en lugar de abrir un acceso directo. La consola existe, aunque esté minimizada. El nombre que agrupa la ventana en la barra de tareas sigue siendo el del navegador, aunque el icono ya sea el de ALPHA.
 
 ## 3. Niveles pendientes, en orden propuesto
 
 | Nivel | Trabajo | Evidencia de cierre | Horas estimadas |
 | --- | --- | --- | ---: |
-| N2 | Identidad propia: icono, nombre de ventana y acceso directo en el menú inicio y el escritorio, con `AppUserModelID` para que la barra de tareas agrupe ALPHA y no el navegador. | La ventana y la barra de tareas muestran ALPHA. El acceso directo abre el programa sin pasar por la carpeta. | 3–5 |
-| N3 | Un solo ALPHA a la vez. El segundo intento muestra la ventana existente en lugar de levantar otro servicio. | Dos aperturas seguidas dejan un proceso, una ventana y una sola base abierta. | 3–4 |
+| N2 | Resto de la identidad: acceso directo en el menú inicio y el escritorio, y `AppUserModelID` para que la barra de tareas agrupe ALPHA y no el navegador. | El acceso directo abre el programa sin pasar por la carpeta. | 2–3 |
 | N4 | Arranque sin consola: `pythonw.exe`, registro de errores en archivo y un aviso visible si el inicio falla. | Un fallo de Python, de bitácora o de puerto se explica en pantalla, sin consola y sin mensajes perdidos. | 4–6 |
 | N5 | Paquete ejecutable con PyInstaller: una carpeta con `ALPHA.exe` que no exige instalar Python. | El ejecutable arranca en un Windows limpio, sin Python previo, y las comprobaciones siguen pasando. | 8–12 |
 | N6 | Instalador y actualización: instalación en Archivos de programa, desinstalación limpia y conservación de los datos del perfil entre versiones. | Instalar, actualizar y desinstalar sin tocar `alpha.sqlite` ni `audit.sqlite`. | 8–14 |
 
-**Estimación orientativa.** 6 a 9 horas hasta que ALPHA tenga identidad propia y una sola instancia, que es lo que más se nota. 26 a 41 horas hasta el instalador. No son horas trabajadas ni una fecha comprometida.
+**Estimación orientativa.** 6 a 9 horas para terminar el acceso directo y el arranque sin consola, que es lo que queda de la molestia diaria. 22 a 35 horas más si se decide empaquetar e instalar. No son horas trabajadas ni una fecha comprometida.
 
-**Decisiones que requieren tu opinión antes de N5.** Un ejecutable de PyInstaller pesa del orden de 60 a 80 MB, lo detectan como sospechoso algunos antivirus mientras no esté firmado, y firmarlo tiene un costo anual. La alternativa es mantener la carpeta con el iniciador y resolver solo N2, N3 y N4, que es mucho más barato y cubre casi toda la molestia. También está pendiente elegir entre seguir usando el navegador en modo aplicación o incorporar WebView2 con una dependencia de Python adicional, que daría icono y título propios sin empaquetar nada.
+## 3.1 Recomendación sobre el empaquetado
+
+**No empaquetar todavía.** Quedarse en la carpeta con iniciador y terminar N2 y N4 primero. Las razones, en orden de peso:
+
+1. Un ejecutable sin firmar provoca el aviso «Windows protegió tu PC» de SmartScreen y detecciones de antivirus. Para un usuario que ya tiene Python instalado, eso es peor que el `.cmd` que hay hoy. Firmar tiene un costo anual que no se justifica para un programa de uso interno.
+2. El empaquetado no simplifica la parte difícil. El reconocimiento de voz seguirá viviendo en su propio entorno de Python en `%LOCALAPPDATA%`, porque `motor/audio.py` se ejecuta como proceso aparte con el intérprete de ese entorno. Un paquete tendría que convivir con él igual que ahora.
+3. Empaquetar cambia cómo se resuelven las rutas de `ui/` y del proceso de voz, así que introduce una clase nueva de fallos justo sobre una candidata que todavía no se ha validado en MOONBIM. Primero hay que saber que rc2 funciona en el equipo real.
+4. Lo que más se nota ya está resuelto o es barato: ventana propia, icono, instancia única y, con N4, el arranque sin consola. El ZIP y el `.cmd` solo molestan la primera vez.
+
+Conviene revisar esta recomendación cuando ALPHA se entregue a alguien que no sea el autor, o cuando haya presupuesto para firmar. También queda abierta la alternativa de WebView2 con una dependencia de Python adicional, que daría ventana y título propios sin empaquetar nada.
 
 ## 4. Relación con la conversación por voz
 

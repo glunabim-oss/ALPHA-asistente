@@ -1,6 +1,7 @@
 """ALPHA para Windows. Punto de composición y ciclo de vida."""
 import sqlite3
 import threading
+from time import sleep
 import webbrowser
 
 from motor import VERSION
@@ -11,10 +12,18 @@ from motor.projects import Projects
 from motor.server import LocalServer
 from motor.services import Assistant, Engines
 from motor.voice import ROOT, probe_voice, transcribe
-from motor.window import close_with_window, minimize_console, open_window
+from motor.window import (claim_single_instance, close_with_window, focus_existing_window,
+                          minimize_console, open_window)
 
 
 def main():
+    turn = claim_single_instance(ROOT)
+    if turn is None:
+        print("ALPHA ya esta abierto en este PC.")
+        if not focus_existing_window():
+            print("Busca la ventana de ALPHA en la barra de tareas.")
+            sleep(4)
+        return 0
     engines = Engines(diagnostics, pull_model, run_model, transcribe, probe_voice)
     try:
         audit = Audit(ROOT)
@@ -41,6 +50,7 @@ def main():
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+    turn.close()
     return 0
 
 

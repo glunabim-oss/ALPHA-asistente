@@ -83,6 +83,28 @@ class WindowTests(unittest.TestCase):
         self.assertTrue(self.started.wait(3))
         return harness, job
 
+    def test_only_one_alpha_at_a_time_in_the_same_profile(self):
+        """El segundo iniciador no debe levantar otro servicio sobre los mismos datos."""
+        first = window.claim_single_instance(self.root)
+        self.assertIsNotNone(first)
+        self.addCleanup(first.close)
+        self.assertIsNone(window.claim_single_instance(self.root))
+        first.close()
+        second = window.claim_single_instance(self.root)
+        self.assertIsNotNone(second, "cerrar ALPHA debe liberar el turno")
+        second.close()
+
+    def test_another_profile_is_independent(self):
+        """Dos perfiles de Windows distintos pueden usar ALPHA a la vez."""
+        mine = window.claim_single_instance(self.root)
+        self.addCleanup(mine.close)
+        other = window.claim_single_instance(self.root / "otro")
+        self.assertIsNotNone(other)
+        other.close()
+
+    def test_without_windows_there_is_no_window_to_focus(self):
+        self.assertFalse(window.focus_existing_window())
+
     def test_closing_the_window_respects_the_work_in_progress(self):
         harness, job = self.working_harness()
         server = SimpleNamespace(closed=False)

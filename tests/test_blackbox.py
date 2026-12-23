@@ -78,6 +78,23 @@ class ClientTests(unittest.TestCase):
             self.assertEqual((status, run), (403, None))
         self.assertEqual(len(self.ok("open", {"id": 1})["projects"]), 1)
 
+    def fetch(self, path):
+        with closing(HTTPConnection("127.0.0.1", self.server.server_port, timeout=8)) as client:
+            client.request("GET", path)
+            reply = client.getresponse()
+            return reply.status, reply.headers.get_content_type(), reply.read()
+
+    def test_the_window_receives_its_icon_with_the_interface(self):
+        """La ventana de aplicación toma el icono de la página."""
+        for path, kind in (("/", "text/html"), ("/ui.css", "text/css"),
+                           ("/alpha.js", "text/javascript"), ("/voice.js", "text/javascript"),
+                           ("/icono.svg", "image/svg+xml")):
+            status, served, body = self.fetch(path)
+            self.assertEqual((status, served), (200, kind), path)
+            self.assertTrue(body)
+        self.assertIn(b'href="/icono.svg"', self.fetch("/")[2])
+        self.assertEqual(self.fetch("/otro.svg")[0], 404)
+
     def test_rejection_precedes_tool_execution(self):
         for route, data, code in (
             ("arbitrary_payload", {}, "TOOL_DENIED"),
