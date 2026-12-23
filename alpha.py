@@ -10,7 +10,7 @@ from motor import VERSION
 from motor.contracts import File
 from motor.audit import Audit, AuditError
 from motor.harness import Harness
-from motor.local import diagnostics, engine_state, pull_model, run_model
+from motor.local import diagnostics, engine_state, pull_model, run_model, run_tools
 from motor.projects import Projects
 from motor.server import LocalServer
 from motor.services import Assistant, Engines
@@ -58,7 +58,8 @@ def main():
             return File(data, "audio/wav")
 
         engines = Engines(diagnostics, pull_model, run_model, transcribe, probe_voice,
-                          engine_state, forget_device, voice_of, speak_state)
+                          engine_state, forget_device, voice_of, speak_state,
+                          run_tools)
         try:
             audit = Audit(ROOT)
         except (OSError, sqlite3.Error, AuditError):

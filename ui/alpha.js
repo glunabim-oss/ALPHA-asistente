@@ -362,6 +362,57 @@ function sources(looked){
   }
   return box;
 }
+// ───── Lo que ALPHA quiere hacer y no puede hacer solo ───────────────────────
+// Lo irreversible se para y se pregunta. Aquí se enseña escrito, con lo que
+// haría, y no se ejecuta hasta que le das al botón.
+function permission(asks){
+  const box=document.createElement('div');
+  box.className='asks';
+  for(const ask of asks){
+    const one=document.createElement('p');
+    const what=document.createElement('strong');
+    what.textContent=ASK_NAMES[ask.tool]||ask.tool;
+    const detail=document.createElement('small');
+    detail.textContent=' '+Object.entries(ask.args||{}).map(([k,v])=>k+': '+v).join(', ');
+    const yes=document.createElement('button');
+    yes.className='primary';yes.textContent='Hazlo';
+    const no=document.createElement('button');
+    no.textContent='Déjalo';
+    no.onclick=()=>{waiting=null;
+      one.replaceChildren(document.createTextNode('Lo he dejado como estaba.'))};
+    yes.onclick=async()=>{
+      yes.disabled=no.disabled=true;
+      try{
+        const out=await api('confirm',{id:current.id,tool:ask.tool,
+                                       args:JSON.stringify(ask.args||{})});
+        // Contestada: ya no espera nada, y no debe reaparecer al redibujar.
+        waiting=null;
+        one.replaceChildren(document.createTextNode(out.answer||'Hecho.'));
+        // Recargar el hilo borra esa línea. Lo hecho tiene que quedar a la
+        // vista: aprobar algo y que no pase nada visible es lo peor de todo.
+        notice(out.answer||'Hecho.');
+        show(await api('open',{id:current.id}));
+      }catch(e){
+        yes.disabled=no.disabled=false;
+        notice(e.message,true);
+      }
+    };
+    one.append(what,detail,document.createElement('br'),yes,no);
+    box.append(one);
+  }
+  return box;
+}
+const ASK_NAMES={quitar_pendiente:'Quitar un pendiente de la lista',
+  borrar_proyecto:'Borrar un proyecto entero con todo lo suyo'};
+// Lo que espera tu permiso, y de qué proyecto. El hilo se redibuja al cambiar
+// de pantalla, así que sin esto la pregunta desaparecía y volvías pensando que
+// ALPHA lo había hecho.
+let waiting=null;
+function askAgain(){
+  if(!waiting||!current||waiting.id!==current.id)return;
+  const last=$('thread').lastElementChild;
+  if(last)last.append(permission(waiting.asks));
+}
 function greet(name,rows){
   // Al abrir, lo primero es lo de hoy. Si no hay nada, ALPHA no dice nada.
   if(!rows.length)return;
@@ -469,6 +520,7 @@ function show(data){
   for (let k of textFields)$(k).value=current[k];
   $('welcome').hidden=false;$('thread').replaceChildren();lastAnswer='';
   for(let x of data.history)message(x.speaker,x.body,x.stamp);
+  askAgain();
   pendingView(data.pending||[]);
   meetingsView(data.meetings||[]);
   paperView(data.papers||[]);
@@ -521,6 +573,12 @@ $('composer').onsubmit=async e=>{
         if(last)last.append(sources(response.looked));
         $('chatlog').scrollTop=$('chatlog').scrollHeight;
       }
+    }
+    if(response.asks&&response.asks.length){
+      waiting={id:current.id,asks:response.asks};
+      const last=$('thread').lastElementChild;
+      if(last)last.append(permission(response.asks));
+      $('chatlog').scrollTop=$('chatlog').scrollHeight;
     }
     $('responseTime').textContent=response.elapsed?$('model').value+' · '+response.elapsed+' s':'Herramienta local';
   });

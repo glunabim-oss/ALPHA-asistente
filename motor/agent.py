@@ -84,12 +84,15 @@ def catalogue(projects, memory, launch):
             "pedir", "Quita un pendiente de la lista. No es lo mismo que darlo "
             "por hecho: quitarlo lo borra, no lo archiva.",
             {"cual": {"type": "integer"}}, ("cual",),
-            lambda m, pid, a: projects.drop_pending(pid, int(a["cual"]))),
+            lambda m, pid, a: projects.drop_pending(pid, int(a["cual"])),
+            lambda a, saw: "Quitado de la lista. No queda archivado: esto no es "
+                           "darlo por hecho."),
         "borrar_proyecto": Skill(
             "pedir", "Borra un proyecto entero con sus apuntes, reuniones, "
             "pendientes y lo conversado.",
             {"cual": {"type": "integer"}}, ("cual",),
-            lambda m, pid, a: projects.remove(int(a["cual"]))),
+            lambda m, pid, a: projects.remove(int(a["cual"])),
+            lambda a, saw: "Proyecto borrado con todo lo suyo."),
     }
 
 

@@ -1,4 +1,5 @@
 """Casos de uso. El texto generado nunca se interpreta como una instrucción."""
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from io import BytesIO
@@ -8,6 +9,8 @@ from typing import Callable
 from .context import facts
 from .contracts import File, Problem
 from .document import word
+from .agent import catalogue, check, think
+from .launch import open_thing, resolve
 from .memory import Memory, flatten, grounding, relevant
 from .pending import TEXT_LIMIT as PENDING_LIMIT, due, key_words, spoken
 from .projects import Projects
@@ -37,6 +40,7 @@ class Engines:
     retry_gpu: Callable[[], dict]
     say: Callable[[str], object]
     speak_state: Callable[[], dict]
+    tools: Callable[..., tuple] = None   # Una vuelta del bucle de agente.
 
 
 class Assistant:
@@ -44,6 +48,10 @@ class Assistant:
         self.projects = projects
         self.engines = engines
         self.memory = Memory(projects)
+        # Lo que el modelo puede pedir, con su nivel. Se arma una vez: el
+        # catalogo es cerrado y no cambia durante la sesion.
+        self.skills = catalogue(projects, self.memory,
+                                {"resolve": resolve, "open": open_thing})
 
     def export(self, pid, which=0):
         """El Word de la reunión abierta, o el de una guardada."""
@@ -117,6 +125,8 @@ class Assistant:
         cmd = cmd.lower()
         elapsed = 0
         looked = []
+        steps = []        # Lo que pidio el modelo, para la bitacora.
+        asks = []         # Lo irreversible que quiere hacer y espera tu permiso.
         if cmd == "/notas":
             entries = workspace["entries"]
             ans = "\n".join(f"[{row['day']}]  {row['text']}" for row in entries)
@@ -168,6 +178,31 @@ class Assistant:
             ans = "Apuntado en " + p["name"] + "."
         elif cmd.startswith("/"):
             raise Problem("Comando desconocido. Escribe /ayuda.")
+        elif self.engines.tools is not None:
+            # El bucle de agente. Es un superconjunto del camino de antes: si el
+            # modelo no pide ninguna herramienta, es exactamente una llamada y
+            # una respuesta, como siempre.
+            #
+            # La búsqueda se sigue haciendo aquí, sin preguntarle al modelo: un
+            # 8B es más fiable con los pasajes ya delante que llamando a buscar.
+            # Las herramientas son para actuar y encadenar, no para buscar.
+            context = "\n".join(r["speaker"] + ": " + r["body"] for r in h)[-2000:]
+            looked = relevant(self.memory, q)
+            out = think(self.engines.tools, d["model"], self.skills,
+                        self.projects, self.memory, pid, q,
+                        facts=(facts(self.projects.owner(), p["name"])
+                               + grounding(looked)
+                               + ("\nConversación reciente:\n" + context if context else "")),
+                        owner=self.projects.owner().get("name") or "usuario",
+                        watch=lambda name, tier, code: steps.append(
+                            {"tool": name, "tier": tier, "code": code}))
+            ans = out["answer"]
+            # Lo que hizo se dice, no se da por sabido: una acción silenciosa es
+            # una acción que no puedes comprobar.
+            done = [row["said"] for row in out["did"] if row["said"]]
+            if done:
+                ans = "\n".join(done) + ("\n\n" + ans if ans.strip() else "")
+            asks = out["asks"]
         else:
             context = "\n".join(r["speaker"] + ": " + r["body"] for r in h)[-2000:]
             # Lo que ALPHA ya tiene guardado y toca esta pregunta. Qué entra lo decide
@@ -189,7 +224,30 @@ class Assistant:
         # puedes ver en qué se apoyó.
         return {"answer": ans, "elapsed": elapsed, "kept": kept,
                 "looked": [{"project": hit["project"], "where": hit["where"],
-                            "stamp": hit["stamp"], "text": hit["text"]} for hit in looked]}
+                            "stamp": hit["stamp"], "text": hit["text"]} for hit in looked],
+                "steps": steps, "asks": asks}
+
+    def confirm(self, d):
+        """Ejecutar lo que el modelo pidio y tu has aprobado.
+
+        Esto es lo unico que ejecuta una herramienta de nivel "pedir", y solo
+        llega aqui despues de que la hayas visto escrita y le hayas dado al
+        boton. El nombre se comprueba contra el catalogo: lo que no esta, no
+        se ejecuta, venga de donde venga.
+        """
+        skill = self.skills.get(d["tool"])
+        if skill is None:
+            raise Problem("Esa herramienta no existe.", "TOOL_DENIED", 404)
+        try:
+            args = json.loads(d["args"] or "{}")
+        except ValueError:
+            raise Problem("Argumentos ilegibles.", "AGENT_ARGS", 400) from None
+        if not isinstance(args, dict):
+            raise Problem("Argumentos ilegibles.", "AGENT_ARGS", 400)
+        saw = skill.run(None, d["id"], check(skill, args))
+        said = skill.tells(args, saw) if skill.tells else "Hecho."
+        return {"answer": said, "acted": "ACT_CONFIRMED", "done": d["tool"],
+                "saw": saw if isinstance(saw, dict) else {}}
 
     def propose(self, model, text):
         """Saca del acta lo que queda por hacer. Propone: no apunta nada.

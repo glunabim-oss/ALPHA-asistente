@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 import json
+import re
 import threading
 from time import monotonic_ns, sleep
 from types import MappingProxyType
@@ -93,6 +94,10 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
                            lambda d, _: projects.set_folder(d["id"], d["folder"])),
         # La voz de ALPHA. Va en la plaza pesada a proposito: comparte la
         # tarjeta con Whisper, y en una conversacion van uno detras de otro.
+        # Lo unico que ejecuta una herramienta irreversible, y solo despues
+        # de que el usuario la haya visto escrita y la haya aprobado.
+        "confirm": Tool(pid + (("tool", str), ("args", str)),
+                        lambda d, _: app.confirm(d)),
         "say": Tool((("text", str),), lambda d, _: engines.say(d["text"]), heavy=True),
         "voice_state": Tool((), lambda d, _: engines.speak_state()),
         "openable": Tool((), lambda d, _: {"things": [
@@ -150,6 +155,14 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "quit": Tool((), lambda d, _: {"done": True}),
     }
     return MappingProxyType(tools)
+
+
+def _step_code(step):
+    """Un paso del bucle, en el alfabeto que admite la bitacora."""
+    tier = {"mirar": "LOOK", "abrir": "OPEN", "escribir": "WRITE",
+            "pedir": "ASKED", "?": "UNKNOWN"}.get(step.get("tier"), "UNKNOWN")
+    code = re.sub("[^A-Z0-9_]", "", str(step.get("code", "")).upper())[:24] or "DONE"
+    return ("STEP_" + tier + "_" + code)[:48]
 
 
 class Harness:
@@ -238,6 +251,12 @@ class Harness:
                     # Si la voz ejecutó una orden, la bitácora dice cuál; nunca el texto.
                     acted = result.get("acted") if isinstance(result, dict) else None
                     event("OK", acted if isinstance(acted, str) else "DONE")
+                    # Si el modelo encadeno herramientas, cada paso deja su
+                    # propio rastro: cual, de que nivel y como acabo. Nunca
+                    # que decia.
+                    for step in (result.get("steps") or ()) if isinstance(result, dict) else ():
+                        self.audit.append(run_id, "agent_step", "OK",
+                                          _step_code(step), 0)
                     return result
             except Problem as exc:
                 event("ERROR" if executing else "REJECT", exc.code)

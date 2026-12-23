@@ -177,3 +177,127 @@ class ArgumentTests(unittest.TestCase):
 
     def test_asking_alone_never_includes_pedir(self):
         self.assertNotIn("pedir", ALONE)
+
+
+class ChatLoopTests(unittest.TestCase):
+    """El bucle enganchado a la conversación, por el camino de verdad."""
+
+    def setUp(self):
+        import shutil
+        import tempfile
+        from pathlib import Path
+
+        from motor.projects import Projects
+        from motor.services import Assistant, Engines
+
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        self.projects = Projects(root)
+        self.script = []
+
+        def tools(model, talk, catalog):
+            text, wanted = self.script.pop(0)
+            self.seen = talk
+            return text, wanted, 0.2
+
+        self.engines = Engines(lambda: {}, lambda m: {}, self._no_model,
+                               lambda *a: "", lambda: {}, lambda: {}, lambda: {},
+                               lambda t: {}, lambda: {}, tools)
+        self.alpha = Assistant(self.projects, self.engines)
+
+    def _no_model(self, *args, **kw):
+        raise AssertionError("con bucle no debe usarse el camino viejo")
+
+    def _ask(self, question):
+        return self.alpha.chat({"id": 1, "question": question, "model": "qwen3:8b"})
+
+    def test_an_answer_with_no_tools_is_the_old_path(self):
+        self.script = [("Son las diez.", [])]
+        out = self._ask("¿qué hora es?")
+        self.assertEqual(out["answer"], "Son las diez.")
+        self.assertEqual(out["steps"], [])
+        self.assertTrue(out["kept"])
+
+    def test_writing_happens_and_is_said(self):
+        self.script = [("", [("apuntar", {"texto": "revisar el VEX-03"})]),
+                       ("Hecho.", [])]
+        out = self._ask("apunta que hay que revisar el VEX-03")
+        self.assertIn("Apuntado: revisar el VEX-03", out["answer"])
+        self.assertEqual(out["steps"], [{"tool": "apuntar", "tier": "escribir",
+                                         "code": "OK"}])
+        # Y de verdad está en el proyecto, no solo dicho.
+        entries = self.projects.open(1)["entries"]
+        self.assertEqual(entries[0]["text"], "revisar el VEX-03")
+
+    def test_the_irreversible_reaches_the_answer_as_a_question(self):
+        self.projects.add_pending(1, "pagar el seguro", "")
+        which = self.projects.pending(1)["pending"][0]["id"]
+        self.script = [("", [("quitar_pendiente", {"cual": which})]),
+                       ("¿Te lo quito?", [])]
+        out = self._ask("quita lo del seguro")
+        self.assertEqual(out["asks"][0]["tool"], "quitar_pendiente")
+        # Sigue ahí: nada se borró.
+        self.assertEqual(len(self.projects.pending(1)["pending"]), 1)
+
+    def test_a_command_never_goes_through_the_model(self):
+        self.script = []           # Si lo tocara, reventaría por lista vacía.
+        out = self._ask("/ayuda")
+        self.assertIn("/notas", out["answer"])
+        self.assertEqual(out["steps"], [])
+
+    def test_the_model_gets_the_day_and_what_was_found(self):
+        self.projects.add_note(1, "El VEX-03 lleva filtros F7")
+        self.script = [("Filtros F7.", [])]
+        self._ask("¿qué filtros lleva el VEX-03?")
+        rules = self.seen[0]["content"]
+        self.assertIn("F7", rules)              # lo que encontró la búsqueda
+        self.assertIn("20", rules)              # el año, de la fecha de hoy
+
+
+class ConfirmTests(unittest.TestCase):
+    """La puerta de lo irreversible: sólo pasa lo que tú apruebas."""
+
+    def setUp(self):
+        import shutil
+        import tempfile
+        from pathlib import Path
+
+        from motor.projects import Projects
+        from motor.services import Assistant, Engines
+
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        self.projects = Projects(root)
+        self.alpha = Assistant(self.projects, Engines(*([lambda *a: {}] * 10)))
+
+    def test_it_does_what_you_approved(self):
+        self.projects.add_pending(1, "pagar el seguro", "")
+        which = self.projects.pending(1)["pending"][0]["id"]
+        out = self.alpha.confirm({"id": 1, "tool": "quitar_pendiente",
+                                  "args": '{"cual": %d}' % which})
+        self.assertEqual(out["acted"], "ACT_CONFIRMED")
+        self.assertEqual(self.projects.pending(1)["pending"], [])
+
+    def test_a_tool_outside_the_catalogue_is_refused(self):
+        with self.assertRaises(Problem) as caught:
+            self.alpha.confirm({"id": 1, "tool": "formatear", "args": "{}"})
+        self.assertEqual(caught.exception.code, "TOOL_DENIED")
+
+    def test_unreadable_arguments_are_refused(self):
+        with self.assertRaises(Problem) as caught:
+            self.alpha.confirm({"id": 1, "tool": "quitar_pendiente",
+                                "args": "no soy json"})
+        self.assertEqual(caught.exception.code, "AGENT_ARGS")
+
+    def test_a_list_instead_of_arguments_is_refused(self):
+        with self.assertRaises(Problem):
+            self.alpha.confirm({"id": 1, "tool": "quitar_pendiente", "args": "[1,2]"})
+
+    def test_it_cannot_reach_another_project(self):
+        other = self.projects.create("Torre Norte")["project"]["id"]
+        self.projects.add_pending(other, "lo de la otra obra", "")
+        which = self.projects.pending(other)["pending"][0]["id"]
+        with self.assertRaises(Problem):
+            self.alpha.confirm({"id": 1, "tool": "quitar_pendiente",
+                                "args": '{"cual": %d}' % which})
+        self.assertEqual(len(self.projects.pending(other)["pending"]), 1)
