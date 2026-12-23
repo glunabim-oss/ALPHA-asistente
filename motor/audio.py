@@ -24,6 +24,44 @@ def samples(data, np):
     return decode_audio(io.BytesIO(data), sampling_rate=16000)
 
 
+def open_cuda_libraries():
+    """Las DLL de CUDA que instala pip no estan donde Windows las busca.
+
+    Van a site-packages\\nvidia\\<algo>\\bin, que no esta en la ruta de busqueda
+    de DLL. Sin esto, ctranslate2 no las encuentra y la grafica «no funciona»
+    por un motivo que no tiene nada que ver con la grafica. No se adivina la
+    carpeta: se busca la que haya.
+    """
+    add = getattr(os, "add_dll_directory", None)
+    if add is None:
+        return []  # Fuera de Windows el enlazador ya sabe donde mirar.
+    import site
+    bases = list(site.getsitepackages())
+    try:
+        bases.append(site.getusersitepackages())
+    except Exception:
+        pass
+    found = []
+    seen = set()
+    for base in bases:
+        home = Path(base) / "nvidia"
+        if not home.is_dir():
+            continue
+        for folder in sorted(home.glob("*/bin")) + sorted(home.glob("*/lib")):
+            # Las rutas de paquetes se solapan: la misma carpeta puede salir
+            # dos veces, y contarla dos veces engana al diagnostico.
+            key = os.path.normcase(str(folder))
+            if key in seen:
+                continue
+            seen.add(key)
+            try:
+                add(str(folder))
+                found.append(folder)
+            except OSError:
+                pass
+    return found
+
+
 def main():
     setup = sys.argv[1:] == ["--preparar"]
     dictate = sys.argv[1:] == ["--dictar"]
@@ -31,9 +69,15 @@ def main():
     os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
     if not setup:
         os.environ["HF_HUB_OFFLINE"] = "1"
+    cuda = os.environ.get("ALPHA_WHISPER_DEVICE") == "cuda"
     stage = "IMPORT"
     mark(stage)
     try:
+        if cuda:
+            # Antes de importar: ctranslate2 carga sus DLL al importarse. No se
+            # anuncia como etapa, o se colaria en el mensaje de un fallo que la
+            # etapa real describe mejor.
+            print("ALPHA_CUDA_DIRS", len(open_cuda_libraries()), file=sys.stderr, flush=True)
         import numpy as np
         from faster_whisper import WhisperModel
         model = Path(os.environ["LOCALAPPDATA"]) / "GELA" / "ALPHA" / "whisper-small"
@@ -58,7 +102,6 @@ def main():
         # En la grafica faltan a veces las bibliotecas de CUDA, y eso puede
         # tumbar el proceso entero, no lanzar una excepcion. Por eso lo decide
         # quien puede ver el codigo de salida.
-        cuda = os.environ.get("ALPHA_WHISPER_DEVICE") == "cuda"
         engine = WhisperModel(str(model), local_files_only=True,
                               **({"device": "cuda", "compute_type": "float16"} if cuda
                                  else {"device": "cpu", "compute_type": "int8", "cpu_threads": 4}))

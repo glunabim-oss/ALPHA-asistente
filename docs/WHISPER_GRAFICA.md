@@ -38,6 +38,23 @@ a probar.
 
 Después, en Equipo, **Probar Whisper** dice cuál usó: «en la gráfica» o «en la CPU».
 
+## El fallo que casi te cuesta un giga para nada
+
+En Windows, las DLL de CUDA que instala pip van a
+`site-packages\nvidia\<algo>\bin`, y **esa carpeta no está en la ruta donde Windows
+busca DLL**. Sin hacer nada más, ctranslate2 no las encuentra: la gráfica «no funciona»
+por un motivo que no tiene nada que ver con la gráfica, ALPHA apunta el repliegue, y la
+descarga de 1 GB no sirve de nada.
+
+ALPHA abre esas carpetas antes de importar nada —ctranslate2 carga sus DLL al
+importarse—, y **no adivina el nombre**: busca las que haya bajo `nvidia`, tanto `bin`
+como `lib`, porque el reparto cambia entre sistemas. Si Windows rechaza una, las demás
+siguen.
+
+La versión de cuDNN tampoco se supone: `ACTIVAR_GRAFICA.cmd` lee el ctranslate2 que
+tengas instalado y pide la 9 o la 8 según corresponda. Equivocarse ahí es otra descarga
+de un giga que acaba sin poder cargarse.
+
 ## Lo que no sé
 
 No tengo una NVIDIA donde probarlo, así que no sé si esas dos bibliotecas bastan en

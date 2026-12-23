@@ -12,7 +12,18 @@ choice /C SN /M "Descargar las bibliotecas de CUDA"
 if errorlevel 2 exit /b 0
 set "VENV=%LOCALAPPDATA%\GELA\ALPHA\voz"
 if not exist "%VENV%\Scripts\python.exe" goto sinaudio
-"%VENV%\Scripts\python.exe" -I -m pip install --only-binary=:all: "nvidia-cublas-cu12" "nvidia-cudnn-cu12==9.*"
+rem La version de cuDNN depende de ctranslate2: la 4.5 y posteriores piden la 9,
+rem las anteriores la 8. Se lee la instalada en vez de suponerla. Por un archivo
+rem y no por for /f: ahi las comillas de la ruta se vuelven un campo de minas.
+set "RESP=%TEMP%\alpha_cudnn.txt"
+"%VENV%\Scripts\python.exe" -I "motor\cudnn.py" > "%RESP%"
+if errorlevel 1 goto sinaudio
+set "CUDNN="
+set /p CUDNN=<"%RESP%"
+del /q "%RESP%" 2>nul
+if not defined CUDNN goto sinaudio
+echo Usando cuDNN %CUDNN%, segun la version de ctranslate2 instalada.
+"%VENV%\Scripts\python.exe" -I -m pip install --only-binary=:all: "nvidia-cublas-cu12" "nvidia-cudnn-cu12==%CUDNN%.*"
 if errorlevel 1 goto fail
 rem Olvidar lo que se decidio antes, para que vuelva a probar la grafica.
 del /q "%LOCALAPPDATA%\GELA\ALPHA\whisper-small\motor" 2>nul

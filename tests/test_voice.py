@@ -11,7 +11,7 @@ from unittest import mock
 from unittest.mock import patch
 import wave
 
-from motor import audio, voice
+from motor import audio, cudnn, voice
 from motor.contracts import Problem
 
 
@@ -149,3 +149,53 @@ class DeviceTests(unittest.TestCase):
             with mock.patch.object(voice, "_attempt",
                                    return_value=SimpleNamespace(returncode=0, stdout=said, stderr=b"")):
                 self.assertEqual(voice.probe_voice()["device"], where)
+
+
+class CudnnTests(unittest.TestCase):
+    """Qué cuDNN pide el ctranslate2 instalado. Equivocarse aquí es una descarga
+    de un giga que acaba sin poder cargarse."""
+
+    def test_the_new_ones_want_nine_and_the_old_ones_eight(self):
+        self.assertEqual([cudnn.wanted(v) for v in ("4.0.0", "4.4.9", "4.5.0", "4.6.1", "5.0.0")],
+                         ["8", "8", "9", "9", "9"])
+
+    def test_something_unreadable_takes_the_usual_one(self):
+        for raro in ("", "cuatro", "4", "4.x.1"):
+            self.assertEqual(cudnn.wanted(raro), "9")
+
+
+class CudaPathTests(unittest.TestCase):
+    """Las DLL que instala pip no están donde Windows las busca. Sin esto, la
+    gráfica «no funciona» por un motivo que no tiene que ver con la gráfica."""
+
+    def test_outside_windows_it_adds_nothing(self):
+        with mock.patch.object(audio.os, "add_dll_directory", None, create=True):
+            self.assertEqual(audio.open_cuda_libraries(), [])
+
+    def test_it_finds_the_folders_instead_of_guessing_their_name(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder) / "nvidia"
+            for parte in ("cublas/bin", "cudnn/bin", "cuda_runtime/lib"):
+                (home / parte).mkdir(parents=True)
+            (home / "cudnn" / "include").mkdir()
+            added = []
+            with mock.patch.object(audio.os, "add_dll_directory", added.append, create=True), \
+                 mock.patch("site.getsitepackages", return_value=[folder]), \
+                 mock.patch("site.getusersitepackages", return_value=folder):
+                audio.open_cuda_libraries()
+            self.assertEqual(sorted({Path(p).parent.name for p in added}),
+                             ["cublas", "cuda_runtime", "cudnn"])
+            self.assertNotIn("include", [Path(p).name for p in added])
+
+    def test_a_folder_windows_refuses_does_not_stop_the_rest(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder) / "nvidia"
+            for parte in ("cublas/bin", "cudnn/bin"):
+                (home / parte).mkdir(parents=True)
+            def picky(path):
+                if "cublas" in path:
+                    raise OSError("no")
+            with mock.patch.object(audio.os, "add_dll_directory", picky, create=True), \
+                 mock.patch("site.getsitepackages", return_value=[folder]), \
+                 mock.patch("site.getusersitepackages", return_value=folder):
+                self.assertEqual(len(audio.open_cuda_libraries()), 1)
