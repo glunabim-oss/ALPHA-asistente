@@ -94,6 +94,11 @@ class Memory:
                     for field in ("minutes", "source"):
                         found += self._hits(row[field], wanted, project["name"],
                                             f"la reunión «{row['title']}»", told(row["held"]))
+                # Los documentos que arrastraste: para eso se guardan.
+                for row in con.execute("SELECT name,body,added FROM papers WHERE project=? "
+                                       "ORDER BY id DESC", (project["id"],)):
+                    found += self._hits(row["body"], wanted, project["name"],
+                                        f"el documento «{row['name']}»", told(row["added"]))
                 for row in con.execute("SELECT text,due FROM pending WHERE project=? AND done=''"
                                        " ORDER BY due='' , due, id", (project["id"],)):
                     # La fecha se dice como se habla: un «2026-12-25» leído en voz alta

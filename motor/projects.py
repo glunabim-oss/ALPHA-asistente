@@ -12,6 +12,8 @@ from .pending import (TEXT_LIMIT as PENDING_LIMIT, as_date, due, horizon,
 from .memory import said
 
 TITLE_LIMIT = 80
+PAPER_NAME = 120
+PAPER_LIMIT = 200_000
 
 
 class Projects:
@@ -52,6 +54,11 @@ class Projects:
                 title TEXT NOT NULL, source TEXT NOT NULL DEFAULT '',
                 minutes TEXT NOT NULL DEFAULT '', held TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS meetings_project ON meetings(project,id);
+            CREATE TABLE IF NOT EXISTS papers(
+                id INTEGER PRIMARY KEY,
+                project INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
+                name TEXT NOT NULL, body TEXT NOT NULL, added TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS papers_project ON papers(project,id);
             CREATE TABLE IF NOT EXISTS settings(
                 key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
             INSERT OR IGNORE INTO workspaces(id, name) VALUES(1,'Personal');
@@ -88,7 +95,7 @@ class Projects:
         projects = con.execute("SELECT id,name FROM workspaces ORDER BY id")
         return {"projects": [dict(row) for row in projects], "project": self._project(con, pid),
                 "history": self._history(con, pid), "pending": self._pending(con, pid),
-                "meetings": self._meetings(con, pid)}
+                "meetings": self._meetings(con, pid), "papers": self._papers(con, pid)}
 
     def add_pending(self, pid, text, when=""):
         """Apunta algo por hacer. La fecha solo si se dijo: aquí no se adivina ninguna."""
@@ -156,6 +163,32 @@ class Projects:
             item["late"] = bool(item["due"]) and item["when"].startswith("vencido")
             out.append(item)
         return out
+
+    def add_paper(self, pid, name, body):
+        """Guarda un documento ya leído. El texto llega leído, no el archivo."""
+        name = " ".join(str(name).split())[:PAPER_NAME] or "documento"
+        body = str(body).strip()[:PAPER_LIMIT]
+        if not body:
+            raise Problem("Ese documento no tiene texto que guardar.", "PAPER_EMPTY")
+        with self.connection() as con:
+            self._project(con, pid)
+            con.execute("INSERT INTO papers(project,name,body,added) VALUES (?,?,?,?)",
+                        (pid, name, body, datetime.now().isoformat(timespec="seconds")))
+            return self._workspace(con, pid)
+
+    def drop_paper(self, pid, which):
+        with self.connection() as con:
+            self._project(con, pid)
+            changed = con.execute("DELETE FROM papers WHERE id=? AND project=?", (which, pid))
+            if not changed.rowcount:
+                raise Problem("Ese documento ya no está.", "PAPER_GONE", 409)
+            return self._workspace(con, pid)
+
+    @staticmethod
+    def _papers(con, pid):
+        rows = con.execute("SELECT id,name,added,length(body) AS size FROM papers "
+                           "WHERE project=? ORDER BY id DESC", (pid,))
+        return [dict(row) | {"day": told(dict(row)["added"])} for row in rows]
 
     def ringing(self, now=None):
         """Lo que vence ahora mismo y todavía no se ha avisado.
@@ -317,6 +350,9 @@ class Projects:
                     "meetings": [dict(row) for row in con.execute(
                         "SELECT title,held,source,minutes FROM meetings WHERE project=? "
                         "ORDER BY id", (pid,))],
+                    "papers": [dict(row) for row in con.execute(
+                        "SELECT name,added,body FROM papers WHERE project=? ORDER BY id",
+                        (pid,))],
                     "turns": [dict(row) for row in con.execute(
                         "SELECT speaker,body,stamp FROM turns WHERE project=? ORDER BY id",
                         (pid,))]})

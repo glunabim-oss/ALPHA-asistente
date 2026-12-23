@@ -12,6 +12,7 @@ from .contracts import Problem
 from .actions import Actions
 from .context import facts
 from .memory import grounding, relevant
+from . import papers
 from .conversation import OUTCOMES, Conversation
 from .services import Assistant
 
@@ -90,6 +91,14 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "remove": Tool(pid, lambda d, _: projects.remove(d["id"])),
         "backup": Tool((), lambda d, _: app.backup(), heavy=True),
         # El aviso de lo que vence: lo pregunta la ventana cada poco.
+        # Un documento entra en dos pasos: leerlo (bytes, sin nombre) y guardarlo
+        # (nombre y texto ya leído). Así el binario viaja por la puerta que ya existe.
+        "read": Tool((), lambda data, _: {"text": papers.read(data)},
+                     binary=True, limit=16 * MIB),
+        "paper": Tool(pid + (("name", str), ("text", str)),
+                      lambda d, _: projects.add_paper(d["id"], d["name"], d["text"])),
+        "unpaper": Tool(pid + (("which", int),),
+                        lambda d, _: projects.drop_paper(d["id"], d["which"])),
         "ring": Tool((), lambda d, _: {"ringing": projects.ringing()}),
         "rung": Tool((("which", int),), lambda d, _: projects.rung(d["which"])),
         "finish": Tool(pid + (("which", int),),

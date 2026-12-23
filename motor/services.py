@@ -87,6 +87,9 @@ class Assistant:
                     lines += ["**Acta**", "", meeting["minutes"].rstrip(), ""]
                 if meeting["source"].strip():
                     lines += ["**Transcripción**", "", meeting["source"].rstrip(), ""]
+            for paper in project["papers"]:
+                lines += [f"### Documento: {paper['name']}", f"*{paper['added'][:10]}*", "",
+                          paper["body"].rstrip(), ""]
             if project["turns"]:
                 lines += ["### Lo conversado", ""]
                 for turn in project["turns"]:

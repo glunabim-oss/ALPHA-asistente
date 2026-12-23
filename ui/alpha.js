@@ -17,7 +17,7 @@ function notice(msg='',error=false,delay=6000){
 function failure(e){notice(e.message||String(e),true,0)}
 async function api(route,body={}){
   let r;
-  const sound=route==='audio'||route==='dictate';
+  const sound=route==='audio'||route==='dictate'||route==='read';
   try{
     r=await fetch('/api/'+route,{method:'POST',headers:{'X-Alpha':secret,
       'Content-Type':sound?'application/octet-stream':'application/json'},body:sound?body:JSON.stringify(body)});
@@ -104,6 +104,55 @@ function message(speaker,body,stamp,mark,looked){
   if(looked&&looked.length)el.append(sources(looked));
   $('thread').append(el);$('welcome').hidden=true;
   $('chatlog').scrollTop=$('chatlog').scrollHeight;
+}
+// ───── Documentos del proyecto ────────────────────────────────────────────────
+const PAPER_MAX=16*1024*1024;
+function size(n){
+  // «0 mil caracteres» no es un tamaño: por debajo de mil se dicen tal cual.
+  return n<1000?n+' caracteres'
+    :(n/1000).toFixed(n<10000?1:0).replace('.',',')+' mil caracteres';
+}
+function paperView(rows){
+  if(!$('paperList'))return;
+  $('paperList').replaceChildren(...rows.map(row=>{
+    const li=document.createElement('li');
+    const what=document.createElement('span');
+    what.textContent=row.name;
+    const when=document.createElement('small');
+    when.textContent=row.day+'   ·   '+size(row.size);
+    const out=document.createElement('button');
+    out.textContent='Quitar';
+    out.onclick=()=>{
+      if(!confirm(`Se quitará «${row.name}». El archivo original no se toca.`))return;
+      task('Quitando…',async()=>{
+        show(await api('unpaper',{id:current.id,which:row.id}));
+        return 'Documento quitado.';
+      });
+    };
+    li.append(what,when,out);return li;
+  }));
+  $('paperInfo').textContent=rows.length
+    ?(rows.length===1?'Un documento guardado en '+current.name+'.'
+      :rows.length+' documentos guardados en '+current.name+'.')
+    :'';
+}
+async function takePapers(files){
+  // Uno a uno: si el tercero falla, los dos primeros ya están dentro.
+  // Lo que falla se dice SIEMPRE: un documento que se rechaza en silencio se da
+  // por guardado, y se cuenta con él para responder.
+  const done=[],failed=[];
+  for(const file of files){
+    if(file.size>PAPER_MAX){failed.push(`«${file.name}»: pesa demasiado.`);continue}
+    try{
+      const text=(await api('read',await file.arrayBuffer())).text;
+      show(await api('paper',{id:current.id,name:file.name,text}));
+      done.push(file.name);
+    }catch(e){failed.push(`«${file.name}»: `+e.message)}
+  }
+  const good=done.length===1?`«${done[0]}» leído y guardado en ${current.name}.`
+    :done.length?`${done.length} documentos leídos y guardados en ${current.name}.`:'';
+  if(failed.length&&!done.length)throw Error(failed.join(' '));
+  return [good,...failed].join('   ·   ');
 }
 function sources(looked){
   // Una respuesta apoyada en lo tuyo solo vale si puedes ver en qué se apoyó.
@@ -231,6 +280,7 @@ function show(data){
   for(let x of data.history)message(x.speaker,x.body,x.stamp);
   pendingView(data.pending||[]);
   meetingsView(data.meetings||[]);
+  paperView(data.papers||[]);
   if($('thisProject'))$('thisProject').textContent=current.name;
   $('saveState').textContent='Guardado en este PC';
 }
@@ -844,6 +894,19 @@ $('make').onclick=()=>{
     const out=await api('minutes',{model:$('model').value,source:$('source').value});
     $('minutes').value=out.text;edit();await flush();return 'Borrador guardado. Comprueba el texto con el audio.';
   });
+};
+$('paperFile').onchange=async e=>{
+  const files=[...e.target.files];e.target.value='';
+  if(files.length)await task('Leyendo…',()=>takePapers(files));
+};
+$('drop').ondragenter=$('drop').ondragover=e=>{
+  e.preventDefault();$('drop').classList.add('over');
+};
+$('drop').ondragleave=e=>{e.preventDefault();$('drop').classList.remove('over')};
+$('drop').ondrop=async e=>{
+  e.preventDefault();$('drop').classList.remove('over');
+  const files=[...(e.dataTransfer?.files||[])];
+  if(files.length)await task('Leyendo…',()=>takePapers(files));
 };
 $('backup').onclick=()=>task('Preparando la copia…',async()=>{
   await flush();

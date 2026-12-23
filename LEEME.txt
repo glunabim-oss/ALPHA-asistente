@@ -44,6 +44,11 @@ Hablando también puedes pedirle cosas, no solo conversar:
   "en qué proyecto estoy" / "abre el proyecto Torre Norte"
   "repite eso"  ·  "qué puedes hacer"
 
+En Memoria puedes arrastrar documentos al proyecto: texto (.txt, .md,
+.csv) o Word (.docx). ALPHA los lee y los tiene en cuenta al responder y
+al buscar, citandolos por su nombre. PDF todavia no: guardalo como texto
+o como .docx. El archivo original no se toca y nada sale de este PC.
+
 Un pendiente puede llevar hora: "recuerdame llamar a Hidrotec el viernes
 a las 10". ALPHA avisa cuando llega el momento, una sola vez, y tambien
 de lo que vencio mientras estaba cerrado. Mientras grabas una reunion no
