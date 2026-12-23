@@ -5,7 +5,7 @@ sessionStorage.setItem('alpha-key',secret);
 history.replaceState(null,'','/');
 let current=null, info=null, dirty=0, saved=0, writing=null, timer;
 let blocked=false, record=null, lastAnswer='', voice=null, activeURL='', lastCalc;
-let talking=null, mic=null, meter=null;
+let talking=null, mic=null, meter=null, talkStage='reposo', cutting=false;
 let statusTimer;
 function notice(msg='',error=false,delay=6000){
   clearTimeout(statusTimer);
@@ -26,7 +26,9 @@ async function api(route,body={}){
     const data=await r.json();
     const id=data.run_id?' · '+data.run_id.slice(0,8):'';
     const tag=data.code?' ['+data.code+id+']':'';
-    throw Error((data.error||'La operación no se completó.')+tag);
+    const problem=Error((data.error||'La operación no se completó.')+tag);
+    problem.code=data.code||'';
+    throw problem;
   }
   return route==='word'?r.blob():r.json();
 }
@@ -52,12 +54,15 @@ async function flush(){
 textFields.forEach(k=>$(k).oninput=edit);
 function busy(on,msg=''){
   blocked=on;
+  if(!$('projects'))return;                     // al cerrar ALPHA la pagina ya se vacio
   for (let id of ['projects','create','clear','send','query','make','model','fileBtn','clearMeeting','pull','refresh',
     'probeVoice','verifyAudit','addResult','export','mic','talk','read','toText','quit','saveNotes','example','noteBtn'])$(id).disabled=on;
   for(let id of textFields)$(id).readOnly=on;
   $('mic').disabled=on && !record;
-  // Conversar debe seguir pulsable mientras se conversa: es el boton de colgar.
+  // Conversar y Cerrar ALPHA siguen pulsables mientras se conversa.
   $('talk').disabled=on && !talking?.live;
+  $('quit').disabled=on && !talking?.live;
+  talkFace();
   $('activity').hidden=!on;
   $('activity').textContent=msg;
   if(on)notice(msg,false,0);else notice();
@@ -302,7 +307,8 @@ function stampText(s){return s.replace(/^\[\d\d:\d\d:\d\d\]\s*/gm,'').replace(/\
 /* Conversacion por voz. El turno de palabra vive en talk.js; aqui estan el
    microfono, la voz del sistema y la pantalla. Nada de esto se guarda. */
 const STATES={escuchando:'Te escucho…',transcribiendo:'Entendiendo lo que dijiste…',
-  pensando:'ALPHA está pensando…',hablando:'ALPHA responde…',reposo:''};
+  pensando:'ALPHA está pensando…',hablando:'ALPHA responde…',
+  pausa:'En pausa · el micrófono está en silencio',reposo:''};
 function clock(){return new Date().toLocaleTimeString('es',{hour12:false})}
 function loudness(){
   meter.analyser.getFloatTimeDomainData(meter.data);
@@ -355,16 +361,40 @@ function recordPhrase(alive){
 }
 function speak(text){
   return new Promise(resolve=>{
-    if(!voice||!window.speechSynthesis){resolve();return}
+    if(!voice||!window.speechSynthesis){resolve('fallo');return}
+    cutting=false;
     const u=new SpeechSynthesisUtterance(text.slice(0,3000));
     u.voice=voice;u.lang=voice.lang;
     // Edge a veces no avisa del final con textos largos: el turno no puede quedarse colgado.
-    const rescue=setTimeout(done,Math.min(90000,5000+120*text.length));
-    function done(){clearTimeout(rescue);resolve()}
-    u.onend=u.onerror=done;
+    const rescue=setTimeout(()=>done('fin'),Math.min(90000,5000+120*text.length));
+    function done(how){clearTimeout(rescue);resolve(cutting?'corte':how)}
+    u.onend=()=>done('fin');
+    u.onerror=()=>done('fallo');
     speechSynthesis.speak(u);
   });
 }
+function silence(){
+  cutting=true;
+  window.speechSynthesis?.cancel();
+}
+function talkFace(){
+  if(!$('talk'))return;                         // la pagina puede estar ya cerrada
+  const on=!!talking?.live;
+  $('talk').textContent=on?'Colgar':'Conversar';
+  // Pausar y saltar mandan sobre la conversación: no los apaga el bloqueo general.
+  $('hold').hidden=$('skip').hidden=!on;
+  $('hold').disabled=!on;
+  $('hold').textContent=talking?.paused?'Reanudar':'Pausar';
+  $('skip').disabled=!on||talkStage!=='hablando';
+}
+$('hold').onclick=()=>{
+  if(!talking?.live)return;
+  if(talking.paused)talking.resume();else talking.pause();
+  talkFace();
+};
+$('skip').onclick=()=>{
+  if(talking?.live)talking.skip();
+};
 function releaseMic(){
   window.speechSynthesis?.cancel();
   mic?.getTracks().forEach(t=>t.stop());
@@ -379,23 +409,35 @@ $('talk').onclick=async()=>{
     open:openMic,
     record:recordPhrase,
     say:speak,
+    silence,
     hush:releaseMic,
     api,
     model:()=>$('model').value,
     state:name=>{
+      talkStage=name;
+      talkFace();
       if(!blocked)return;
       $('activity').textContent=STATES[name]||'';
-      notice(STATES[name]||'',false,0);
+      if(name!=='pausa'||!$('notice').classList.contains('error'))notice(STATES[name]||'',false,0);
     },
     heard:text=>message('Tú',text,clock()),
     answer:text=>message('ALPHA',text,clock()),
-    fail:e=>{busy(false);failure(e);$('talk').textContent='Conversar'}
+    fail:(e,stage)=>{
+      if(stage){
+        // La sesión sigue abierta: se dice dónde falló y se espera a la persona.
+        notice('Falló '+stage+'. '+(e.message||e)+' · Pulsa Reanudar para seguir.',true,0);
+        talkFace();
+        return;
+      }
+      busy(false);failure(e);talkFace();
+    }
   });
   busy(true,'Preparando el micrófono…');
-  $('talk').textContent='Colgar';
+  talkFace();
   $('talk').disabled=false;
+  $('quit').disabled=false;
   await talking.start();
-  $('talk').textContent='Conversar';
+  talkFace();
   if(blocked)busy(false);
 };
 $('mic').onclick=async()=>{
@@ -501,12 +543,29 @@ $('duct').onsubmit=async e=>{
 $('addResult').onclick=()=>task('Actualizando memoria…',async()=>{
   $('notes').value=($('notes').value+'\n\n'+lastCalc.text).trim();edit();await flush();return 'Cálculo guardado en '+current.name;
 });
-$('quit').onclick=()=>task('Cerrando…',async()=>{
-  window.speechSynthesis?.cancel();await api('quit');
-  document.body.replaceChildren();const h=document.createElement('h3');
-  h.textContent='ALPHA se cerró. Ya puedes cerrar esta ventana.';document.body.append(h);
+// Colgar deja el turno deshaciendose unos instantes: cerrar espera a que acabe.
+async function quitWhenFree(patience=40000){
+  const until=Date.now()+patience;
+  for(;;){
+    try{return await api('quit')}
+    catch(e){
+      if(e.code!=='BUSY'||Date.now()>until)throw e;
+      $('activity').textContent='Esperando a que termine el turno en curso…';
+      await new Promise(r=>setTimeout(r,400));
+    }
+  }
+}
+$('quit').onclick=async()=>{
+  if(talking?.live){await talking.stop();busy(false)}
+  task('Cerrando…',async()=>{
+    window.speechSynthesis?.cancel();await quitWhenFree();
+    document.body.replaceChildren();const h=document.createElement('h3');
+    h.textContent='ALPHA se cerró. Ya puedes cerrar esta ventana.';document.body.append(h);
+  });
+};
+window.addEventListener('beforeunload',e=>{
+  if(dirty!==saved||(blocked&&!talking?.live)){e.preventDefault();e.returnValue=''}
 });
-window.addEventListener('beforeunload',e=>{if(dirty!==saved||blocked){e.preventDefault();e.returnValue=''}});
 async function start(){
   if(!secret){notice('Abre INICIAR_ALPHA.cmd y usa la ventana que aparece.',true,0);return}
   busy(true,'Abriendo tus proyectos…');

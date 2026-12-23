@@ -9,7 +9,7 @@ from typing import Callable
 
 from .audit import Audit, AuditError
 from .contracts import Problem
-from .conversation import Conversation
+from .conversation import OUTCOMES, Conversation
 from .ducts import velocity
 from .services import Assistant
 
@@ -78,6 +78,8 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
                          lambda d, _: talk.speak(d), heavy=True),
         # Colgar nunca es una tarea pesada: debe funcionar con un turno en vuelo.
         "hush": Tool((("session", str),), lambda d, _: talk.stop(d["session"])),
+        "spoken": Tool((("session", str), ("turn", int), ("outcome", str)),
+                       lambda d, _: talk.played(d)),
         "quit": Tool((), lambda d, _: {"done": True}),
     }
     return MappingProxyType(tools)
@@ -150,6 +152,9 @@ class Harness:
                     if len(raw) != size:
                         raise Problem("La solicitud llegó incompleta.", "SHORT_READ")
                     data = tool.decode(raw)
+                    if action == "spoken":
+                        # Cada final de lectura se audita por su nombre: sonó, se cortó o falló.
+                        action = OUTCOMES.get(data["outcome"], action)
                     if action == "chat":
                         # Clasificar solo los comandos conocidos, jamás registrar el texto.
                         command = data["question"].strip().partition(" ")[0].lower()

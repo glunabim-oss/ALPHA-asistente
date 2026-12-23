@@ -14,6 +14,8 @@ INSTRUCTIONS = (
 HEARD_LIMIT = 1000
 TURNS = 12
 TOKENS = 320
+# Cómo acabó la lectura en voz alta. La bitácora solo admite estas tres.
+OUTCOMES = {"fin": "spoken_done", "corte": "spoken_cut", "fallo": "spoken_failed"}
 
 
 class Conversation:
@@ -28,6 +30,7 @@ class Conversation:
         self._turns = turns
         self._lock = threading.Lock()
         self._token = ""
+        self._closed = ""
         self._history: list[tuple[str, str]] = []
         self._turn = 0
 
@@ -67,10 +70,26 @@ class Conversation:
         with self._lock:
             ended = bool(token) and token == self._token
             if ended:
+                self._closed = self._token
                 self._token = ""
                 self._history = []
                 self._turn = 0
         return {"done": True, "ended": ended}
+
+    def played(self, d: dict) -> dict:
+        """Acredita si la respuesta llegó a sonar. La escribe quien reproduce, no quien responde.
+
+        Se admite la sesión que acaba de cerrarse: colgar durante la lectura es
+        justamente uno de los finales que hay que poder acreditar.
+        """
+        outcome = OUTCOMES.get(d["outcome"])
+        if outcome is None or d["turn"] < 1:
+            raise Problem("Resultado de reproducción no admitido.", "VOICE_OUTCOME")
+        with self._lock:
+            known = d["session"] in (self._token, self._closed) and bool(d["session"])
+            if not known:
+                raise Problem("Esa conversación ya terminó. Empieza otra.", "VOICE_STALE", 409)
+        return {"recorded": outcome}
 
     def _guard(self, token: str):
         if token != self._token:

@@ -22,6 +22,12 @@ la transcribe en este PC, responde y lee la respuesta en voz alta; luego
 vuelve a escucharte. No hay que pulsar nada entre frases. Pulsa Colgar
 para terminar: ahí se suelta el micrófono y se olvida la conversación.
 
+Mientras conversas aparecen dos mandos más. Pausar silencia el micrófono
+sin terminar, y Reanudar sigue donde estabas. Saltar respuesta corta la
+lectura y vuelve a escucharte enseguida. Si algo falla a mitad, ALPHA
+dice en qué etapa fue y se queda en pausa: pulsa Reanudar para seguir.
+Cerrar ALPHA funciona en plena conversación; espera al turno en curso.
+
 Necesita el reconocimiento de voz preparado en Equipo y una voz en
 español instalada en Windows. Lo que hablas no se guarda en el proyecto
 ni se ejecuta como orden, y la bitácora anota el turno pero no su texto.

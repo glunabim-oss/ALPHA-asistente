@@ -113,6 +113,29 @@ class ConversationTests(unittest.TestCase):
         self.assertTrue(self.talk.active)
         self.assertEqual(self.talk.stop(session)["ended"], True)
 
+    def test_only_the_three_known_endings_are_recorded(self):
+        session = self.talk.start()
+        for outcome in ("fin", "corte", "fallo"):
+            self.assertTrue(self.talk.played(
+                {"session": session, "turn": 1, "outcome": outcome})["recorded"])
+        for bad in ("hecho", "", "SPOKEN_DONE"):
+            with self.assertRaises(Problem) as refusal:
+                self.talk.played({"session": session, "turn": 1, "outcome": bad})
+            self.assertEqual(refusal.exception.code, "VOICE_OUTCOME")
+        with self.assertRaises(Problem) as refusal:
+            self.talk.played({"session": session, "turn": 0, "outcome": "fin"})
+        self.assertEqual(refusal.exception.code, "VOICE_OUTCOME")
+
+    def test_hanging_up_during_the_reading_can_still_be_recorded(self):
+        """Colgar mientras ALPHA habla es justo uno de los finales que hay que acreditar."""
+        session = self.talk.start()
+        self.talk.stop(session)
+        self.assertEqual(self.talk.played(
+            {"session": session, "turn": 2, "outcome": "corte"})["recorded"], "spoken_cut")
+        with self.assertRaises(Problem) as refusal:
+            self.talk.played({"session": "00000000", "turn": 1, "outcome": "fin"})
+        self.assertEqual(refusal.exception.code, "VOICE_STALE")
+
     def test_the_instructions_ask_for_speech_not_for_a_screen(self):
         turn(self.talk, "Hola")
         instructions = self.model.systems[-1]

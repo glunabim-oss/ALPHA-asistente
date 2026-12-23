@@ -6,7 +6,15 @@ Hablar con ALPHA y oír su respuesta, sin escribir ni pulsar nada entre frases. 
 
 ## 1. Lo que hace
 
-Se pulsa **Conversar** una vez. ALPHA pide el micrófono, escucha, detecta el final de la frase por el silencio, transcribe con Whisper, responde con Qwen, lee la respuesta con la voz local en español de Windows y vuelve a escuchar. **Colgar** termina.
+Se pulsa **Conversar** una vez. ALPHA pide el micrófono, escucha, detecta el final de la frase por el silencio, transcribe con Whisper, responde con Qwen, lee la respuesta con la voz local en español de Windows y vuelve a escuchar. Durante la conversación aparecen tres mandos más:
+
+| Mando | Qué hace |
+| --- | --- |
+| **Pausar** y **Reanudar** | Silencia el micrófono sin terminar la conversación. Si ALPHA estaba hablando, se calla. El contexto se conserva. |
+| **Saltar respuesta** | Corta la lectura y vuelve a escucharte en el acto, sin pausar. Solo se puede pulsar mientras ALPHA habla. |
+| **Colgar** | Termina, suelta el micrófono y olvida el contexto. |
+
+**Cerrar ALPHA** funciona en plena conversación: cuelga primero y espera a que el turno en curso termine antes de detener el servicio.
 
 | Pieza | Dónde | Responsabilidad |
 | --- | --- | --- |
@@ -23,12 +31,22 @@ Se pulsa **Conversar** una vez. ALPHA pide el micrófono, escucha, detecta el fi
 - **Una respuesta tardía se descarta.** Si se cuelga mientras el modelo piensa, ese turno deja de valer y no reabre la sesión, ni en el servidor ni en la pantalla.
 - **Mientras ALPHA habla no se graba**, de modo que no se responde a sí mismo. No hay interrupción por voz: para cortarlo se pulsa Colgar.
 - **Un turno por vez.** El arnés ya impide dos tareas pesadas a la vez.
+- **Un fallo a mitad no tira la conversación.** Si falla la transcripción, el modelo o la lectura, ALPHA dice en qué etapa fue, se queda en pausa y espera a que pulses Reanudar. No reintenta por su cuenta. Solo terminan la sesión los fallos del micrófono, porque sin él no hay nada que seguir.
+- **La bitácora acredita si la respuesta llegó a sonar**, con `spoken_done`, `spoken_cut` o `spoken_failed`. Lo informa quien reproduce, no quien responde, así que un turno que se corta o se queda sin confirmar se distingue de uno que se oyó entero.
 
 ## 3. Qué está comprobado y qué no
 
-Comprobado en Linux, con un navegador real y motores simulados: un turno completo sin tocar un botón; la prueba de contexto de R01 («Luna») dentro de una sesión y su olvido en la siguiente; el silencio que no genera turnos; colgar mientras el modelo piensa; y la bitácora sin texto hablado.
+Comprobado en Linux, con un navegador real y motores simulados:
 
-**No comprobado todavía**, porque exige MOONBIM: el micrófono real, la voz de Windows, el tiempo que tarda Whisper en cada turno y si conviene reutilizar el proceso en lugar de lanzarlo por frase. Ese tiempo es el dato que decide si la conversación resulta fluida, y es la medición V0 que el plan pide hacer primero.
+- **Cinco turnos seguidos sin tocar un botón** entre frases, con cinco lecturas en voz alta y ningún mensaje repetido.
+- La prueba de contexto de R01 («Luna») dentro de una sesión y su olvido en la siguiente.
+- El silencio no genera turnos ni llega al servidor. Colgar mientras el modelo piensa descarta esa respuesta.
+- Pausar deja de generar turnos y Reanudar sigue donde estaba; Saltar corta la lectura y vuelve a escuchar sin colgar.
+- Un fallo provocado del modelo deja el aviso «Falló al pedir la respuesta», la sesión en pausa, y Reanudar continúa la misma conversación.
+- Cerrar ALPHA en plena conversación cierra limpio.
+- La bitácora de esa sesión quedó con siete turnos, cinco `spoken_done` y dos `spoken_cut`, sin una sola palabra de lo hablado.
+
+**No comprobado todavía**, porque exige MOONBIM: el micrófono real, la voz de Windows, el eco real de unos altavoces abiertos, el tiempo que tarda Whisper en cada turno y si conviene reutilizar el proceso en lugar de lanzarlo por frase. Ese tiempo es el dato que decide si la conversación resulta fluida, y es la medición V0 que el plan pide hacer primero.
 
 ## 4. Ajustes
 

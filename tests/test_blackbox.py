@@ -99,6 +99,36 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(project["history"], [])
         self.assertEqual(project["project"]["notes"], "")
 
+    def test_the_audit_says_whether_the_answer_was_heard(self):
+        """La respuesta del servidor acredita el texto; el canal, que llegó a sonar."""
+        answer = self.request("converse", {"session": "", "model": "qwen", "heard": "Hola"})[1]
+        for outcome in ("fin", "corte"):
+            self.ok("spoken", {"session": answer["session"], "turn": answer["turn"],
+                               "outcome": outcome})
+        actions = [row["action"] for row in self.ok("audit")["events"]]
+        self.assertIn("spoken_done", actions)
+        self.assertIn("spoken_cut", actions)
+        # Ni lo dicho ni lo respondido entran en la bitácora.
+        written = json.dumps(self.ok("audit")["events"], ensure_ascii=False)
+        self.assertNotIn("Hola", written)
+        self.assertNotIn("RESPUESTA_PRIVADA", written)
+
+    def test_closing_alpha_waits_for_the_voice_turn(self):
+        """Un cierre no puede entrar con un turno en vuelo; colgar sí."""
+        session = self.server.harness.talk.start()
+        said = {"session": session, "model": "wait", "heard": "¿Me oyes?"}
+        turn = []
+        thread = threading.Thread(target=lambda: turn.append(self.request("converse", said)))
+        thread.start()
+        self.addCleanup(self.release.set)
+        self.assertTrue(self.started.wait(5))
+        self.assertEqual(self.request("quit")[0], 409)
+        self.assertEqual(self.request("hush", {"session": session})[1]["ended"], True)
+        self.release.set()
+        thread.join(8)
+        self.assertEqual(turn[0][0], 409)
+        self.assertEqual(self.request("quit")[1], {"done": True})
+
     def test_hanging_up_works_while_alpha_is_thinking(self):
         """Colgar no es tarea pesada: debe entrar con un turno en vuelo."""
         session = self.server.harness.talk.start()

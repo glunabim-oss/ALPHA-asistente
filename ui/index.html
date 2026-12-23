@@ -43,6 +43,8 @@
       <div id="activity" hidden></div>
       <form id="composer"><textarea id="query" rows="2" maxlength="3000" placeholder="Escribe a ALPHA o usa /ayuda" aria-label="Mensaje"></textarea>
         <div class="row"><button type="button" id="talk" class="primary" title="Habla con ALPHA por turnos, sin pulsar nada entre frases">Conversar</button>
+          <button type="button" id="hold" hidden title="Silencia el micrófono sin terminar la conversación">Pausar</button>
+          <button type="button" id="skip" hidden title="Corta la respuesta y vuelve a escucharte">Saltar respuesta</button>
           <button type="button" id="mic" title="Pulsa para grabar y vuelve a pulsar para transcribir">Dictar</button>
           <button type="button" id="read">Leer respuesta</button><span class="spacer"></span>
           <button type="submit" class="primary" id="send">Enviar ↑</button>
