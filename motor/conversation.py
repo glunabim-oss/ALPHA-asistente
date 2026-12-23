@@ -32,12 +32,13 @@ class Conversation:
     """
 
     def __init__(self, complete, act=None, keep=None, recall=None, facts=None,
-                 turns: int = TURNS):
+                 ground=None, turns: int = TURNS):
         self._complete = complete
         self._act = act
         self._keep = keep
         self._recall = recall
         self._facts = facts
+        self._ground = ground
         self._turns = turns
         self._lock = threading.Lock()
         self._token = ""
@@ -80,7 +81,8 @@ class Conversation:
         else:
             # La fecha y con quién habla van en las instrucciones, no en la conversación:
             # cambian en cada turno y no son algo que haya dicho nadie.
-            system = INSTRUCTIONS + (self._facts(pid) if self._facts and pid else "")
+            system = (INSTRUCTIONS + (self._facts(pid) if self._facts and pid else "")
+                      + (self._ground(heard) if self._ground else ""))
             answer, elapsed = self._complete(d["model"], system, context, TOKENS)
         with self._lock:
             # La sesión pudo terminar mientras el modelo pensaba: ese turno ya no vale.

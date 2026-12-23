@@ -44,6 +44,12 @@ Hablando también puedes pedirle cosas, no solo conversar:
   "en qué proyecto estoy" / "abre el proyecto Torre Norte"
   "repite eso"  ·  "qué puedes hacer"
 
+Cuando preguntas algo, ALPHA busca primero en lo que tiene guardado
+—notas, actas, reuniones, pendientes y lo hablado, de TODOS los
+proyectos— y le da al modelo los pasajes que tu pregunta toca. Debajo
+de la respuesta, "Mire N cosas que tenias guardadas" ensena en que se
+apoyo, para que puedas comprobarlo.
+
 En Memoria, "Descargar una copia" baja un zip con todo lo que ALPHA
 guarda: la base de datos y un texto que se lee sin ALPHA. Guardalo
 fuera de este PC. No se sube a ningun sitio.

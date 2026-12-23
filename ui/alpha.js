@@ -94,14 +94,33 @@ function saveBlob(blob,name){
 function filename(type,ext){
   return type+'_'+current.name.replace(/[^a-zA-Z0-9_-]/g,'_')+'_'+new Date().toISOString().replace(/\D/g,'').slice(0,14)+'.'+ext;
 }
-function message(speaker,body,stamp,mark){
+function message(speaker,body,stamp,mark,looked){
   const el=document.createElement('article');
   if(speaker==='Tú')el.className='user';else lastAnswer=body;
   if(mark)el.className='acted';
   const who=document.createElement('small');
   who.textContent=speaker+'   ·   '+stamp+(mark?'   ·   '+mark:'');
-  el.append(who,document.createTextNode(body));$('thread').append(el);$('welcome').hidden=true;
+  el.append(who,document.createTextNode(body));
+  if(looked&&looked.length)el.append(sources(looked));
+  $('thread').append(el);$('welcome').hidden=true;
   $('chatlog').scrollTop=$('chatlog').scrollHeight;
+}
+function sources(looked){
+  // Una respuesta apoyada en lo tuyo solo vale si puedes ver en qué se apoyó.
+  const box=document.createElement('details');
+  box.className='looked';
+  const head=document.createElement('summary');
+  head.textContent=looked.length===1?'Miré una cosa que tenías guardada'
+    :'Miré '+looked.length+' cosas que tenías guardadas';
+  box.append(head);
+  for(const hit of looked){
+    const one=document.createElement('p');
+    const from=document.createElement('small');
+    from.textContent=hit.project+'   ·   '+hit.where+(hit.stamp?'   ·   '+hit.stamp:'');
+    one.append(from,document.createTextNode(hit.text));
+    box.append(one);
+  }
+  return box;
 }
 function greet(name,rows){
   // Al abrir, lo primero es lo de hoy. Si no hay nada, ALPHA no dice nada.
@@ -250,7 +269,16 @@ $('composer').onsubmit=async e=>{
     if(response.kept===false){
       // Una búsqueda no se guarda, así que recargar el hilo la borraría de la vista.
       message('Tú',q,clock());message('ALPHA',response.answer,clock(),MARKS[cmd]||'consultado');
-    }else show(await api('open',{id:current.id}));
+    }else{
+      show(await api('open',{id:current.id}));
+      // El hilo se recarga del servidor, que no guarda en qué se apoyó: se pone aquí,
+      // sobre la última respuesta, que es la que acaba de llegar.
+      if(response.looked&&response.looked.length){
+        const last=$('thread').lastElementChild;
+        if(last)last.append(sources(response.looked));
+        $('chatlog').scrollTop=$('chatlog').scrollHeight;
+      }
+    }
     $('responseTime').textContent=response.elapsed?$('model').value+' · '+response.elapsed+' s':'Herramienta local';
   });
   $('query').focus();

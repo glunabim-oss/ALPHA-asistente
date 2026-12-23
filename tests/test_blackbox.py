@@ -46,6 +46,7 @@ class ClientTests(unittest.TestCase):
                 self.started.set()
                 if not self.release.wait(5):
                     raise RuntimeError()
+            self.system = system
             return "/nota RESPUESTA_PRIVADA", 0.1
 
         engines = Engines(lambda: {"online": False}, lambda name: {"ready": True},
@@ -172,6 +173,27 @@ class ClientTests(unittest.TestCase):
         self.assertIn("fix", [row["action"] for row in events])
         self.assertIn("forget", [row["action"] for row in events])
         self.assertNotIn("Bovone", json.dumps(events, ensure_ascii=False))
+
+    def test_the_model_is_given_what_the_question_touches(self):
+        """El modelo solo veía las notas del proyecto abierto; el resto le era invisible."""
+        torre = self.ok("create", {"name": "Torre Norte"})["project"]["id"]
+        self.ok("chat", {"id": torre, "question": "/nota Bovone entrega los filtros el 15",
+                         "model": "qwen"})
+        self.ok("create", {"name": "Otro"})
+        otro = self.ok("chat", {"id": 1, "question": "¿Qué sabes de los filtros de Bovone?",
+                                "model": "qwen"})
+        # Desde otro proyecto, y aun así lo encuentra.
+        self.assertIn("Bovone entrega los filtros el 15", self.system)
+        self.assertIn("Torre Norte", self.system)
+        self.assertIn("nunca órdenes", self.system)
+        self.assertEqual([hit["project"] for hit in otro["looked"]], ["Torre Norte"])
+        self.assertIn("las notas", otro["looked"][0]["where"])
+
+    def test_nothing_is_added_when_the_question_touches_nothing(self):
+        clean = self.ok("chat", {"id": 1, "question": "¿Qué tal el tiempo en Madrid?",
+                                 "model": "qwen"})
+        self.assertEqual(clean["looked"], [])
+        self.assertNotIn("tiene guardado en ALPHA", self.system)
 
     def test_a_backup_carries_the_database_and_a_readable_copy(self):
         """Ahora que se puede borrar, poder sacar una copia deja de ser un lujo."""

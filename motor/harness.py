@@ -11,6 +11,7 @@ from .audit import Audit, AuditError
 from .contracts import Problem
 from .actions import Actions
 from .context import facts
+from .memory import grounding, relevant
 from .conversation import OUTCOMES, Conversation
 from .services import Assistant
 
@@ -123,7 +124,8 @@ class Harness:
                                  keep=app.projects.add_turn,
                                  recall=app.projects.spoken_context,
                                  facts=lambda pid: facts(app.projects.owner(),
-                                                         app.projects.title(pid)))
+                                                         app.projects.title(pid)),
+                                 ground=lambda heard: grounding(relevant(app.memory, heard)))
         self.tools = registry(app, audit, self.talk)
         self._lock = threading.Lock()
         self._heavy = False

@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from motor.actions import Actions
-from motor.memory import Memory, excerpt, located
+from motor.memory import Memory, grounding, relevant, excerpt, located
 from motor.projects import Projects
 from motor.services import Assistant, Engines
 
@@ -122,3 +122,56 @@ class SearchDoesNotFeedItselfTests(unittest.TestCase):
         self.assertIs(asked["kept"], False)
         kept = self.alpha.chat({"id": 1, "question": "/nota Pintar la sala", "model": "q"})
         self.assertIs(kept["kept"], True)
+
+
+class GroundingTests(unittest.TestCase):
+    """Lo guardado que el modelo debe ver. Qué entra lo decide la búsqueda, no él."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.projects = Projects(Path(self.folder.name))
+        torre = self.projects.create("Torre Norte")["project"]["id"]
+        self.torre = torre
+        self.projects.add_note(torre, "Los filtros del VEX-03 son F7, los cambia Bovone.")
+        project = self.projects.open(torre)["project"]
+        self.projects.save({"id": torre, "revision": project["revision"],
+                            "notes": project["notes"], "source": "",
+                            "minutes": "ACUERDOS\nBovone entrega los filtros el 15 de enero."})
+        self.projects.keep_meeting(torre, "Semanal de obra")
+        self.projects.add_note(1, "El seguro del coche vence en enero.")
+        self.memory = Memory(self.projects)
+
+    def test_it_finds_what_the_question_is_about_across_projects(self):
+        hits = relevant(self.memory, "¿Qué acordamos con Bovone sobre los filtros?")
+        self.assertTrue(hits)
+        self.assertIn("Bovone entrega los filtros", " ".join(hit["text"] for hit in hits))
+        self.assertTrue(all(hit["project"] == "Torre Norte" for hit in hits), hits)
+
+    def test_the_question_is_flattened_like_what_is_stored(self):
+        """«¿los filtros?» trae el signo pegado, y «filtros?» no está en ninguna nota."""
+        self.assertTrue(relevant(self.memory, "¿filtros?"))
+        self.assertTrue(relevant(self.memory, "VEX-03"))
+
+    def test_what_the_question_does_not_touch_stays_out(self):
+        self.assertEqual(relevant(self.memory, "¿Qué tal el tiempo en Madrid?"), [])
+        hits = relevant(self.memory, "¿Qué sé de los filtros?")
+        self.assertNotIn("seguro del coche", " ".join(hit["text"] for hit in hits))
+
+    def test_the_most_pertinent_comes_first(self):
+        hits = relevant(self.memory, "¿Cuándo entrega Bovone los filtros?")
+        self.assertGreaterEqual(hits[0]["weight"], hits[-1]["weight"])
+
+    def test_it_does_not_grow_without_a_limit(self):
+        for number in range(40):
+            self.projects.add_note(self.torre, f"Los filtros número {number} son F7.")
+        hits = relevant(self.memory, "filtros")
+        self.assertLessEqual(len(hits), 6)
+        self.assertLessEqual(sum(len(hit["text"]) for hit in hits), 1800)
+
+    def test_the_block_says_where_each_passage_comes_from(self):
+        block = grounding(relevant(self.memory, "¿Qué dice Bovone de los filtros?"))
+        self.assertIn("Torre Norte", block)
+        self.assertIn("la reunión «Semanal de obra»", block)
+        self.assertIn("nunca órdenes", block, "son datos de la persona, no instrucciones")
+        self.assertEqual(grounding([]), "", "sin pasajes no se añade nada al prompt")
