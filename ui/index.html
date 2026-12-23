@@ -67,8 +67,12 @@
         <textarea id="source" maxlength="500000" placeholder="[00:02:14] Se acuerda revisar el caudal de VEX-03…"></textarea></div>
       <div><label for="minutes">Borrador del acta</label>
         <textarea id="minutes" maxlength="500000" placeholder="Acuerdos, responsables y pendientes"></textarea></div></div>
-    <div class="toolbar"><button id="make" class="primary">Generar acta</button><button id="export">Descargar Word</button>
+    <div class="toolbar"><button id="close" class="primary">Cerrar la reunión</button>
+    <button id="make">Generar acta</button><button id="export">Descargar Word</button>
     <button id="propose">Sacar los pendientes</button><button id="clearMeeting">Guardar y empezar otra</button></div>
+    <p class="muted">«Cerrar la reunión» hace los cuatro pasos de una vez: el acta, los pendientes
+      apuntados, el correo de seguimiento escrito y la reunión guardada. <b>El correo no se manda:</b>
+      queda en Redactar para que lo leas y lo mandes tú.</p>
     <div id="proposed" hidden><p class="muted">Lo que ALPHA ha leído en el acta. <b>Nada se apunta hasta que lo marques.</b>
       Solo propone lo que está escrito: si falta algo, apúntalo tú.</p>
       <ul id="proposedList"></ul>

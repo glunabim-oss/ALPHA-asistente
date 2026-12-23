@@ -63,7 +63,7 @@ function busy(on,msg=''){
   if(!$('projects'))return;                     // al cerrar ALPHA la pagina ya se vacio
   for (let id of ['projects','create','clear','send','query','make','model','fileBtn','clearMeeting','pull','refresh',
     'probeVoice','verifyAudit','export','mic','talk','read','toText','quit','saveNotes','noteBtn',
-    'saveOwner','propose','keep','dropProposal','renameProject','removeProject',
+    'saveOwner','propose','keep','dropProposal','renameProject','removeProject','close',
     'backup'])$(id).disabled=on;
   for(let id of textFields)$(id).readOnly=on;
   $('mic').disabled=on && !record;
@@ -115,7 +115,7 @@ function message(speaker,body,stamp,mark,looked){
 // Los nombres de dentro no le dicen nada a nadie: aquí se dicen en cristiano.
 const WORK={audio:'Transcribir una reunión (por tramo)',dictate:'Transcribir lo dictado',
   converse:'Responder hablando',chat:'Responder por escrito',propose:'Sacar pendientes de un acta',
-  diagnostic:'Mirar el equipo',
+  close_meeting:'Cerrar una reunión entera',diagnostic:'Mirar el equipo',
   word:'Generar el Word',backup:'Hacer la copia de seguridad',find:'Buscar en todo',
   probe:'Probar Whisper'};
 let measured=null;
@@ -1246,6 +1246,24 @@ function marked(){
     .filter(li=>li.querySelector('input').checked)
     .map(li=>({text:li.dataset.text,due:li.dataset.due}));
 }
+// Los cuatro pasos de una vez. Antes habia que pedirlos uno a uno, y esa era la
+// diferencia entre un cuaderno y una secretaria.
+$('close').onclick=()=>task('Cerrando la reunión: acta, pendientes y correo…',async()=>{
+  if(!$('source').value.trim()&&!$('minutes').value.trim())
+    throw new Error('No hay ninguna reunión abierta que cerrar.');
+  const out=await api('close_meeting',{id:project,model:$('model').value});
+  // La reunion queda archivada y el panel limpio: se recarga lo que hay ahora.
+  await load();
+  const partes=[];
+  partes.push(out.written_by_you?'Acta: la tuya, sin tocar.':'Acta generada.');
+  partes.push(out.pending.length
+    ?`${out.pending.length} pendiente${out.pending.length===1?'':'s'} apuntado${out.pending.length===1?'':'s'}: `
+      +out.pending.map(p=>p.text+(p.when&&p.when!=='sin fecha'?` (${p.when})`:'')).join('; ')+'.'
+    :'Sin pendientes en el acta.');
+  partes.push(out.trouble?`El correo no ha salido: ${out.trouble}`
+                         :'Correo de seguimiento escrito en Redactar. No se ha mandado.');
+  return partes.join(' ');
+});
 $('propose').onclick=()=>task('Leyendo el acta en este equipo…',async()=>{
   const out=await api('propose',{model:$('model').value,source:$('minutes').value||$('source').value});
   proposalView(out.proposed);

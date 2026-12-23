@@ -38,6 +38,7 @@ sin SQLite. Es el que sirve si algun dia no tienes el programa.
 """
 
 PROPOSAL_LIMIT = 20          # tareas que se proponen de un acta, como mucho
+ABOUT_LIMIT = 1200           # del acta que se le pasa al correo de seguimiento
 
 
 @dataclass(frozen=True)
@@ -72,7 +73,8 @@ class Assistant:
         self.summon = None
         self.skills = catalogue(projects, self.memory,
                                 {"resolve": resolve, "open": open_thing},
-                                write=self.write_letter)
+                                write=self.write_letter,
+                                close=self.close_meeting)
 
     def export(self, pid, which=0):
         """El Word de la reunión abierta, o el de una guardada."""
@@ -488,6 +490,70 @@ class Assistant:
             if len(kept) == PROPOSAL_LIMIT:
                 break
         return kept
+
+    def close_meeting(self, d):
+        """Cerrar una reunion: acta, pendientes y correo, de una vez.
+
+        Hasta hoy eran cuatro botones -generar acta, sacar pendientes, aceptar
+        cada uno, ir a Redactar y escribir el encargo- y cada uno habia que
+        pedirlo. Las piezas estaban todas; lo que faltaba era que alguien las
+        encadenara sin que se lo pidieran. Eso es lo que separa un cuaderno de
+        una secretaria.
+
+        Lo que NO hace, y no se negocia: mandar el correo. Lo deja escrito en
+        Redactar y el boton de enviar lo pulsas tu.
+        """
+        pid = d["id"]
+        model = d["model"]
+        project = self.projects.open(pid)["project"]
+        source = (project.get("source") or "").strip()
+        written = (project.get("minutes") or "").strip()
+        if not source and not written:
+            raise Problem("No hay ninguna reunion abierta que cerrar.", "NO_MEETING")
+
+        # Si ya escribiste el acta a mano, esa manda. Generar otra encima seria
+        # tirar tu trabajo para poner el de un modelo de 8B.
+        minutes = written or self.draft(model, source)
+        if not written:
+            self.projects.put_minutes(pid, minutes)
+
+        # Los pendientes salen del acta y se GUARDAN, no se proponen. Proponer
+        # es volver a pedirle al usuario que haga el trabajo. Cada linea se
+        # comprueba contra lo escrito antes de entrar, asi que no entra lo que
+        # el modelo se invente, y quitar uno es un clic.
+        saved = []
+        for task in self.propose(model, minutes)["proposed"]:
+            self.projects.add_pending(pid, task["text"], task["due"])
+            saved.append(task)
+
+        # El correo de seguimiento. Sin destinatario: ALPHA no sabe quien estaba
+        # en la reunion salvo que lo diga la transcripcion, y un nombre
+        # inventado dentro de un correo tiene cara de dato.
+        letter, trouble = None, ""
+        try:
+            letter = self.write_letter({
+                "id": pid, "model": model, "kind": "correo", "to": "",
+                "about": ("Seguimiento de la reunion. Resume lo acordado y pide "
+                          "lo que falta. Acta:\n\n" + minutes[:ABOUT_LIMIT])})
+        except Problem as exc:
+            # Que falle el correo no puede tirar el acta ni los pendientes, que
+            # ya estan guardados.
+            trouble = str(exc)
+
+        kept = self.projects.keep_meeting(pid, self._meeting_title(minutes, source))
+        return {"minutes": minutes, "written_by_you": bool(written),
+                "pending": saved, "draft": (letter or {}).get("draft", ""),
+                "trouble": trouble, "project": kept}
+
+    @staticmethod
+    def _meeting_title(minutes, source):
+        """El nombre de la reunion: la primera linea con algo de contenido."""
+        for text in (minutes, source):
+            for line in str(text).splitlines():
+                line = line.strip(" \t#-•*·—").strip()
+                if len(line) > 8:
+                    return line[:80]
+        return ""
 
     def draft(self, model, text):
         if not text.strip():

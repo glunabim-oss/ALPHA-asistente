@@ -62,7 +62,7 @@ ORDERS_SAID = {"volumen_arriba": "Subo el volumen.", "volumen_abajo": "Bajo el v
                "parar": "Parado."}
 
 
-def catalogue(projects, memory, launch, write=None):
+def catalogue(projects, memory, launch, write=None, close=None):
     """Lo que ALPHA sabe hacer, con su nivel. Cerrado a proposito."""
     word = {"type": "string"}
     return {
@@ -96,6 +96,18 @@ def catalogue(projects, memory, launch, write=None):
                 {"id": pid, "model": m, "kind": a.get("clase") or "correo",
                  "about": a["sobre"], "to": a.get("para", "")})
             if write else {"escrito": "No puedo redactar ahora mismo."}),
+        "cerrar_reunion": Skill(
+            # Escribe el acta, apunta los pendientes y deja el correo escrito.
+            # Todo eso se deshace, asi que es de escribir y no de pedir permiso.
+            # Lo que no se deshace es mandar el correo, y eso no lo hace.
+            "escribir", "Cierra la reunion abierta: escribe el acta, apunta los "
+            "pendientes que diga y deja un correo de seguimiento escrito en "
+            "Redactar. NO manda el correo. Usalo cuando el usuario diga que la "
+            "reunion ha terminado.",
+            {}, (),
+            lambda m, pid, a: close({"id": pid, "model": m})
+            if close else {"hecho": "No puedo cerrar reuniones ahora mismo."},
+            lambda a, saw: _closed(saw)),
         "proyectos": Skill(
             "mirar", "Los proyectos del usuario y cual tiene abierto.",
             {}, (), lambda m, pid, a: {"proyectos": projects.open(pid)["projects"]}),
@@ -242,6 +254,7 @@ PLAIN = {
     "apuntar": "tomar apuntes en el proyecto abierto",
     "borrar_proyecto": "borrar un proyecto entero (te pregunta antes)",
     "buscar": "buscar en todo lo que tienes guardado",
+    "cerrar_reunion": "cerrar la reunion dejando el acta con sus pendientes y el correo escrito",
     "mandar": "subir el volumen y manejar la musica",
     "pendientes": "decirte lo que queda por hacer",
     "proyectos": "decirte que proyectos tienes",
@@ -252,6 +265,20 @@ PLAIN = {
     "ver_pantalla": "mirar tu pantalla y decirte que hay",
     "wikipedia": "buscar algo en Wikipedia",
 }
+
+
+def _closed(saw) -> str:
+    """Lo que ALPHA dice al cerrar una reunion. Corto, que se oye en voz alta."""
+    if "hecho" in saw:
+        return str(saw["hecho"])
+    tasks = saw.get("pending") or []
+    said = "Acta " + ("tuya, sin tocar" if saw.get("written_by_you") else "escrita")
+    said += ". " + (f"{len(tasks)} pendiente" + ("" if len(tasks) == 1 else "s")
+                    + " apuntado" + ("" if len(tasks) == 1 else "s")
+                    if tasks else "Sin pendientes")
+    said += ". " + ("El correo no ha salido" if saw.get("trouble")
+                    else "Correo de seguimiento en Redactar, sin mandar") + "."
+    return said
 
 
 def can_do(skills) -> str:

@@ -475,6 +475,20 @@ class Projects:
                               "REVISION_CONFLICT", 409)
             return {"revision": data["revision"] + 1}
 
+    def put_minutes(self, pid, text):
+        """Dejar el acta en el proyecto, sin pisar lo que estes escribiendo.
+
+        `save` pide la revision porque dos ventanas pueden editar a la vez.
+        Aqui escribe ALPHA sola, asi que lee la revision y escribe en la MISMA
+        transaccion: nadie se cuela en medio. Pedirle la revision a quien llama
+        seria pedirle que adivine la de dentro.
+        """
+        with self.connection() as con:
+            self._project(con, pid)
+            con.execute("UPDATE workspaces SET minutes=?,revision=revision+1 "
+                        "WHERE id=?", (str(text), pid))
+            return self._workspace(con, pid)
+
     def keep_meeting(self, pid, title="", which=0):
         """Guarda la reunión abierta y deja el proyecto listo para la siguiente.
 

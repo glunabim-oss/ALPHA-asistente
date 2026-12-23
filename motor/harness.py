@@ -94,6 +94,11 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "agenda": Tool((("scope", str),), lambda d, _: projects.agenda(d["scope"])),
         # Proponer y apuntar son dos herramientas a propósito: lo que el modelo saca
         # del acta no se guarda hasta que alguien lo marca.
+        # Cerrar la reunion: acta, pendientes y correo de una vez. Pesada de
+        # verdad -tres llamadas al modelo- asi que ocupa la unica plaza, igual
+        # que cualquiera de las tres por separado.
+        "close_meeting": Tool(pid + (("model", str),),
+                              lambda d, _: app.close_meeting(d), heavy=True),
         "propose": Tool(model + (("source", str),),
                         lambda d, _: app.propose(d["model"], d["source"]), heavy=True),
         "remind": Tool(pid + (("text", str), ("due", str)),
