@@ -43,7 +43,7 @@ COMBOS = {
 }
 DEFAULT = "ctrl+alt+espacio"
 
-STATE = {"thread": None, "combo": "", "why": "", "id": 0}
+STATE = {"thread": None, "combo": "", "why": "", "id": 0, "moved": ""}
 
 
 def said(combo: str) -> str:
@@ -55,6 +55,9 @@ def state() -> dict:
     thread = STATE["thread"]
     return {"on": bool(thread and thread.is_alive()), "combo": STATE["combo"],
             "said": said(STATE["combo"] or DEFAULT), "why": STATE["why"],
+            # Cual se pidio y no se pudo: la ventana lo dice una vez, para que
+            # nadie se quede pulsando una tecla que ya no es la suya.
+            "moved": STATE["moved"],
             "combos": {key: value[2] for key, value in COMBOS.items()}}
 
 
@@ -121,6 +124,27 @@ def listen(on_press, combo: str = DEFAULT) -> bool:
         return False
     STATE.update(thread=thread, combo=combo)
     return True
+
+
+def listen_anywhere(on_press, prefer: str = DEFAULT) -> bool:
+    """Pone la tecla, y si la quieren otros programas, coge la siguiente libre.
+
+    Que una combinacion este cogida no es una noticia para nadie: es una
+    condicion con una respuesta obvia. Hasta hoy ALPHA se lo contaba al usuario,
+    el usuario se lo contaba a Claude, y Claude le decia que eligiera otra en
+    Equipo. Tres pasos para algo que la maquina puede hacer sola.
+
+    Devuelve si quedo puesta alguna. `state()["combo"]` dice cual, y
+    `state()["moved"]` si no es la que se pidio.
+    """
+    for combo in [prefer] + [k for k in COMBOS if k != prefer]:
+        if listen(on_press, combo):
+            STATE["moved"] = "" if combo == prefer else said(prefer)
+            return True
+    STATE["moved"] = ""
+    STATE["why"] = ("Las cuatro combinaciones estan cogidas por otros "
+                    "programas. Cierra alguno y vuelve a abrir ALPHA.")
+    return False
 
 
 def stop() -> bool:

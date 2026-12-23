@@ -167,3 +167,65 @@ class SettingTests(unittest.TestCase):
     def test_turning_it_off_is_kept_too(self):
         self.app.set_hotkey("ctrl+alt+a", False)
         self.assertEqual(self.projects.setting("hotkey_on"), "no")
+
+
+class TakesAFreeKeyTests(unittest.TestCase):
+    """Que una tecla esté cogida no es una noticia: es una condición.
+
+    En MOONBIM la de fábrica la tenía otro programa. ALPHA se rindió, se lo
+    contó al usuario, el usuario se lo contó a Claude y Claude le dijo que
+    eligiera otra en Equipo. Tres pasos para algo que la máquina hace sola.
+    """
+
+    def setUp(self):
+        hotkey.STATE.update(thread=None, combo="", why="", moved="")
+        self.addCleanup(hotkey.stop)
+        self.addCleanup(hotkey.STATE.update, thread=None, combo="", why="", moved="")
+
+    def _only(self, free):
+        """Finge que solo una combinación está libre."""
+        real = hotkey.listen
+
+        def fake(on_press, combo=hotkey.DEFAULT):
+            if combo != free:
+                hotkey.STATE["why"] = "Esa combinación ya la usa otro programa."
+                return False
+            hotkey.STATE.update(combo=combo, why="")
+            return True
+
+        hotkey.listen = fake
+        self.addCleanup(setattr, hotkey, "listen", real)
+
+    def test_it_takes_the_next_free_one_and_says_which(self):
+        self._only("alt+espacio")
+        self.assertTrue(hotkey.listen_anywhere(lambda: None))
+        self.assertEqual(hotkey.STATE["combo"], "alt+espacio")
+        self.assertEqual(hotkey.STATE["moved"], hotkey.said(hotkey.DEFAULT),
+                         "no dice cuál no se pudo")
+
+    def test_the_one_you_asked_for_is_tried_first(self):
+        self._only(hotkey.DEFAULT)
+        self.assertTrue(hotkey.listen_anywhere(lambda: None))
+        self.assertEqual(hotkey.STATE["combo"], hotkey.DEFAULT)
+        self.assertEqual(hotkey.STATE["moved"], "",
+                         "no se movió, así que no debe avisar de nada")
+
+    def test_with_all_four_taken_it_says_so_once(self):
+        self._only("ninguna")
+        self.assertFalse(hotkey.listen_anywhere(lambda: None))
+        self.assertIn("cuatro", hotkey.STATE["why"])
+        self.assertEqual(hotkey.STATE["moved"], "")
+
+    def test_it_never_invents_a_combination(self):
+        # El catálogo es cerrado: nada de probar teclas que ALPHA no ofrece.
+        probadas = []
+        real = hotkey.listen
+
+        def fake(on_press, combo=hotkey.DEFAULT):
+            probadas.append(combo)
+            return False
+
+        hotkey.listen = fake
+        self.addCleanup(setattr, hotkey, "listen", real)
+        hotkey.listen_anywhere(lambda: None)
+        self.assertEqual(sorted(set(probadas)), sorted(hotkey.COMBOS))

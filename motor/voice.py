@@ -498,7 +498,7 @@ def _run(data: bytes, mode: str) -> str:
 # y ALPHA habla muchas veces por minuto: arrancarlo en cada frase seria pagar
 # esa carga entera cada vez. Asi que se arranca una vez y se vigila.
 
-TALK = {"process": None, "where": "", "why": ""}
+TALK = {"process": None, "where": "", "why": "", "freed": 0}
 WAIT = 90          # Lo que se le da para cargar el modelo.
 # Lo que se le da por frase. Estuvo en 60 y era poco: en MOONBIM, con Ollama y
 # el modelo de vista ocupando la grafica, una frase tardo mas de eso y ALPHA
@@ -517,7 +517,11 @@ def speak_ready():
 def speak_state():
     alive = TALK["process"] is not None and TALK["process"].poll() is None
     return {"installed": speak_ready(), "alive": alive,
-            "where": TALK["where"], "why": TALK["why"]}
+            "where": TALK["where"], "why": TALK["why"],
+            # Cuanto quedaba libre cuando ALPHA tuvo que soltar la grafica para
+            # que cupiera la voz. La ventana lo dice, porque el modelo de
+            # conversar tarda un minuto en volver y hay que saber por que.
+            "freed": TALK["freed"]}
 
 
 def start_speaking():
@@ -528,6 +532,7 @@ def start_speaking():
         TALK["why"] = "La voz natural no está instalada."
         return False
     TALK.update(process=None, where="", why="")
+    _make_room()
     try:
         process = subprocess.Popen(
             [str(PYVOICE), "-I", str(TALKER)],
@@ -563,6 +568,39 @@ def start_speaking():
     if not TALK["why"]:
         TALK["why"] = "El motor de voz ha tardado demasiado en cargar."
     return False
+
+
+# Lo que pide la voz para caber en la tarjeta: sus pesos -3,0 GB en disco- mas
+# lo que gasta al generar.
+NEEDS = 3.5
+
+
+def _make_room():
+    """Hacer sitio en la tarjeta antes de cargar la voz, si hace falta.
+
+    En MOONBIM la voz cayo al procesador porque la grafica estaba llena, y
+    hablar tardo mas de un minuto. Que no quepa no es una noticia para nadie:
+    es una condicion con una respuesta obvia, la misma que el boton «Soltar la
+    grafica» de Equipo. Asi que ALPHA se lo hace sola.
+
+    Suelta solo lo que vuelve por si mismo. El modelo de conversar tarda unos 60
+    segundos en volver, asi que esto NO es gratis: solo se hace cuando la voz no
+    cabe de otra manera, y se apunta para poder decirlo.
+    """
+    try:
+        from .hardware import card
+        got = card()
+    except Exception:                         # noqa: BLE001
+        return False
+    if not got or got["free"] >= NEEDS:
+        return False
+    try:
+        from .local import release_models
+        release_models()
+    except Exception:                         # noqa: BLE001
+        return False
+    TALK["freed"] = round(got["free"], 1)
+    return True
 
 
 def warm_voice():

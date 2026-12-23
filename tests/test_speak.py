@@ -412,3 +412,53 @@ class NoSilentFailureTests(unittest.TestCase):
             ultimas = [line for line in trozo.splitlines()[-12:] if line.strip()]
             self.assertTrue(any(re.search(excusas, line) for line in ultimas),
                             "un return None sin motivo tras:\n" + "\n".join(ultimas[-4:]))
+
+
+class MakesRoomTests(unittest.TestCase):
+    """Si la voz no cabe en la tarjeta, ALPHA suelta la gráfica sola.
+
+    Es la misma respuesta que el botón de Equipo. En MOONBIM la voz cayó al
+    procesador por falta de sitio y hablar tardó más de un minuto: nadie gana
+    nada enterándose después.
+    """
+
+    def setUp(self):
+        voice.TALK.update(where="", why="", freed=0)
+        self.addCleanup(voice.TALK.update, where="", why="", freed=0)
+
+    def test_a_full_card_is_emptied(self):
+        soltado = []
+        with mock.patch("motor.hardware.card",
+                        return_value={"name": "RTX 3060", "total": 12.0, "free": 0.7}), \
+             mock.patch("motor.local.release_models",
+                        side_effect=lambda: soltado.append(True)):
+            self.assertTrue(voice._make_room())
+        self.assertEqual(len(soltado), 1, "no soltó la gráfica")
+        self.assertEqual(voice.TALK["freed"], 0.7, "no apunta cuánto quedaba")
+
+    def test_a_card_with_room_is_left_alone(self):
+        # Soltar cuesta un minuto de recarga del modelo de conversar: no se hace
+        # por gusto.
+        soltado = []
+        with mock.patch("motor.hardware.card",
+                        return_value={"name": "RTX 3060", "total": 12.0, "free": 6.9}), \
+             mock.patch("motor.local.release_models",
+                        side_effect=lambda: soltado.append(True)):
+            self.assertFalse(voice._make_room())
+        self.assertEqual(soltado, [], "soltó la gráfica sin necesidad")
+
+    def test_without_a_card_nothing_is_touched(self):
+        with mock.patch("motor.hardware.card", return_value=None):
+            self.assertFalse(voice._make_room())
+
+    def test_a_card_that_cannot_be_read_does_not_break_the_voice(self):
+        # Quedarse mudo porque no se pudo leer la tarjeta sería absurdo.
+        with mock.patch("motor.hardware.card", side_effect=OSError("sin smi")):
+            self.assertFalse(voice._make_room())
+
+    def test_it_runs_before_the_engine_starts(self):
+        from pathlib import Path
+        source = Path(voice.__file__).read_text(encoding="utf-8")
+        cuerpo = source[source.index("def start_speaking("):source.index("def say(")]
+        self.assertLess(cuerpo.index("_make_room()"), cuerpo.index("subprocess.Popen"),
+                        "hace sitio después de cargar: ya no sirve de nada")

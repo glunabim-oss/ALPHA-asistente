@@ -18,8 +18,8 @@ from motor.services import Assistant, Engines
 from motor.voice import (Ear, forget_device, ROOT, probe_voice,
                          retire_hearing, speak_state,
                          say as speak_aloud, stop_speaking, transcribe, warm_voice)
-from motor.hotkey import (DEFAULT as HOTKEY, listen,
-                          said as hotkey_said, state as hotkey_state, summon as called,
+from motor.hotkey import (DEFAULT as HOTKEY, listen_anywhere,
+                          state as hotkey_state, summon as called,
                           stop as stop_hotkey)
 from motor.window import (claim_single_instance, close_with_window, focus_existing_window,
                           has_console, minimize_console, open_window, record, show_message)
@@ -91,8 +91,16 @@ def main():
         # del modelo y sale por la voz de Windows.
         warm_voice()
         if projects.setting("hotkey_on") != "no":
-            if listen(summon, projects.setting("hotkey") or HOTKEY):
-                say("Llamala con " + hotkey_said(projects.setting("hotkey") or HOTKEY) + ".")
+            # Si la que quieres la tiene otro programa, ALPHA coge la siguiente
+            # libre y te dice cual. Antes se rendia y te mandaba a elegir a
+            # mano: una condicion con respuesta obvia no es una noticia.
+            if listen_anywhere(summon, projects.setting("hotkey") or HOTKEY):
+                state = hotkey_state()
+                if state["moved"]:
+                    say("Llamala con " + state["said"] + ". " + state["moved"]
+                        + " la usa otro programa.")
+                else:
+                    say("Llamala con " + state["said"] + ".")
             else:
                 say("Sin tecla de llamada: " + hotkey_state()["why"])
         with LocalServer(harness) as server:
