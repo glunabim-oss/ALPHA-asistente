@@ -12,6 +12,9 @@
 - La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
   reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
   misma voz que la conversación.
+- ALPHA nota cosas sin que se lo pidas (`motor/notice.py`): una reunión grabada
+  y sin acta, apuntes sin fecha de hace semanas. Una sola por apertura, nunca la
+  misma dos veces seguidas. Ver `docs/NOTAR.md`.
 - El bucle ya puede mandar en el equipo y mirar la pantalla, así que
   escribiendo se hace lo mismo que hablando, y se encadena: «mira la pantalla y
   apunta el error» son dos pasos que nadie pidió uno a uno. Bloquear la sesión

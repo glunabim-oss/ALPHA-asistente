@@ -10,6 +10,7 @@ from typing import Callable
 
 from .audit import Audit, AuditError
 from .contracts import Problem
+from .notice import noticed
 from .actions import Actions
 from .context import facts
 from .launch import openable
@@ -98,6 +99,7 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         # de que el usuario la haya visto escrita y la haya aprobado.
         "confirm": Tool(pid + (("tool", str), ("args", str)),
                         lambda d, _: app.confirm(d)),
+        "noticed": Tool((), lambda d, _: noticed(projects)),
         "outside": Tool((), lambda d, _: projects.outside()),
         "save_outside": Tool((("allowed", bool), ("place", str)),
                              lambda d, _: projects.save_outside(d["allowed"], d["place"])),

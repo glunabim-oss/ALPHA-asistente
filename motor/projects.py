@@ -281,6 +281,20 @@ class Projects:
         with self.connection() as con:
             return self._project(con, pid)["name"]
 
+    def setting(self, key: str) -> str:
+        """Un ajuste suelto de este PC. Vacío si no está."""
+        with self.connection() as con:
+            row = con.execute("SELECT value FROM settings WHERE key = ?",
+                              (key,)).fetchone()
+        return row["value"] if row else ""
+
+    def save_setting(self, key: str, value: str):
+        with self.connection() as con:
+            con.execute("INSERT INTO settings(key, value) VALUES(?, ?) "
+                        "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                        (key, str(value)))
+        return value
+
     def outside(self):
         """Si ALPHA puede salir a internet, y desde dónde mira el tiempo.
 
@@ -299,14 +313,8 @@ class Projects:
         # escribirla otra vez.
         if place is None:
             place = self.outside()["place"]
-        place = " ".join(str(place or "").split())[:60]
-        with self.connection() as con:
-            for key, value in (("outside", "si" if allowed else "no"),
-                               ("place", place)):
-                con.execute(
-                    "INSERT INTO settings(key, value) VALUES(?, ?) "
-                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-                    (key, value))
+        self.save_setting("outside", "si" if allowed else "no")
+        self.save_setting("place", " ".join(str(place or "").split())[:60])
         return self.outside()
 
     def owner(self):

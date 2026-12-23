@@ -458,6 +458,14 @@ function askAgain(){
   const last=$('thread').lastElementChild;
   if(last)last.append(permission(waiting.asks));
 }
+async function remark(){
+  // Lo que ALPHA ha notado por su cuenta, si hay algo. Va DESPUES de la agenda
+  // y solo si no la hubo: dos avisos al abrir son uno de mas.
+  try{
+    const out=await api('noticed',{});
+    if(out.say)notice(out.say,false,0);
+  }catch(e){/* Notar es un extra: si falla, ALPHA abre igual. */}
+}
 function greet(name,rows){
   // Al abrir, lo primero es lo de hoy. Si no hay nada, ALPHA no dice nada.
   if(!rows.length)return;
@@ -1386,7 +1394,10 @@ async function start(){
     if(me.name)$('ownerState').textContent='ALPHA ya sabe quién eres.';
     await loadOutside();
     await refresh();busy(false);
-    greet(me.name,(await api('agenda',{scope:'today'})).agenda);
+    const today=(await api('agenda',{scope:'today'})).agenda;
+    greet(me.name,today);
+    // Si ya te dijo lo de hoy, no se le añade una observación encima.
+    if(!today.length)await remark();
     // Lo que venció mientras ALPHA estaba cerrado se avisa al abrir, no se pierde.
     await ring();
     startRinging();
