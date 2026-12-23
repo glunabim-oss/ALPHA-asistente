@@ -141,6 +141,30 @@ function timingView(rows){
     ?'Usa ALPHA un rato y vuelve a medir: cuantas más veces, mejor el número.'
     :'Todavía no hay nada que medir. Usa ALPHA y vuelve aquí.';
 }
+// Donde corre el modelo y en que se fue el tiempo de la ultima respuesta.
+// Es la diferencia entre «tardo porque se cargaba» y «tarda siempre».
+const PLACE={gpu:'en la gráfica',cpu:'en la memoria del PC, sin usar la gráfica',
+  mixed:'repartido entre la gráfica y la memoria del PC'};
+function engineView(state){
+  const row=(state.loaded||[])[0];
+  const gb=n=>String(n).replace('.',',')+' GB';
+  $('engineWhere').textContent=row
+    ?`${row.name} está cargado ${PLACE[row.where]}`
+      +(row.where==='mixed'?` (${row.gpu_share}% de ${gb(row.gb)} en la gráfica).`
+        :` (${gb(row.where==='gpu'?row.gpu_gb:row.gb)}).`)
+    :(state.error==='MODEL_OFFLINE'
+        ?'Ollama no está abierto, así que no puedo decirte dónde corre el modelo.'
+        :'Ningún modelo cargado ahora mismo. Pregúntale algo a ALPHA y vuelve a medir.');
+  const last=state.last||{};
+  if(!last.total_s){$('engineLast').textContent='';return}
+  const partes=[];
+  if(last.load_s)partes.push(`${seconds(last.load_s*1000)} en cargar el modelo`);
+  if(last.answer_s)partes.push(`${seconds(last.answer_s*1000)} en escribir`
+    // Ollama cuenta en trozos de palabra, así que el número es aproximado.
+    +(last.rate?` (unas ${String(last.rate).replace('.',',')} palabras por segundo)`:''));
+  $('engineLast').textContent=`Última respuesta: ${seconds(last.total_s*1000)}`
+    +(partes.length?', de los que '+partes.join(' y ')+'.':'.');
+}
 function measureText(rows,version){
   // Pensado para pegarlo tal cual en una conversación, no para una hoja de cálculo.
   const lines=['MEDICIÓN DE ALPHA '+version+'   ·   '+new Date().toLocaleString('es-ES'),''];
@@ -1027,6 +1051,8 @@ $('measure').onclick=()=>task('Midiendo…',async()=>{
   const rows=worthShowing(out.timings);
   measured=measureText(rows,out.version);
   timingView(rows);
+  // Si Ollama no contesta, la medición de lo demás sigue valiendo.
+  try{engineView(await api('engine',{}))}catch(e){$('engineWhere').textContent=''}
   $('copyMeasure').disabled=!rows.length;
   return rows.length?null:'Todavía no hay nada que medir. Usa ALPHA un rato y vuelve.';
 });

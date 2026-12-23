@@ -33,6 +33,7 @@ class Engines:
     complete: Callable[..., tuple[str, float]]
     transcribe: Callable[..., str]
     probe_voice: Callable[[], dict]
+    engine_state: Callable[[], dict]
 
 
 class Assistant:

@@ -93,7 +93,7 @@ class PromptTests(unittest.TestCase):
             return "Claro.", 0.2
 
         self.alpha = Assistant(self.projects, Engines(lambda: {}, lambda m: {}, complete,
-                                                      lambda *a: "", lambda: {}))
+                                                      lambda *a: "", lambda: {}, lambda: {}))
         self.talk = Conversation(complete, facts=lambda pid: facts(
             self.projects.owner(), self.projects.title(pid)))
 

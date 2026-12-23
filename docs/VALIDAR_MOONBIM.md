@@ -81,3 +81,22 @@ Si el portapapeles no funciona, aparece el texto abajo para copiarlo a mano.
 4. Si la conversación hablada se sintió **usable** o lenta. Esa es tu respuesta, no un
    número: si hay que esperar cuatro segundos a cada frase, el diseño del bucle de voz
    está mal y hay que rehacerlo antes de seguir añadiendo nada.
+
+---
+
+## Si las respuestas tardan
+
+Equipo → **Qué tarda ALPHA en este PC** → **Medir**. Debajo de la tabla, ALPHA dice
+dónde está corriendo el modelo y en qué se fue el tiempo de la última respuesta. Eso
+distingue dos problemas que se parecen pero no se arreglan igual:
+
+- **«61 s en cargar el modelo»** → Ollama lo había descargado de memoria. ALPHA ahora le
+  pide que lo mantenga media hora, así que esto debería desaparecer a partir del segundo
+  turno. Si vuelve a aparecer en cada respuesta, hay algo que lo está echando.
+- **«en la memoria del PC, sin usar la gráfica»** → Ollama no está usando la 3060. Ahí es
+  donde está el grueso: unas 4 palabras por segundo en vez de unas 50.
+- **«repartido»** → el modelo no cabe entero en la gráfica. Con 12 GB, Qwen3 8B debería
+  caber; si sale repartido, algo más está ocupando la tarjeta.
+
+El número que importa es **las palabras por segundo**. Por debajo de 10, una conversación
+hablada no fluye por mucho que se afine el resto.

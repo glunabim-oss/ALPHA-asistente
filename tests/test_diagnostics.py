@@ -6,9 +6,11 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 from unittest.mock import MagicMock, patch
 
 from motor import hardware, local
+from motor.contracts import Problem
 from motor.audit import Audit
 from motor.harness import Harness
 from motor.projects import Projects
@@ -48,7 +50,7 @@ class DiagnosticsTests(unittest.TestCase):
         stack.enter_context(patch.object(local, "ROOT", self.root))
 
     def test_windows_gpu_path_through_harness(self):
-        engines = Engines(local.diagnostics, None, None, None, None)
+        engines = Engines(local.diagnostics, None, None, None, None, local.engine_state)
         audit = Audit(self.root)
         app = Harness(Assistant(Projects(self.root), engines), audit)
         state = app.run("a"*32, "diagnostic", 2, lambda size: b"{}")
@@ -103,3 +105,46 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertEqual(data["model_error"], "MODEL_OFFLINE")
         self.assertTrue(data["audio"])
         self.assertEqual(data["warnings"], [])
+
+
+class EngineStateTests(unittest.TestCase):
+    """Donde corre el modelo y en qué se fue el tiempo. Es lo que distingue
+    «tardó porque se estaba cargando» de «tarda siempre»."""
+
+    def test_the_breakdown_separates_loading_from_writing(self):
+        out = local._breakdown({"total_duration": 97_000_000_000,
+                                "load_duration": 61_000_000_000,
+                                "prompt_eval_duration": 900_000_000,
+                                "eval_duration": 35_100_000_000, "eval_count": 142})
+        self.assertEqual((out["total_s"], out["load_s"], out["answer_s"]), (97.0, 61.0, 35.1))
+        self.assertEqual(out["rate"], 4.0)
+
+    def test_a_model_already_loaded_reports_no_loading_time(self):
+        out = local._breakdown({"total_duration": 3_000_000_000, "load_duration": 0,
+                                "eval_duration": 2_800_000_000, "eval_count": 140})
+        self.assertIsNone(out["load_s"])
+        self.assertEqual(out["rate"], 50.0)
+
+    def test_nonsense_from_ollama_does_not_become_a_number(self):
+        out = local._breakdown({"total_duration": "pronto", "eval_count": -3})
+        self.assertEqual((out["total_s"], out["words"]), (None, None))
+        self.assertNotIn("rate", out)
+
+    def test_it_says_whether_the_model_sits_in_the_graphics_card(self):
+        for size, vram, where in ((8_000_000_000, 8_000_000_000, "gpu"),
+                                  (8_000_000_000, 0, "cpu"),
+                                  (8_000_000_000, 4_000_000_000, "mixed")):
+            with mock.patch.object(local, "ask_server",
+                                   return_value={"models": [{"name": "qwen3:8b",
+                                                             "size": size, "size_vram": vram}]}):
+                self.assertEqual(local.engine_state()["loaded"][0]["where"], where)
+
+    def test_with_ollama_closed_it_says_so_instead_of_failing(self):
+        with mock.patch.object(local, "ask_server",
+                               side_effect=Problem("cerrado", "MODEL_OFFLINE", 503)):
+            self.assertEqual(local.engine_state()["error"], "MODEL_OFFLINE")
+
+    def test_a_row_without_sizes_is_ignored_rather_than_guessed(self):
+        with mock.patch.object(local, "ask_server",
+                               return_value={"models": [{"name": "x"}, "basura"]}):
+            self.assertEqual(local.engine_state()["loaded"], [])

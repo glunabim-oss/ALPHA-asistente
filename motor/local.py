@@ -58,6 +58,57 @@ def diagnostics():
     return result
 
 
+# El desglose que Ollama devuelve de la ultima respuesta. Es un diagnostico:
+# si se pierde al reiniciar, no pasa nada. Nunca guarda texto.
+LAST = {}
+
+
+def _seconds(value):
+    """Ollama cuenta en nanosegundos."""
+    return round(value / 1e9, 1) if isinstance(value, (int, float)) and value > 0 else None
+
+
+def _breakdown(res):
+    """En que se fue el tiempo: cargar el modelo, leer la pregunta o escribir.
+
+    Esto es lo que distingue «tardo porque se estaba cargando» de «tarda
+    siempre», y la velocidad de escritura dice sola si corre en la grafica.
+    """
+    count = res.get("eval_count")
+    out = {"total_s": _seconds(res.get("total_duration")),
+           "load_s": _seconds(res.get("load_duration")),
+           "prompt_s": _seconds(res.get("prompt_eval_duration")),
+           "answer_s": _seconds(res.get("eval_duration")),
+           "words": count if isinstance(count, int) and count > 0 else None}
+    if out["words"] and out["answer_s"]:
+        out["rate"] = round(out["words"] / out["answer_s"], 1)
+    return out
+
+
+def engine_state():
+    """Donde vive ahora el modelo: en la grafica o en la memoria del PC."""
+    state = {"loaded": [], "last": dict(LAST)}
+    try:
+        rows = ask_server("ps").get("models")
+    except Problem as exc:
+        state["error"] = exc.code
+        return state
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        size, vram = row.get("size"), row.get("size_vram")
+        if not isinstance(size, int) or not isinstance(vram, int) or size <= 0:
+            continue
+        share = vram / size
+        state["loaded"].append({
+            "name": row.get("name") if isinstance(row.get("name"), str) else "?",
+            "gb": round(size / 1024 ** 3, 1), "gpu_gb": round(vram / 1024 ** 3, 1),
+            # Ollama reparte: puede dejar parte en la grafica y parte en la RAM.
+            "where": "gpu" if share > 0.95 else ("cpu" if share < 0.05 else "mixed"),
+            "gpu_share": round(share * 100)})
+    return state
+
+
 def run_model(model, system, prompt, tokens=950):
     if model not in MODELS or model not in available():
         raise Problem("Elige o descarga un modelo local en Equipo.", "MODEL_UNAVAILABLE", 409)
@@ -69,6 +120,8 @@ def run_model(model, system, prompt, tokens=950):
         "options": {"num_ctx": 4096, "num_predict": tokens, "temperature": 0.18},
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
     }, timeout=240)
+    LAST.clear()
+    LAST.update(_breakdown(res), model=model)
     ans = res.get("message", {}).get("content", "").strip()
     if not ans:
         raise Problem("Respuesta vacía del modelo. Intenta una consulta más breve.", "MODEL_EMPTY", 502)

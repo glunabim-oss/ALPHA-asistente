@@ -68,7 +68,7 @@ class AuditTests(unittest.TestCase):
                     raise AuditError()
                 return super().append(run_id, action, phase, code, elapsed_ms)
 
-        harness = Harness(Assistant(Projects(self.root), Engines(*[None] * 5)), FailsOnce(self.root))
+        harness = Harness(Assistant(Projects(self.root), Engines(*[None] * 6)), FailsOnce(self.root))
         with self.assertRaises(Problem) as raised:
             harness.run(uuid.uuid4().hex, "quit", 2, lambda n: b"{}")
         self.assertEqual(raised.exception.code, "AUDIT_UNAVAILABLE")
@@ -76,7 +76,7 @@ class AuditTests(unittest.TestCase):
 
     def test_no_execution_without_audit(self):
         projects = Projects(self.root)
-        harness = Harness(Assistant(projects, Engines(None, None, None, None, None)), self.log)
+        harness = Harness(Assistant(projects, Engines(*[None] * 6)), self.log)
         self.log.path.rename(self.root / "unavailable.sqlite")
         data = b'{"name":"forbidden"}'
         with self.assertRaises(Problem) as raised:

@@ -7,7 +7,7 @@ import webbrowser
 from motor import VERSION
 from motor.audit import Audit, AuditError
 from motor.harness import Harness
-from motor.local import diagnostics, pull_model, run_model
+from motor.local import diagnostics, engine_state, pull_model, run_model
 from motor.projects import Projects
 from motor.server import LocalServer
 from motor.services import Assistant, Engines
@@ -38,7 +38,8 @@ def main():
                          "abrirlo.", "ALPHA ya está abierto")
         return 0
     try:
-        engines = Engines(diagnostics, pull_model, run_model, transcribe, probe_voice)
+        engines = Engines(diagnostics, pull_model, run_model, transcribe, probe_voice,
+                          engine_state)
         try:
             audit = Audit(ROOT)
         except (OSError, sqlite3.Error, AuditError):
