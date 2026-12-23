@@ -92,7 +92,41 @@ el código.
   setuptools 81, así que el instalador fija `setuptools<81`. Sin eso falla con un
   error que no dice nada.
 
+## Enganchada a la ventana
+
+`say` es una herramienta del arnés y va en la **plaza pesada**, la misma que
+Whisper. No es por prudencia: comparten la tarjeta, y en una conversación van
+uno detrás de otro de todas formas (se transcribe, se piensa, se habla).
+
+Cuando hay voz natural el servidor contesta con `audio/wav` y la ventana lo
+reproduce; cuando no la hay contesta con un dato (`{"natural": false}`) y la
+ventana usa la del navegador. La ventana se entera por el `Content-Type`, no
+por adivinarlo.
+
+Una vez que falla, **no se vuelve a pedir** en esa sesión: pedir audio cien
+veces a algo que no está es gastar un viaje por frase.
+
+Cortar la voz corta las dos: `speechSynthesis.cancel()` no para un `<audio>`,
+así que `silence()` para también el que suene. Y si le cortas **mientras ALPHA
+genera** el audio, ya no empieza a sonar.
+
+### Los tres casos, comprobados en un navegador de verdad
+
+| voz natural | voz de Windows | qué pasa |
+|---|---|---|
+| sí | sí | habla ALPHA; el navegador no interviene |
+| no | sí | habla el navegador, sin aviso |
+| no | no | **no suena nada y se dice en pantalla** |
+
+El tercero era un fallo: ALPHA se quedaba muda sin explicar por qué, que es
+justo lo que este diseño decía evitar. Ahora avisa y nombra el instalador.
+
+Y el banco de pruebas tenía a su vez un fallo que lo escondía:
+`window.speechSynthesis` es de **solo lectura**, así que sustituirlo por
+asignación no hacía nada y las tres pruebas usaban la voz real del contenedor,
+que no tiene ninguna. Hasta arreglarlo con `Object.defineProperty`, el repliegue
+no se había comprobado de verdad, aunque el guion dijera que sí.
+
 ## Lo que falta
 
-Enganchar `say()` a la conversación y a la ventana, y medir en MOONBIM cuánto
-tarda de verdad por frase con la gráfica.
+Medir en MOONBIM cuánto tarda de verdad por frase con la gráfica.

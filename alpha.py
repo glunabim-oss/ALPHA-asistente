@@ -4,14 +4,18 @@ import threading
 from time import sleep
 import webbrowser
 
+from pathlib import Path
+
 from motor import VERSION
+from motor.contracts import File
 from motor.audit import Audit, AuditError
 from motor.harness import Harness
 from motor.local import diagnostics, engine_state, pull_model, run_model
 from motor.projects import Projects
 from motor.server import LocalServer
 from motor.services import Assistant, Engines
-from motor.voice import forget_device, ROOT, probe_voice, transcribe
+from motor.voice import (forget_device, ROOT, probe_voice, speak_state,
+                         say as speak_aloud, stop_speaking, transcribe)
 from motor.window import (claim_single_instance, close_with_window, focus_existing_window,
                           has_console, minimize_console, open_window, record, show_message)
 
@@ -38,8 +42,23 @@ def main():
                          "abrirlo.", "ALPHA ya está abierto")
         return 0
     try:
+        def voice_of(text):
+            """El audio de una frase, listo para el navegador.
+
+            Si no hay voz natural se contesta con un dato, no con un fallo: la
+            ventana usa entonces la del navegador. Muda nunca.
+            """
+            said = speak_aloud(text)
+            if said is None:
+                return {"natural": False, "why": speak_state().get("why", "")}
+            try:
+                data = Path(said["wav"]).read_bytes()
+            except OSError:
+                return {"natural": False, "why": "No se ha podido leer el audio."}
+            return File(data, "audio/wav")
+
         engines = Engines(diagnostics, pull_model, run_model, transcribe, probe_voice,
-                          engine_state, forget_device)
+                          engine_state, forget_device, voice_of, speak_state)
         try:
             audit = Audit(ROOT)
         except (OSError, sqlite3.Error, AuditError):
@@ -72,6 +91,9 @@ def main():
                 server.serve_forever()
             except KeyboardInterrupt:
                 pass
+        # El motor de voz vive mientras ALPHA viva: hay que enterrarlo.
+        if stop_speaking():
+            say("Motor de voz cerrado.")
         say("ALPHA se cerro.")
         return 0
     except Exception as failure:

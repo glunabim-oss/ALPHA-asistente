@@ -51,7 +51,8 @@ class ClientTests(unittest.TestCase):
             return "/nota RESPUESTA_PRIVADA", 0.1
 
         engines = Engines(lambda: {"online": False}, lambda name: {"ready": True},
-                          complete, transcribe, lambda: {"ready": True}, lambda: {}, lambda: {})
+                          complete, transcribe, lambda: {"ready": True}, lambda: {}, lambda: {},
+                          lambda t: {"natural": False}, lambda: {"installed": False})
         assistant = Assistant(Projects(self.root), engines)
         self.server = LocalServer(Harness(assistant, Audit(self.root)))
         self.addCleanup(self.server.server_close)

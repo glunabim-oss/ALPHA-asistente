@@ -35,6 +35,8 @@ class Engines:
     probe_voice: Callable[[], dict]
     engine_state: Callable[[], dict]
     retry_gpu: Callable[[], dict]
+    say: Callable[[str], object]
+    speak_state: Callable[[], dict]
 
 
 class Assistant:

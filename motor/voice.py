@@ -288,9 +288,15 @@ def _drain(process):
     decir por que. Asi que se lee siempre, y de paso se guarda el ultimo motivo.
     """
     def read():
-        for line in process.stderr:
-            if line.startswith("ALPHA_WHY"):
-                TALK["why"] = line[len("ALPHA_WHY"):].strip()[:200]
+        # Si la tuberia se cierra mientras se lee, esto revienta en un hilo y
+        # Python lo imprime entero en la consola del usuario. No vale de nada:
+        # que el motor haya muerto ya se ve al hablarle.
+        try:
+            for line in process.stderr:
+                if line.startswith("ALPHA_WHY"):
+                    TALK["why"] = line[len("ALPHA_WHY"):].strip()[:200]
+        except (OSError, ValueError):
+            pass
     thread = threading.Thread(target=read, daemon=True, name="alpha-voz-stderr")
     thread.start()
     TALK["drain"] = thread

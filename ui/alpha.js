@@ -6,6 +6,9 @@ history.replaceState(null,'','/');
 let current=null, info=null, dirty=0, saved=0, writing=null, timer;
 let blocked=false, record=null, lastAnswer='', voice=null, activeURL='';
 let talking=null, mic=null, meter=null, talkStage='reposo', cutting=false;
+// La voz de ALPHA. natural: null = sin probar, true/false = ya se sabe.
+// null al hablar quiere decir «usa la del navegador»: muda nunca.
+let natural=null, spoken=null;
 let statusTimer;
 function notice(msg='',error=false,delay=6000){
   clearTimeout(statusTimer);
@@ -30,7 +33,10 @@ async function api(route,body={}){
     problem.code=data.code||'';
     throw problem;
   }
-  return route==='word'||route==='backup'?r.blob():r.json();
+  if(route==='word'||route==='backup')return r.blob();
+  // «say» vuelve en audio cuando hay voz natural, y en JSON cuando no la hay.
+  if(route==='say')return (r.headers.get('Content-Type')||'').startsWith('audio/')?r.blob():r.json();
+  return r.json();
 }
 const textFields=['notes','source','minutes'];
 function edit(){
@@ -684,15 +690,21 @@ function voices(){
 }
 if(window.speechSynthesis)window.speechSynthesis.onvoiceschanged=voices;
 voices();
-$('read').onclick=()=>{
-  if(window.speechSynthesis?.speaking){speechSynthesis.cancel();$('read').textContent='Leer respuesta';return}
-  voices();
-  if(!voice){notice('Instala una voz en español en Windows y abre ALPHA en Edge.',true);return}
+$('read').onclick=async()=>{
+  // Leer en voz alta usa la misma voz que la conversación: la de ALPHA si
+  // está instalada, y si no la de Windows.
+  if(spoken||window.speechSynthesis?.speaking){silence();$('read').textContent='Leer respuesta';return}
   if(!lastAnswer){notice('Aún no hay una respuesta para leer.');return}
-  const u=new SpeechSynthesisUtterance(lastAnswer.slice(0,3000));
-  u.voice=voice;u.lang=voice.lang;
-  u.onend=u.onerror=()=>{$('read').textContent='Leer respuesta'};
-  $('read').textContent='Detener voz';speechSynthesis.speak(u);
+  voices();
+  $('read').textContent='Detener voz';
+  let how;
+  try{how=await speak(lastAnswer.slice(0,3000))}
+  finally{$('read').textContent='Leer respuesta'}
+  // Quedarse muda sin decir por que es peor que no tener voz. Si ninguna de
+  // las dos ha sonado, se dice, con el motivo que haya dado ALPHA.
+  if(how==='fallo')notice(natural===false
+    ? 'No hay voz instalada. Ejecuta ACTIVAR_VOZ_NATURAL.cmd, o instala una voz en español en Windows.'
+    : 'La voz no ha podido sonar.',true);
 };
 const MIC_MESSAGES={
   UnsupportedError:'Este navegador no permite grabar. Prueba con Edge. [MIC_UNSUPPORTED]',
@@ -938,7 +950,38 @@ function startRinging(every=RING_EVERY){
   ringing=setInterval(ring,every);
   return ringing;
 }
-function speak(text){
+async function alphaVoice(text){
+  if(natural===false)return null;
+  let got;
+  try{got=await api('say',{text:text.slice(0,600)})}
+  catch(e){natural=false;return null}
+  if(!(got instanceof Blob)){natural=false;return null}
+  natural=true;
+  return got;
+}
+function playBlob(blob){
+  return new Promise(resolve=>{
+    const url=URL.createObjectURL(blob);
+    const sound=new Audio(url);
+    spoken=sound;
+    function done(how){
+      URL.revokeObjectURL(url);
+      if(spoken===sound)spoken=null;
+      resolve(cutting?'corte':how);
+    }
+    sound.onended=()=>done('fin');
+    sound.onerror=()=>done('fallo');
+    sound.play().catch(()=>done('fallo'));
+  });
+}
+async function speak(text){
+  cutting=false;
+  const blob=await alphaVoice(text);
+  if(blob&&!cutting)return playBlob(blob);
+  if(cutting)return 'corte';
+  return browserVoice(text);
+}
+function browserVoice(text){
   return new Promise(resolve=>{
     if(!voice||!window.speechSynthesis){resolve('fallo');return}
     cutting=false;
@@ -955,6 +998,8 @@ function speak(text){
 function silence(){
   cutting=true;
   window.speechSynthesis?.cancel();
+  // El audio de ALPHA no lo para speechSynthesis: es un <audio> aparte.
+  if(spoken){try{spoken.pause();spoken.currentTime=0}catch(e){}}
 }
 function talkFace(){
   if(!$('talk'))return;                         // la pagina puede estar ya cerrada

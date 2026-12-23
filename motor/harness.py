@@ -91,6 +91,10 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
                         lambda d, _: projects.drop_meeting(d["id"], d["which"])),
         "set_folder": Tool(pid + (("folder", str),),
                            lambda d, _: projects.set_folder(d["id"], d["folder"])),
+        # La voz de ALPHA. Va en la plaza pesada a proposito: comparte la
+        # tarjeta con Whisper, y en una conversacion van uno detras de otro.
+        "say": Tool((("text", str),), lambda d, _: engines.say(d["text"]), heavy=True),
+        "voice_state": Tool((), lambda d, _: engines.speak_state()),
         "openable": Tool((), lambda d, _: {"things": [
             {"name": t.name, "kind": t.kind} for t in openable(projects)]}),
         "rename": Tool(pid + (("name", str),),

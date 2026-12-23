@@ -12,6 +12,14 @@ import unittest
 from motor import voice
 
 
+def _settle():
+    """Esperar al hilo que vacia stderr: si sobrevive, escribe en la prueba
+    siguiente y la hace fallar por algo que no es suyo."""
+    thread = voice.TALK.get("drain")
+    if thread is not None:
+        thread.join(timeout=5)
+
+
 class FakeProcess:
     """Un motor de voz de mentira, con su entrada y su salida."""
 
@@ -64,14 +72,15 @@ class FakeProcess:
 
 class SpeakTests(unittest.TestCase):
     def setUp(self):
-        voice.TALK.update(process=None, where="", why="")
+        voice.TALK.update(process=None, where="", why="", drain=None)
         self.old_popen = subprocess.Popen
         self.old_ready = voice.speak_ready
 
     def tearDown(self):
         subprocess.Popen = self.old_popen
         voice.speak_ready = self.old_ready
-        voice.TALK.update(process=None, where="", why="")
+        _settle()
+        voice.TALK.update(process=None, where="", why="", drain=None)
 
     def _engine(self, fake):
         voice.speak_ready = lambda: True
@@ -141,7 +150,8 @@ class BootTests(unittest.TestCase):
     def tearDown(self):
         subprocess.Popen = self.old_popen
         voice.speak_ready = self.old_ready
-        voice.TALK.update(process=None, where="", why="")
+        _settle()
+        voice.TALK.update(process=None, where="", why="", drain=None)
 
     def test_a_silent_engine_does_not_spin_for_ninety_seconds(self):
         # Un motor que sigue vivo pero deja de hablar tenia a ALPHA leyendo
@@ -178,6 +188,7 @@ class DrainTests(unittest.TestCase):
     def tearDown(self):
         subprocess.Popen = self.old_popen
         voice.speak_ready = self.old_ready
+        _settle()
         voice.TALK.update(process=None, where="", why="", drain=None)
 
     def test_the_progress_bar_is_turned_off_when_launching(self):

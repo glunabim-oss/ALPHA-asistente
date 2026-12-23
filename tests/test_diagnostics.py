@@ -50,7 +50,7 @@ class DiagnosticsTests(unittest.TestCase):
         stack.enter_context(patch.object(local, "ROOT", self.root))
 
     def test_windows_gpu_path_through_harness(self):
-        engines = Engines(local.diagnostics, None, None, None, None, local.engine_state, None)
+        engines = Engines(local.diagnostics, None, None, None, None, local.engine_state, None, None, None)
         audit = Audit(self.root)
         app = Harness(Assistant(Projects(self.root), engines), audit)
         state = app.run("a"*32, "diagnostic", 2, lambda size: b"{}")

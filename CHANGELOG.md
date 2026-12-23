@@ -9,6 +9,9 @@
   tarda segundos. Si no está instalado o falla, se usa la voz del navegador:
   muda nunca. Ver `docs/VOZ_NATURAL.md`.
 - `ACTIVAR_VOZ_NATURAL.cmd`, que lo instala con PyTorch para la gráfica.
+- La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
+  reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
+  misma voz que la conversación.
 - El bucle de agente (`motor/agent.py`): el modelo elige qué herramienta llamar
   y encadena, viendo el resultado de cada una. El permiso por niveles decide si
   se ejecuta; lo que no se puede deshacer se para y pregunta.
@@ -18,6 +21,11 @@
   el proceso bloqueado: ALPHA se habría quedado muda tras unas frases.
 - Un motor de voz vivo pero callado tenía a ALPHA esperando 90 segundos con el
   procesador al máximo.
+- Sin voz natural y sin voz en español en Windows, ALPHA se quedaba muda sin
+  decir por qué. Ahora lo dice y nombra el instalador.
+- Cada medición dejaba una conexión de SQLite abierta: `with` sobre una conexión
+  cierra la transacción, no la conexión. La medición se consulta en cada
+  arranque.
 
 - Conversación por voz: Conversar escucha, transcribe, responde y lee la respuesta en voz alta por turnos, sin pulsar nada entre frases. El contexto vive en memoria y se pierde al colgar; lo hablado no se ejecuta como orden ni se guarda en el proyecto, y la bitácora registra los turnos sin su texto.
 - Fuera el cálculo de ductos: la sección Ductos, el comando /ducto y su motor. Venía de la entrega 0.1.0 y se retira por decisión de alcance, no por un error: ALPHA va hacia un asistente, no hacia una calculadora con pestañas. Sigue en el historial de git si alguna vez hace falta.

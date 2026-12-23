@@ -122,7 +122,10 @@ class Audit:
         Esto no es un banco de pruebas: son los tiempos del uso real en esta máquina.
         Un número medido aquí vale más que cualquiera que yo calcule en otro sitio.
         """
-        with self._connect() as con:
+        # `with` sobre una conexion de sqlite cierra la transaccion, NO la
+        # conexion. Sin closing() cada medicion dejaba un descriptor abierto
+        # hasta que pasara el recolector.
+        with closing(self._connect()) as con, con:
             rows = con.execute(
                 "SELECT action, elapsed_ms FROM events WHERE phase='OK' AND elapsed_ms>0"
                 + (" AND action IN (%s)" % ",".join("?" * len(actions)) if actions else "")

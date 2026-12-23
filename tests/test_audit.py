@@ -8,6 +8,11 @@ import unittest
 import uuid
 
 from motor.audit import Audit, AuditError
+
+
+def _wipe(folder):
+    import shutil
+    shutil.rmtree(folder, ignore_errors=True)
 from motor.contracts import Problem
 from motor.harness import Harness
 from motor.projects import Projects
@@ -68,7 +73,7 @@ class AuditTests(unittest.TestCase):
                     raise AuditError()
                 return super().append(run_id, action, phase, code, elapsed_ms)
 
-        harness = Harness(Assistant(Projects(self.root), Engines(*[None] * 7)), FailsOnce(self.root))
+        harness = Harness(Assistant(Projects(self.root), Engines(*[None] * 9)), FailsOnce(self.root))
         with self.assertRaises(Problem) as raised:
             harness.run(uuid.uuid4().hex, "quit", 2, lambda n: b"{}")
         self.assertEqual(raised.exception.code, "AUDIT_UNAVAILABLE")
@@ -76,10 +81,37 @@ class AuditTests(unittest.TestCase):
 
     def test_no_execution_without_audit(self):
         projects = Projects(self.root)
-        harness = Harness(Assistant(projects, Engines(*[None] * 7)), self.log)
+        harness = Harness(Assistant(projects, Engines(*[None] * 9)), self.log)
         self.log.path.rename(self.root / "unavailable.sqlite")
         data = b'{"name":"forbidden"}'
         with self.assertRaises(Problem) as raised:
             harness.run(uuid.uuid4().hex, "create", len(data), lambda n: data)
         self.assertEqual(raised.exception.code, "AUDIT_UNAVAILABLE")
         self.assertEqual(len(projects.open(1)["projects"]), 1)
+
+
+class LeakTests(unittest.TestCase):
+    """Que medir no deje descriptores abiertos.
+
+    `with` sobre una conexion de sqlite cierra la transaccion, no la conexion.
+    Cada medicion dejaba una abierta hasta que pasara el recolector, y la
+    medicion se consulta en cada arranque.
+    """
+
+    def test_measuring_does_not_leak_connections(self):
+        import gc
+        import warnings
+
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(_wipe, root)
+        log = Audit(root)
+        for n in range(5):
+            log.append(f"{n:032x}", "probe", "OK", "OK", 120)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            for _ in range(30):
+                log.timings()
+            gc.collect()
+        leaked = [w for w in caught
+                  if issubclass(w.category, ResourceWarning) and "database" in str(w.message)]
+        self.assertEqual(leaked, [], "cada medicion dejo una conexion abierta")
