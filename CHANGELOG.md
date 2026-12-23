@@ -164,7 +164,7 @@ Correcciones propuestas sobre 0.1.1-rc2, aún sin número de versión propio:
 - Pruebas con proyectos temporales y motores simulados. La validación en Windows con voz real sigue pendiente.
 - La base de proyectos sigue siendo compatible con 0.1.0. Se crea audit.sqlite por separado.
 
-## [0.1.0](https://github.com/glunabim-oss/ALPHA/tree/79d8fad4cc9baa4f2547888db9039ce1c8d2492a) — 22 de diciembre de 2026
+## [0.1.0](https://github.com/glunabim-oss/ALPHA-asistente/tree/474a975) — 22 de diciembre de 2026
 
 Primera entrega en Python para Windows. Incluye interfaz en el navegador local, memoria SQLite por proyecto, diagnóstico, cálculo de velocidad en ductos, conexión a Ollama, actas editables en Word y reconocimiento opcional de voz en CPU.
 

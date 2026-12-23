@@ -14,8 +14,23 @@ git archive --format=zip --prefix=ALPHA/ --output=ALPHA_MOONBIM_0.1.1.zip v0.1.1
 
 ## Cambio de equipo
 
-Al comenzar desde otro PC, clonar el repositorio privado de GitHub en una carpeta nueva. No sobrescribir un prototipo que tenga cambios sin guardar. Si se trabaja en una copia con el mismo historial, actualizar con `git pull --ff-only`. Los prototipos originales del notebook y de la nube tienen identificadores de commit distintos de los de GitHub.
+Al comenzar desde otro PC, clonar `glunabim-oss/ALPHA-asistente` en una carpeta nueva. No sobrescribir un prototipo que tenga cambios sin guardar. Si se trabaja en una copia con el mismo historial, actualizar con `git pull --ff-only`. Los prototipos originales del notebook y de la nube tienen identificadores de commit distintos de los de GitHub.
 
 ## Privacidad
 
 Revisar los archivos preparados antes de cada commit. Incluir únicamente código, plantillas y datos sintéticos. No adjuntar bases de datos, documentación de clientes, audios, tokens ni el enlace temporal de la consola. Las mediciones de hardware se registran como cifras resumidas.
+
+## Dónde vive el proyecto
+
+`glunabim-oss/ALPHA-asistente`, público, desde el 23 de diciembre de 2026. El
+repositorio privado anterior se queda como está: sus PR e incidencias no se
+movieron, y los documentos que las citan dicen que son de aquel repositorio.
+
+El historial se reescribió al mudarse para quitar el correo personal del autor
+de nueve commits, sustituido por la dirección anónima de GitHub. El contenido
+de los 96 commits es idéntico: se comprobó archivo a archivo antes de empujar.
+
+Público por una razón concreta: en un repositorio privado cada minuto de
+Windows en GitHub Actions cuenta doble contra los 2.000 gratis al mes; en uno
+público son ilimitados. Sin eso no hay pruebas automáticas en Windows, y sin
+ellas los fallos de PowerShell y de las rutas los acaba encontrando el usuario.

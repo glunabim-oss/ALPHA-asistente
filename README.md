@@ -1,16 +1,31 @@
 # ALPHA
 
-Asistente local para Windows de GELA Engineering Lab. La versión de prueba 0.1.1-rc2 está pendiente de validación en MOONBIM.
+Asistente local para Windows de GELA Engineering Lab. Escucha, conversa, abre
+programas, manda en el equipo, mira la pantalla, toma notas y redacta, todo en
+tu propio PC: ni una frase sale a internet al hablar.
+
+Hecho con **Qwen3** en Ollama, **faster-whisper** para oír y **Chatterbox** para
+hablar. Licencia Apache 2.0.
+
+> La versión de prueba 0.1.1-rc2 está pendiente de validación completa en
+> MOONBIM. Lo que aún no se ha ejecutado en Windows se dice en cada documento.
 
 ## Primer inicio
 
-1. Clona el repositorio privado o extrae el paquete de Windows en una carpeta local.
+1. Descarga el ZIP (Code → Download ZIP) y extráelo en una carpeta vacía.
 2. Ejecuta `INICIAR_ALPHA.cmd`. La versión recomendada de Python es 3.12 de 64 bits.
    Después, `CREAR_ACCESO_DIRECTO.cmd` deja ALPHA en el menú inicio y lo abre sin consola.
 3. Abre **Equipo**. Comprueba el hardware y la disponibilidad de Ollama. Para una primera consulta sin modelo, escribe `/ayuda`.
 4. Para dictar y transcribir, instala las dependencias opcionales con `ACTIVAR_AUDIO.cmd`.
 
 Consulta la [guía de uso](LEEME.txt) para preparar los modelos, hacer copias de seguridad y cerrar la aplicación.
+
+## Si algo no funciona
+
+Ejecuta **`COMPROBAR_TODO.cmd`**: prueba de una pasada las doce cosas que solo
+se pueden probar en tu PC —la captura, la tecla de llamada, el oído, la voz,
+Ollama y el modelo de vista—, sigue aunque alguna falle, y deja un informe.
+Detalles en la [guía de comprobación](docs/COMPROBAR.md).
 
 ## Operación y auditoría
 
@@ -20,7 +35,7 @@ En **Equipo** puedes probar Whisper sin activar el micrófono, verificar la caja
 
 | Recurso | Para qué sirve |
 | --- | --- |
-| [Trabajo pendiente](https://github.com/glunabim-oss/ALPHA/issues) | Seguimiento de los hitos y sus resultados |
+| [Trabajo pendiente](https://github.com/glunabim-oss/ALPHA-asistente/issues) | Seguimiento de los hitos y sus resultados |
 | [Hoja de ruta](docs/ROADMAP.md) | Prioridades y criterios para pasar de una versión a la siguiente |
 | [Plan R00](docs/ALPHA_Plan_de_desarrollo_R00.pdf) | Alcance inicial, cronograma y supuestos originales |
 | [29 tareas originales](docs/ALPHA_Tareas_de_desarrollo_R00.md) | Identificadores A01 a A29 y horas de referencia |

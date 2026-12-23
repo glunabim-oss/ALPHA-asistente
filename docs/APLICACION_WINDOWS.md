@@ -4,7 +4,7 @@
 
 ALPHA ya se ejecuta en el PC y no envía datos fuera, pero hasta ahora se usaba como una página en el navegador, con una consola a la vista y un enlace que había que cuidar. El objetivo de esta línea de trabajo es que ALPHA se abra, se use y se cierre como cualquier programa instalado en Windows. No cambia dónde se guardan los datos ni amplía lo que ALPHA puede hacer en el equipo.
 
-Esta propuesta no modifica `docs/ROADMAP.md` para no chocar con la [PR #4](https://github.com/glunabim-oss/ALPHA/pull/4), que reordena esa hoja de ruta hacia la conversación por voz. Las dos líneas son compatibles y la sección 4 explica cómo se cruzan.
+Esta propuesta no modifica `docs/ROADMAP.md` para no chocar con la PR #4 del repositorio privado, que reordenaba esa hoja de ruta hacia la conversación por voz. Las dos líneas son compatibles y la sección 4 explica cómo se cruzan.
 
 ## 1. Qué debe poder hacer una persona
 

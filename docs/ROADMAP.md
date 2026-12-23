@@ -14,7 +14,7 @@ Inicia una sesión, habla en español, oye una respuesta y hace una segunda preg
 
 ## 2. Punto de partida y primer trabajo
 
-- La base técnica que se evaluará es [0.1.1-rc2, revisión 1d5be7c](https://github.com/glunabim-oss/ALPHA/tree/1d5be7cf1be41c0a255a87e86de0150be45bdefc), pendiente de validación física en MOONBIM. La [PR #3](https://github.com/glunabim-oss/ALPHA/pull/3) es independiente de esta planificación. Ver también la [arquitectura de la candidata](https://github.com/glunabim-oss/ALPHA/blob/1d5be7cf1be41c0a255a87e86de0150be45bdefc/docs/ARQUITECTURA.md).
+- La base técnica que se evaluará es la revisión 1d5be7c del repositorio privado, pendiente de validación física en MOONBIM. La PR #3 de aquel repositorio es independiente de esta planificación. Ver también la [arquitectura](ARQUITECTURA.md).
 - «Dictar» alimenta el borrador. «Leer respuesta» es manual. «Probar Whisper» usa una señal sintética y no comprueba el micrófono. El chat actual interpreta ciertos comandos y registra texto por proyecto.
 - **V0 comienza con una medición.** En MOONBIM verificar el arranque y las lecturas de Equipo, ejecutar la prueba sintética, dictar una frase breve, enviarla a Qwen y escuchar la respuesta con la voz local en español. Repetir la pregunta de contexto. Usar una conversación de prueba sin datos personales, ya que el flujo manual existente guarda texto. Comprobar el cierre y repetir sin internet con los modelos instalados.
 - Registrar versión, navegador, dispositivos, etapa, código y tiempos por separado. Aislar el primer tramo que falle. Si falta una voz local, resolver antes la salida en español. Si Whisper tarda en cargar en cada turno, medir cuánto y estudiar su reutilización durante la sesión antes de cambiar el motor.
@@ -67,7 +67,7 @@ Registrar únicamente los resultados técnicos de cada prueba. La ficha de prueb
 ## 6. Gestión del desarrollo
 
 - Mantener la [planificación R00](ALPHA_Tareas_de_desarrollo_R00.md) como antecedente. Reaprovechar las partes aplicables de A01, A03, A11 y A12. Los plazos de R00 cubrían otro alcance y no se suman a R01.
-- Resolver la base de voz y auditoría de [#2](https://github.com/glunabim-oss/ALPHA/issues/2) y la validación pertinente de [#1](https://github.com/glunabim-oss/ALPHA/issues/1). Registrar el resultado de V0 antes de iniciar V1. Si hay partes de la PR #3 que no corresponden al hito, separar solo las dependencias necesarias en una revisión acotada.
+- Resolver la base de voz y auditoría de la incidencia #2 del repositorio privado y la validación de su #1. Registrar el resultado de V0 antes de iniciar V1. Si hay partes de la PR #3 que no corresponden al hito, separar solo las dependencias necesarias en una revisión acotada.
 - Seguir el [flujo de desarrollo](DESARROLLO.md). Una rama corta desde la base revisada por cada cambio, pruebas automatizadas y revisión de alcance, privacidad y recuperación. No mezclar ajustes de audio con cambios de proyectos, interfaz general o herramientas de terceros.
 - Probar primero los estados con motores simulados, después el contrato HTTP y finalmente la instalación de Windows. Conservar la versión anterior y comprobar su arranque con una copia de prueba. Publicar una versión identificable después de validar el hito.
 - **Después del hito.** Revisar con el usuario qué aporta más valor entre activación por nombre, conversación más fluida y preferencias de voz. La memoria permanente, el control del PC y las especialidades quedan sin compromiso de desarrollo hasta definir su alcance.
