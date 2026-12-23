@@ -2,14 +2,16 @@
 
 La regla que se prueba aquí una y otra vez: una fecha nunca se adivina.
 """
+import sqlite3
 import tempfile
 import unittest
-from datetime import date, timedelta
+from contextlib import closing
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from motor.actions import Actions
 from motor.contracts import Problem
-from motor.pending import due, horizon, key_words, spoken
+from motor.pending import as_date, due, horizon, key_words, spoken
 from motor.projects import Projects
 
 WEDNESDAY = date(2026, 12, 23)
@@ -327,3 +329,113 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(self.projects.remove(other)["project"]["id"], 1)
         third = self.projects.create("Otro")["project"]["id"]
         self.assertEqual(self.projects.remove(1)["project"]["id"], third)
+
+
+class ClockTests(unittest.TestCase):
+    """La hora, con la misma regla que la fecha: solo si se dijo."""
+
+    def setUp(self):
+        self.today = date(2026, 12, 23)          # miércoles
+        self.now = datetime(2026, 12, 23, 14, 0)
+
+    def read(self, said):
+        when, text = due(said, self.today, self.now)
+        return (when.isoformat() if when else ""), text
+
+    def test_a_day_with_an_hour_is_a_moment(self):
+        self.assertEqual(self.read("llamar a Hidrotec el viernes a las 10"),
+                         ("2026-12-25T10:00:00", "llamar a Hidrotec"))
+        self.assertEqual(self.read("reunión el viernes a las 4 de la tarde")[0],
+                         "2026-12-25T16:00:00")
+        self.assertEqual(self.read("mandar el acta mañana a las 9:30")[0],
+                         "2026-12-24T09:30:00")
+        self.assertEqual(self.read("llamar el viernes a las 10 y media")[0],
+                         "2026-12-25T10:30:00")
+
+    def test_an_hour_alone_is_the_next_time_it_is_that_hour(self):
+        self.assertEqual(self.read("llamar a Hidrotec a las 18")[0], "2026-12-23T18:00:00")
+        self.assertEqual(self.read("llamar a Hidrotec a las 10")[0], "2026-12-24T10:00:00",
+                         "a las 14:00, las 10 de hoy ya pasaron")
+
+    def test_a_number_that_is_not_an_hour_is_left_alone(self):
+        """«Comprar las 3 válvulas» no vence a las tres."""
+        self.assertEqual(self.read("comprar las 3 válvulas"), ("", "comprar las 3 válvulas"))
+        self.assertEqual(self.read("pedir las 2 bombas el viernes"),
+                         ("2026-12-25", "pedir las 2 bombas"))
+
+    def test_an_impossible_hour_is_not_an_hour(self):
+        self.assertEqual(self.read("llamar a las 99")[0], "")
+        self.assertEqual(self.read("llamar a las 25:00")[0], "")
+
+    def test_the_hour_is_said_back(self):
+        self.assertEqual(spoken("2026-12-25T10:00:00", self.today), "el viernes 25 de diciembre a las 10:00")
+        self.assertEqual(spoken("2026-12-23T10:00:00", self.today), "hoy a las 10:00")
+        self.assertEqual(spoken("2026-12-24T09:30:00", self.today), "mañana a las 09:30")
+        self.assertEqual(spoken("2026-12-25", self.today), "el viernes 25 de diciembre")
+
+    def test_a_pending_with_an_hour_still_lands_in_the_right_day(self):
+        self.assertEqual(as_date("2026-12-25T10:00:00"), date(2026, 12, 25))
+
+
+class RingingTests(unittest.TestCase):
+    """Avisar cuando llega el momento. Una vez, y sin repetirse al recargar."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.projects = Projects(Path(self.folder.name))
+        self.projects.add_pending(1, "llamar a Hidrotec", "2026-12-23T10:00:00")
+        self.projects.add_pending(1, "sin hora", "2026-12-23")
+
+    def test_it_rings_when_the_moment_has_come(self):
+        self.assertEqual(self.projects.ringing(datetime(2026, 12, 23, 9, 59)), [])
+        rings = self.projects.ringing(datetime(2026, 12, 23, 10, 0))
+        self.assertEqual([row["text"] for row in rings], ["llamar a Hidrotec"])
+        self.assertEqual(rings[0]["when"], "hoy a las 10:00")
+
+    def test_it_only_rings_once(self):
+        which = self.projects.ringing(datetime(2026, 12, 23, 10, 0))[0]["id"]
+        self.projects.rung(which)
+        self.assertEqual(self.projects.ringing(datetime(2026, 12, 23, 11, 0)), [])
+
+    def test_what_has_no_hour_never_rings(self):
+        """Un día entero no es un momento: eso lo dice la agenda, no una alarma."""
+        rings = self.projects.ringing(datetime(2026, 12, 23, 23, 59))
+        self.assertNotIn("sin hora", [row["text"] for row in rings])
+
+    def test_what_is_done_does_not_ring(self):
+        which = self.projects.pending(1)["pending"]
+        which = [row for row in which if row["text"] == "llamar a Hidrotec"][0]["id"]
+        self.projects.finish_pending(1, which)
+        self.assertEqual(self.projects.ringing(datetime(2026, 12, 23, 10, 0)), [])
+
+    def test_what_was_missed_while_alpha_was_closed_still_rings(self):
+        rings = self.projects.ringing(datetime(2026, 12, 26, 8, 0))
+        self.assertEqual([row["text"] for row in rings], ["llamar a Hidrotec"])
+        self.assertTrue(rings[0]["when"].startswith("vencido"))
+
+
+class OlderDatabaseTests(unittest.TestCase):
+    """Una base de la versión anterior no tiene la columna nueva, y debe abrirse igual."""
+
+    def test_an_older_database_keeps_its_data_and_gains_the_column(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "alpha.sqlite"
+            with closing(sqlite3.connect(path)) as con:
+                con.executescript("""
+                CREATE TABLE workspaces(id INTEGER PRIMARY KEY,
+                    name TEXT NOT NULL UNIQUE COLLATE NOCASE, notes TEXT NOT NULL DEFAULT '',
+                    source TEXT NOT NULL DEFAULT '', minutes TEXT NOT NULL DEFAULT '',
+                    revision INTEGER NOT NULL DEFAULT 0);
+                CREATE TABLE pending(id INTEGER PRIMARY KEY, project INTEGER,
+                    text TEXT NOT NULL, due TEXT NOT NULL DEFAULT '',
+                    done TEXT NOT NULL DEFAULT '', created TEXT NOT NULL);
+                INSERT INTO workspaces(id,name) VALUES(1,'Personal');
+                INSERT INTO pending(project,text,created) VALUES(1,'de la versión anterior','x');
+                """)
+                con.commit()
+            projects = Projects(Path(folder))
+            self.assertEqual([row["text"] for row in projects.pending(1)["pending"]],
+                             ["de la versión anterior"])
+            projects.add_pending(1, "con hora", "2026-12-23T10:00:00")
+            self.assertEqual(len(projects.ringing(datetime(2026, 12, 23, 10, 0))), 1)

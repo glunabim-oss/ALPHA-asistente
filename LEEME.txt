@@ -44,6 +44,12 @@ Hablando también puedes pedirle cosas, no solo conversar:
   "en qué proyecto estoy" / "abre el proyecto Torre Norte"
   "repite eso"  ·  "qué puedes hacer"
 
+Un pendiente puede llevar hora: "recuerdame llamar a Hidrotec el viernes
+a las 10". ALPHA avisa cuando llega el momento, una sola vez, y tambien
+de lo que vencio mientras estaba cerrado. Mientras grabas una reunion no
+interrumpe: avisa al parar. Di "a las 3", con la "a": sin ella, "las 3
+valvulas" se guardaria para las tres.
+
 Cuando preguntas algo, ALPHA busca primero en lo que tiene guardado
 —notas, actas, reuniones, pendientes y lo hablado, de TODOS los
 proyectos— y le da al modelo los pasajes que tu pregunta toca. Debajo

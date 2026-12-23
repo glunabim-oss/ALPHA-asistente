@@ -5,7 +5,7 @@ las formas reconocidas, el pendiente se guarda sin fecha y ALPHA lo dice. Invent
 vencimiento es peor que no tener ninguno, porque parece un dato.
 """
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 from .context import DAYS, MONTHS
 
@@ -17,7 +17,38 @@ WEEKDAYS["sabado"] = 5
 MONTH_NUMBER = {month: number for number, month in enumerate(MONTHS, 1)}
 
 
-def due(words: str, today: date | None = None):
+# «A las diez» hablando llega casi siempre en cifras, porque Whisper las escribe así.
+HOURS = (
+    r"\ba las? (?P<hour>\d{1,2})(?:[:.](?P<minute>\d{2})| y (?P<half>media|cuarto))?"
+    r"(?: de la (?P<part>mañana|tarde|noche))?\b")
+
+
+def at_time(flat: str, when: date, now: datetime | None = None):
+    """La hora que se dijo, si se dijo. Devuelve (momento, principio, fin) o None.
+
+    Una hora sin día quiere decir la próxima vez que sean esas horas: hoy si aún no
+    han pasado, mañana si ya. Es la única lectura posible de «recuérdame a las diez»,
+    y la respuesta siempre dice qué día, para que un día equivocado se vea en el acto.
+    """
+    found = re.search(HOURS, flat)
+    if not found:
+        return None
+    hour = int(found.group("hour"))
+    minute = int(found.group("minute") or 0)
+    if found.group("half"):
+        minute = 30 if found.group("half") == "media" else 15
+    part = found.group("part")
+    if part in ("tarde", "noche") and hour < 12:
+        hour += 12
+    elif part == "mañana" and hour == 12:
+        hour = 0
+    if not (0 <= hour <= 23 and 0 <= minute <= 59):
+        return None
+    moment = datetime.combine(when, time(hour, minute))
+    return moment, found.start(), found.end()
+
+
+def due(words: str, today: date | None = None, now: datetime | None = None):
     """La fecha que se dijo y el texto sin ella, o (None, texto) si no se dijo ninguna.
 
     Devuelve siempre el texto limpio de la expresión de fecha, para que el pendiente
@@ -36,8 +67,33 @@ def due(words: str, today: date | None = None):
             if when is None:
                 continue
             rest = (_trim(words[:found.start()]) + " " + words[found.end():]).strip(" ,.")
-            return when, " ".join(rest.split())
+            return _clock(rest, when), " ".join(_clock_text(rest).split())
+    # Una hora sin día: la próxima vez que sean esas horas.
+    now = now or datetime.now()
+    alone = at_time("".join(c.lower() if len(c.lower()) == 1 else c for c in words),
+                    today)
+    if alone:
+        moment = alone[0]
+        if moment <= now:
+            moment += timedelta(days=1)
+        return moment, " ".join(_clock_text(words).split())
     return None, " ".join(words.split())
+
+
+def _clock(rest: str, when: date):
+    """Si además de día se dijo hora, el vencimiento es un momento, no un día."""
+    flat = "".join(c.lower() if len(c.lower()) == 1 else c for c in rest)
+    hit = at_time(flat, when)
+    return hit[0] if hit else when
+
+
+def _clock_text(rest: str) -> str:
+    """El texto sin la hora, igual que se le quita el día."""
+    flat = "".join(c.lower() if len(c.lower()) == 1 else c for c in rest)
+    found = re.search(HOURS, flat)
+    if not found:
+        return rest
+    return (_trim(rest[:found.start()]) + " " + rest[found.end():]).strip(" ,.")
 
 
 HANGING = ("de", "del", "para", "antes", "antes de", "antes del", "hasta", "a", "en", "el", "la")
@@ -159,6 +215,17 @@ def horizon(scope: str, today: date | None = None):
     return None
 
 
+def as_date(when: str) -> date:
+    """El día de un vencimiento, lleve hora o no."""
+    return date.fromisoformat(str(when)[:10])
+
+
+def o_clock(when: str) -> str:
+    """La hora, dicha como se dice. Vacío si ese pendiente no tiene hora."""
+    rest = str(when)[11:16]
+    return f" a las {rest}" if rest else ""
+
+
 def spoken(when: str, today: date | None = None) -> str:
     """Cómo se dice una fecha en voz alta, en relación al día de hoy.
 
@@ -169,16 +236,17 @@ def spoken(when: str, today: date | None = None) -> str:
         return "sin fecha"
     today = today or date.today()
     try:
-        day = date.fromisoformat(when)
+        day = as_date(when)
     except ValueError:
         return "sin fecha"
     days = (day - today).days
+    clock = o_clock(when)
     named = f"{DAYS[day.weekday()]} {day.day} de {MONTHS[day.month - 1]}"
     if days < 0:
-        return f"vencido desde el {named}"
+        return f"vencido desde el {named}{clock}"
     if days == 0:
-        return "hoy"
+        return "hoy" + clock
     if days == 1:
-        return "mañana"
-    return "el " + named
+        return "mañana" + clock
+    return "el " + named + clock
 

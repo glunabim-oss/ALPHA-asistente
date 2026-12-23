@@ -89,6 +89,9 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
                        lambda d, _: projects.rename(d["id"], d["name"])),
         "remove": Tool(pid, lambda d, _: projects.remove(d["id"])),
         "backup": Tool((), lambda d, _: app.backup(), heavy=True),
+        # El aviso de lo que vence: lo pregunta la ventana cada poco.
+        "ring": Tool((), lambda d, _: {"ringing": projects.ringing()}),
+        "rung": Tool((("which", int),), lambda d, _: projects.rung(d["which"])),
         "finish": Tool(pid + (("which", int),),
                        lambda d, _: projects.finish_pending(d["id"], d["which"])),
         "owner": Tool((), lambda d, _: {"owner": projects.owner()}),

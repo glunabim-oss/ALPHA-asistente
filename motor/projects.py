@@ -7,7 +7,8 @@ import tempfile
 
 from .contracts import Problem
 from .context import ABOUT_LIMIT, NAME_LIMIT
-from .pending import TEXT_LIMIT as PENDING_LIMIT, due, horizon, spoken, told
+from .pending import (TEXT_LIMIT as PENDING_LIMIT, as_date, due, horizon,
+                      spoken, told)
 from .memory import said
 
 TITLE_LIMIT = 80
@@ -42,7 +43,8 @@ class Projects:
                 id INTEGER PRIMARY KEY,
                 project INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
                 text TEXT NOT NULL, due TEXT NOT NULL DEFAULT '',
-                done TEXT NOT NULL DEFAULT '', created TEXT NOT NULL);
+                done TEXT NOT NULL DEFAULT '', created TEXT NOT NULL,
+                rung TEXT NOT NULL DEFAULT '');
             CREATE INDEX IF NOT EXISTS pending_project ON pending(project,done);
             CREATE TABLE IF NOT EXISTS meetings(
                 id INTEGER PRIMARY KEY,
@@ -54,6 +56,19 @@ class Projects:
                 key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
             INSERT OR IGNORE INTO workspaces(id, name) VALUES(1,'Personal');
             """)
+            self._add_columns(con)
+
+    # Columnas añadidas después de la primera versión. CREATE TABLE IF NOT EXISTS crea
+    # tablas nuevas, pero no toca una que ya existe: sin esto, una base de una versión
+    # anterior se queda sin la columna y ALPHA falla al abrirla.
+    LATER = (("pending", "rung", "TEXT NOT NULL DEFAULT ''"),)
+
+    @classmethod
+    def _add_columns(cls, con):
+        for table, column, kind in cls.LATER:
+            have = {row["name"] for row in con.execute(f"PRAGMA table_info({table})")}
+            if column not in have:
+                con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
 
     @staticmethod
     def _project(con, pid):
@@ -85,7 +100,9 @@ class Projects:
         # proyectos, que la lee para ordenar.
         if when:
             try:
-                date.fromisoformat(when)
+                as_date(when)
+                if len(str(when)) > 10:
+                    datetime.fromisoformat(when)
             except ValueError:
                 raise Problem("Esa fecha no es una fecha.", "BAD_DATE") from None
         with self.connection() as con:
@@ -110,7 +127,7 @@ class Projects:
             for row in rows:
                 item = dict(row)
                 if until is not None and (not item["due"] or
-                                          date.fromisoformat(item["due"]) > until):
+                                          as_date(item["due"]) > until):
                     continue
                 item["when"] = spoken(item["due"], today)
                 item["late"] = bool(item["due"]) and item["when"].startswith("vencido")
@@ -139,6 +156,35 @@ class Projects:
             item["late"] = bool(item["due"]) and item["when"].startswith("vencido")
             out.append(item)
         return out
+
+    def ringing(self, now=None):
+        """Lo que vence ahora mismo y todavía no se ha avisado.
+
+        Un pendiente con hora no sirve de nada si hay que abrir ALPHA y mirarlo. Solo
+        avisa una vez: se marca al avisar, así que recargar la ventana no lo repite.
+        """
+        now = now or datetime.now()
+        with self.connection() as con:
+            rows = con.execute(
+                "SELECT p.id,p.text,p.due,w.name AS project,w.id AS project_id "
+                "FROM pending p JOIN workspaces w ON w.id=p.project "
+                "WHERE p.done='' AND p.rung='' AND p.due!='' AND length(p.due)>10 "
+                "ORDER BY p.due, p.id").fetchall()
+            out = []
+            for row in rows:
+                if datetime.fromisoformat(row["due"]) <= now:
+                    item = dict(row)
+                    item["when"] = spoken(row["due"], now.date())
+                    out.append(item)
+            return out
+
+    def rung(self, which, now=None):
+        """Marca un aviso como dado. Lo dice quien avisó, no quien lo calculó."""
+        now = now or datetime.now()
+        with self.connection() as con:
+            con.execute("UPDATE pending SET rung=? WHERE id=? AND rung=''",
+                        (now.isoformat(timespec="seconds"), which))
+            return {"rung": which}
 
     def fix_pending(self, pid, which, said):
         """Corrige un pendiente. La fecha se lee de lo escrito, como al dictarlo.

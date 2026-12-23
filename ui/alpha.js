@@ -645,6 +645,31 @@ $('meetRec').onclick=async()=>{
   try{await meeting.start()}
   catch(e){releaseMeetingMic();meeting=null;meetFace(null);failure(e)}
 };
+// ───── Avisos de lo que vence ─────────────────────────────────────────────────
+// Un pendiente con hora no sirve si hay que abrir ALPHA y mirarlo. Cada medio
+// minuto se pregunta qué venció, y se avisa una sola vez por pendiente.
+const RING_EVERY=30000;
+let ringing=null;
+async function ring(){
+  // Mientras se graba una reunión no se interrumpe: lo vencido sigue vencido y se
+  // avisa al parar. Cortar una reunión por un recordatorio es peor que llegar tarde.
+  if(meeting||!current)return;
+  let due;
+  try{due=(await api('ring',{})).ringing}catch(e){return}   // sin red, se reintenta solo
+  if(!due.length)return;
+  for(const row of due){
+    notice(`${row.text}   ·   ${row.when}   ·   ${row.project}`,true);
+    try{await api('rung',{which:row.id})}catch(e){}
+    // Hablando, se dice: ALPHA ya tiene la palabra. Callado, no habla solo.
+    if(talking?.live&&voice)await speak(`Te recuerdo: ${row.text}.`);
+  }
+  if($('pendingList'))show(await api('open',{id:current.id}));
+}
+function startRinging(every=RING_EVERY){
+  if(ringing)clearInterval(ringing);
+  ringing=setInterval(ring,every);
+  return ringing;
+}
 function speak(text){
   return new Promise(resolve=>{
     if(!voice||!window.speechSynthesis){resolve('fallo');return}
@@ -899,6 +924,9 @@ async function start(){
     if(me.name)$('ownerState').textContent='ALPHA ya sabe quién eres.';
     await refresh();busy(false);
     greet(me.name,(await api('agenda',{scope:'today'})).agenda);
+    // Lo que venció mientras ALPHA estaba cerrado se avisa al abrir, no se pierde.
+    await ring();
+    startRinging();
   }catch(e){busy(false);failure(e)}
 }
 start();
