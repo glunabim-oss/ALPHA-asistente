@@ -1,7 +1,7 @@
 """Qué entiende ALPHA de lo que se le dice. Sin servidor, sin modelo, sin disco."""
 import unittest
 
-from motor.intents import normalize, numbers, read, tokens
+from motor.intents import read
 
 
 def said(text):
@@ -9,34 +9,7 @@ def said(text):
     return (found.kind, found.values, found.text) if found else None
 
 
-class NumberTests(unittest.TestCase):
-    def spoken(self, text):
-        return numbers(tokens(normalize(text)[0]))
-
-    def test_digits_never_merge_with_each_other(self):
-        """«1395 300 300» son tres números, no uno de siete cifras."""
-        self.assertEqual(self.spoken("1395 300 300"), [1395, 300, 300])
-
-    def test_words_build_one_number(self):
-        self.assertEqual(self.spoken("mil trescientos noventa y cinco"), [1395])
-        self.assertEqual(self.spoken("dos mil quinientos"), [2500])
-        self.assertEqual(self.spoken("ciento veinte"), [120])
-        self.assertEqual(self.spoken("cien"), [100])
-        self.assertEqual(self.spoken("veinticinco"), [25])
-
-    def test_a_separator_closes_the_number(self):
-        self.assertEqual(self.spoken("trescientos por trescientos"), [300, 300])
-
-    def test_decimals_arrive_as_dictated(self):
-        self.assertEqual(self.spoken("4,31"), [4.31])
-
-
 class IntentTests(unittest.TestCase):
-    def test_the_article_un_is_not_the_number_one(self):
-        """«un caudal de 500 CFM» no puede leerse como 1 y luego 500."""
-        found = read("cuántos metros cúbicos por hora son un caudal de 500 CFM")
-        self.assertAlmostEqual(found.values[0], 849.5055)
-
     def test_a_note_keeps_the_text_exactly_as_dictated(self):
         """La nota se recorta del original: «VEX-03» no puede quedar en «vex 03»."""
         self.assertEqual(said("Apunta que hay que revisar el VEX-03 el lunes"),
@@ -61,14 +34,6 @@ class IntentTests(unittest.TestCase):
         self.assertEqual(said("Abre el proyecto Torre Norte"), ("project_open", (), "Torre Norte"))
         self.assertEqual(said("cambia al proyecto Hospital Sur")[2], "Hospital Sur")
         self.assertEqual(said("en qué proyecto estoy")[0], "project_which")
-
-    def test_units_are_brought_to_one_and_the_same(self):
-        """500 CFM son 849,5 m³/h: la cifra se guarda ya convertida."""
-        found = read("cuántos metros cúbicos por hora son 500 CFM")
-        self.assertEqual((found.kind, found.unit, found.factor), ("convert", "flow", 1.0))
-        self.assertAlmostEqual(found.values[0], 849.5055)
-        presion = read("500 pascales cuántos milímetros de columna de agua son")
-        self.assertEqual((presion.values[0], presion.factor), (500.0, 9.80665))
 
     def test_asking_what_alpha_can_do(self):
         self.assertEqual(said("qué puedes hacer")[0], "help")

@@ -22,28 +22,22 @@ class ActionTests(unittest.TestCase):
         """Si no es una orden, aquí no se decide nada: contesta el modelo."""
         self.assertIsNone(self.run_("qué tal va el día"))
 
-    def test_a_conversion_can_be_read_aloud(self):
-        """Sin tablas ni fórmulas: una frase con el número y su unidad."""
-        done = self.run_("cuántos metros cúbicos por hora son 500 CFM")
-        self.assertEqual(done["acted"], "ACT_CONVERT")
-        self.assertIn("849,51 metros cúbicos por hora", done["answer"])
-        self.assertNotIn("\n", done["answer"])
-
-    def test_conversions_both_ways(self):
-        self.assertIn("849,51", self.run_("cuántos metros cúbicos por hora son 500 CFM")["answer"])
-        self.assertIn("50,99", self.run_("500 pascales cuántos milímetros de columna "
-                                         "de agua son")["answer"])
+    def test_an_answer_can_always_be_read_aloud(self):
+        """Sin tablas ni listas: lo que ALPHA conteste se dice de una vez."""
+        self.run_("apunta pedir cotización a Hidrotec")
+        answer = self.run_("léeme las notas")["answer"]
+        self.assertNotIn("\n", answer)
+        self.assertIn("pedir cotización a Hidrotec", answer)
 
     def test_alpha_can_say_what_it_understands(self):
         """Con una lista cerrada de órdenes, poder preguntarla no es un adorno."""
         answer = self.actions.run(self.pid, "qué puedes hacer")["answer"]
-        for word in ("Convierto", "nota", "notas", "proyecto"):
+        for word in ("nota", "notas", "proyecto", "Repito"):
             self.assertIn(word, answer)
 
     def test_repeating_says_the_last_answer_again(self):
-        done = self.actions.run(self.pid, "repite", last="Son 849,51 metros cúbicos por hora.")
-        self.assertEqual((done["acted"], done["answer"]),
-                         ("ACT_REPEAT", "Son 849,51 metros cúbicos por hora."))
+        done = self.actions.run(self.pid, "repite", last="Estás en Torre Norte.")
+        self.assertEqual((done["acted"], done["answer"]), ("ACT_REPEAT", "Estás en Torre Norte."))
         self.assertIn("Todavía no", self.actions.run(self.pid, "repite")["answer"])
 
     def test_a_dictated_note_reaches_the_project(self):

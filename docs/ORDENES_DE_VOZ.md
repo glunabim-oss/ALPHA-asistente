@@ -6,19 +6,6 @@ que cambia es que algunas frases hacen algo en el proyecto abierto.
 
 ## Las órdenes que reconoce
 
-### Conversiones
-
-| Dices algo como | ALPHA hace |
-| --- | --- |
-| «cuántos metros cúbicos por hora son 500 CFM» | m³/h ↔ CFM ↔ litros por segundo |
-| «500 pascales cuántos milímetros de columna de agua son» | Pa ↔ mmca |
-
-También entiende medidas en milímetros, centímetros, metros y pulgadas. ALPHA mira
-**qué unidad acompaña a cada número**, no el puesto en que llegó, así que da igual
-decir primero la cifra o primero la unidad de destino.
-
-### Proyecto y conversación
-
 | Dices algo como | ALPHA hace | Marca |
 | --- | --- | --- |
 | «apunta que hay que revisar el VEX-03 el lunes» | Guarda la nota en el proyecto abierto | `nota guardada` |
@@ -38,8 +25,7 @@ puerta, la razón sigue en pie y por eso **las órdenes no las elige el modelo**
 
 - `motor/intents.py` reconoce la orden con **reglas fijas**, legibles de una
   sentada y probadas una por una. No hay modelo en el camino de la decisión.
-- `motor/actions.py` la ejecuta sobre las **mismas piezas que usan los botones**
-  y con cuentas deterministas.
+- `motor/actions.py` la ejecuta sobre las **mismas piezas que usan los botones**.
 - Lo que el modelo conteste **nunca se ejecuta**. Si responde «/nota algo», eso
   es texto, no una orden. Hay una prueba que lo vigila.
 
@@ -70,7 +56,7 @@ En Linux, con un navegador real y motores simulados: varias órdenes dictadas
 seguidas, sin tocar un botón, ejecutadas todas sin que ninguna llegara al modelo;
 la nota apareció en el proyecto y en la caja de Memoria; escribir a mano después
 de dictar una nota se guardó sin conflicto y sobrevivió a una recarga; y la
-bitácora quedó con el nombre de cada orden —`ACT_CONVERT`, `ACT_NOTE`,
+bitácora quedó con el nombre de cada orden —`ACT_NOTE`, `ACT_NOTES`,
 `ACT_REPEAT`, `ACT_HELP`…— sin una palabra de lo dicho.
 
 **Falta MOONBIM**: con Whisper de verdad, una orden puede llegar con las palabras

@@ -8,15 +8,8 @@ from .contracts import Problem
 from .intents import normalize, read
 
 NOTES_ALOUD = 8
-HELP = ("Convierto caudales y presiones. Apunto una nota, te leo las notas y te digo en "
-        "qué proyecto estás o te cambio a otro. Borrar y cerrar no los hago dictados.")
-
-
-def spoken(value: float) -> str:
-    """Un número que se pueda leer en voz alta en español."""
-    if value == int(value):
-        return f"{int(value)}"
-    return (f"{value:.2f}" if abs(value) >= 1 else f"{value:.3f}").replace(".", ",")
+HELP = ("Apunto una nota, te leo las notas y te digo en qué proyecto estás o te cambio "
+        "a otro. Repito lo último si no me oíste. Borrar y cerrar no los hago dictados.")
 
 
 class Actions:
@@ -37,10 +30,6 @@ class Actions:
             return handler(pid, intent)
         except Problem as exc:
             return {"answer": str(exc), "acted": "ACT_REFUSED"}
-
-    def _convert(self, pid, intent):
-        return {"answer": f"Son {spoken(intent.values[0] / intent.factor)} {intent.text}.",
-                "acted": "ACT_CONVERT"}
 
     def _help(self, pid, intent):
         return {"answer": HELP, "acted": "ACT_HELP"}
