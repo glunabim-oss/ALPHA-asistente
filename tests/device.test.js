@@ -28,6 +28,7 @@ async function openDevice(diagnostic){
       calls.push(url);
       if(url==='/api/open')return {ok:true,json:async()=>({
         project:{id:1,name:'Personal',notes:'',source:'',minutes:''},projects:[],history:[]})};
+      if(url==='/api/owner')return {ok:true,json:async()=>({owner:{name:'',about:''}})};
       if(url==='/api/diagnostic')return {ok:!!diagnostic,json:async()=>diagnostic||{error:'Fallo',code:'INTERNAL'}};
       throw Error('Solicitud inesperada');
     }
@@ -35,7 +36,7 @@ async function openDevice(diagnostic){
   vm.runInNewContext(script,env);
   assert.equal(items.pull.hidden,true);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(calls,['/api/open','/api/diagnostic']);
+  assert.deepEqual(calls,['/api/open','/api/owner','/api/diagnostic']);
   assert.equal(items.refresh.disabled,false);
   return items;
 }

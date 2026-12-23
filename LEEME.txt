@@ -28,6 +28,11 @@ lectura y vuelve a escucharte enseguida. Si algo falla a mitad, ALPHA
 dice en qué etapa fue y se queda en pausa: pulsa Reanudar para seguir.
 Cerrar ALPHA funciona en plena conversación; espera al turno en curso.
 
+ALPHA sabe en qué día vive: la fecha y la hora de este PC van en cada
+consulta, así que no se las inventa. En Equipo, "Sobre ti", puedes
+escribir tu nombre y una línea sobre ti para que deje de responderte
+como a un desconocido. Se guarda en este PC y no entra en la bitácora.
+
 Hablando también puedes pedirle cosas, no solo conversar:
 
   "apunta que hay que revisar el VEX-03 el lunes"

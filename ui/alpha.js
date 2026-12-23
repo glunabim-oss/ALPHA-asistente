@@ -56,7 +56,8 @@ function busy(on,msg=''){
   blocked=on;
   if(!$('projects'))return;                     // al cerrar ALPHA la pagina ya se vacio
   for (let id of ['projects','create','clear','send','query','make','model','fileBtn','clearMeeting','pull','refresh',
-    'probeVoice','verifyAudit','export','mic','talk','read','toText','quit','saveNotes','noteBtn'])$(id).disabled=on;
+    'probeVoice','verifyAudit','export','mic','talk','read','toText','quit','saveNotes','noteBtn',
+    'saveOwner'])$(id).disabled=on;
   for(let id of textFields)$(id).readOnly=on;
   $('mic').disabled=on && !record;
   // Conversar y Cerrar ALPHA siguen pulsables mientras se conversa.
@@ -221,6 +222,12 @@ $('pull').onclick=()=>{
   }
 };
 
+$('saveOwner').onclick=()=>task('Guardando…',async()=>{
+  const out=await api('remember',{name:$('ownerName').value,about:$('ownerAbout').value});
+  $('ownerName').value=out.owner.name;$('ownerAbout').value=out.owner.about;
+  $('ownerState').textContent=out.owner.name?'ALPHA ya sabe quién eres.':'Guardado. ALPHA no sabe tu nombre.';
+  return 'Guardado en este PC';
+});
 $('probeVoice').onclick=()=>task('Comprobando Whisper con una señal sintética…',async()=>{
   $('probeResult').textContent='Cargando el modelo local…';
   try{
@@ -574,7 +581,11 @@ async function start(){
   if(!secret){notice('Abre INICIAR_ALPHA.cmd y usa la ventana que aparece.',true,0);return}
   busy(true,'Abriendo tus proyectos…');
   try{
-    show(await api('open',{id:1}));await refresh();busy(false);
+    show(await api('open',{id:1}));
+    const me=(await api('owner')).owner;
+    $('ownerName').value=me.name;$('ownerAbout').value=me.about;
+    if(me.name)$('ownerState').textContent='ALPHA ya sabe quién eres.';
+    await refresh();busy(false);
   }catch(e){busy(false);failure(e)}
 }
 start();

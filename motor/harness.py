@@ -10,6 +10,7 @@ from typing import Callable
 from .audit import Audit, AuditError
 from .contracts import Problem
 from .actions import Actions
+from .context import facts
 from .conversation import OUTCOMES, Conversation
 from .services import Assistant
 
@@ -61,6 +62,9 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "save": Tool(pid + (("revision", int), ("source", str), ("minutes", str), ("notes", str)),
                      lambda d, _: projects.save(d)),
         "word": Tool(pid, lambda d, _: app.export(d["id"])),
+        "owner": Tool((), lambda d, _: {"owner": projects.owner()}),
+        "remember": Tool((("name", str), ("about", str)),
+                         lambda d, _: projects.save_owner(d["name"], d["about"])),
         "diagnostic": Tool((), lambda d, _: engines.diagnose()),
         "probe": Tool((), lambda d, _: engines.probe_voice(), heavy=True),
         "audit": Tool((), lambda d, run: audit.report(exclude=run), heavy=True),
@@ -89,7 +93,9 @@ class Harness:
         self.audit = audit
         self.talk = Conversation(app.engines.complete, Actions(app.projects).run,
                                  keep=app.projects.add_turn,
-                                 recall=app.projects.spoken_context)
+                                 recall=app.projects.spoken_context,
+                                 facts=lambda pid: facts(app.projects.owner(),
+                                                         app.projects.title(pid)))
         self.tools = registry(app, audit, self.talk)
         self._lock = threading.Lock()
         self._heavy = False

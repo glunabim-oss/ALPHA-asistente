@@ -116,6 +116,16 @@ class ClientTests(unittest.TestCase):
         self.assertIn("ACT_NOTE", [row["code"] for row in events])
         self.assertNotIn("VEX", json.dumps(events, ensure_ascii=False))
 
+    def test_who_you_are_is_saved_and_read_back(self):
+        """Dos herramientas, porque el contrato pide los campos exactos: una lee, otra guarda."""
+        self.assertEqual(self.ok("owner")["owner"], {"name": "", "about": ""})
+        saved = self.ok("remember", {"name": "Gabriel", "about": "ingeniero en GELA"})
+        self.assertEqual(saved["owner"]["name"], "Gabriel")
+        self.assertEqual(self.ok("owner")["owner"]["about"], "ingeniero en GELA")
+        events = self.ok("audit")["events"]
+        self.assertIn("remember", [row["action"] for row in events])
+        self.assertNotIn("Gabriel", json.dumps(events, ensure_ascii=False))
+
     def test_hanging_up_no_longer_forgets(self):
         """Lo hablado queda en el proyecto, así que la conversación siguiente lo sabe."""
         first = self.request("converse", {"id": 1, "session": "", "model": "qwen",

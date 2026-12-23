@@ -5,6 +5,7 @@ from pathlib import Path
 import sqlite3
 
 from .contracts import Problem
+from .context import ABOUT_LIMIT, NAME_LIMIT
 from .memory import said
 
 
@@ -33,6 +34,8 @@ class Projects:
                 id INTEGER PRIMARY KEY, project INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
                 speaker TEXT NOT NULL, body TEXT NOT NULL, stamp TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS turns_project ON turns(project,id);
+            CREATE TABLE IF NOT EXISTS settings(
+                key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
             INSERT OR IGNORE INTO workspaces(id, name) VALUES(1,'Personal');
             """)
 
@@ -54,6 +57,35 @@ class Projects:
         projects = con.execute("SELECT id,name FROM workspaces ORDER BY id")
         return {"projects": [dict(row) for row in projects], "project": self._project(con, pid),
                 "history": self._history(con, pid)}
+
+    def title(self, pid):
+        """El nombre del proyecto abierto, sin cargar el resto del espacio de trabajo."""
+        with self.connection() as con:
+            return self._project(con, pid)["name"]
+
+    def owner(self):
+        """Quién usa ALPHA, si lo ha dicho. Vive en este PC y no sale de aquí."""
+        with self.connection() as con:
+            rows = con.execute("SELECT key,value FROM settings WHERE key IN ('name','about')")
+            saved = {row["key"]: row["value"] for row in rows}
+        return {"name": saved.get("name", ""), "about": saved.get("about", "")}
+
+    def save_owner(self, name, about):
+        """Guarda el nombre y la línea de contexto, en una sola línea cada uno.
+
+        Los dos acaban dentro de las instrucciones del modelo, así que se les quitan
+        los saltos: una línea nueva ahí podría hacerse pasar por una instrucción más.
+        """
+        name, about = " ".join(str(name).split()), " ".join(str(about).split())
+        if len(name) > NAME_LIMIT:
+            raise Problem(f"El nombre no puede pasar de {NAME_LIMIT} caracteres.")
+        if len(about) > ABOUT_LIMIT:
+            raise Problem(f"Esa descripción no puede pasar de {ABOUT_LIMIT} caracteres.")
+        with self.connection() as con:
+            con.executemany("INSERT INTO settings(key,value) VALUES(?,?) "
+                            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                            [("name", name), ("about", about)])
+        return {"owner": {"name": name, "about": about}}
 
     def spoken_context(self, pid, pairs=12):
         """Lo último que se habló o escribió en el proyecto, para que ALPHA lo recuerde.

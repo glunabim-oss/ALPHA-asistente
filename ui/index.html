@@ -77,6 +77,15 @@
     <div class="card"><div class="row"><h3 id="host">Equipo local</h3><span class="spacer"></span><button id="refresh">Actualizar</button></div>
       <dl id="specs"></dl><p id="hardwareStatus" aria-live="polite" hidden></p>
       <button id="report" disabled>Descargar diagnóstico</button></div>
+    <div class="card"><h3>Sobre ti</h3>
+      <p class="muted">ALPHA sabe en qué día vive. Si le dices quién eres, deja de responder como a un desconocido. Se guarda en este PC y no sale de aquí.</p>
+      <label for="ownerName">Cómo te llamas</label>
+      <input id="ownerName" maxlength="40" autocomplete="off" placeholder="Gabriel">
+      <label for="ownerAbout">Una línea sobre ti</label>
+      <input id="ownerAbout" maxlength="200" autocomplete="off" placeholder="Ingeniero de climatización en GELA, trabajo con Revit">
+      <div class="toolbar"><button id="saveOwner" class="primary">Guardar</button>
+        <span id="ownerState" class="muted" aria-live="polite"></span></div>
+    </div>
     <div class="card"><h3>Entrada y salida de voz</h3><p id="audioInfo"></p>
       <button id="probeVoice">Probar Whisper</button>
       <p id="probeResult" aria-live="polite"></p>
