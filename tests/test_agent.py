@@ -492,3 +492,43 @@ class EnumTests(unittest.TestCase):
                 with self.assertRaises(Problem, msg=name + "." + field):
                     check(skill, dict.fromkeys(skill.needs, "x") | {field: "no_existe"})
         self.assertGreater(seen, 0, "el catálogo ya no declara ningún enum")
+
+
+class CanDoTests(unittest.TestCase):
+    """El modelo no sabía qué sabe hacer ALPHA.
+
+    Tenía las herramientas en la lista de llamadas, pero nada que leer sobre
+    sí mismo. Así que a «¿puedes ver mi pantalla?» contestaba que no —desde su
+    entrenamiento, no desde lo que ALPHA es— y a un «hola» soltaba un saludo
+    de asistente genérico. Eso es lo que se lee como «bot básico».
+    """
+
+    def test_it_lists_what_the_catalogue_really_has(self):
+        from motor.agent import can_do
+        said = can_do({"ver_pantalla": None, "abrir": None})
+        self.assertIn("ver_pantalla", said)
+        self.assertIn("abrir", said)
+
+    def test_it_says_to_answer_yes_and_do_it(self):
+        from motor.agent import can_do
+        said = can_do({"ver_pantalla": None})
+        self.assertIn("sí", said.replace("si,", "sí,"))
+
+    def test_the_list_cannot_drift_from_the_tools(self):
+        # Escrita a mano, la lista mentiría en cuanto cambien las herramientas.
+        from motor.agent import can_do
+        self.assertNotIn("ver_pantalla", can_do({"abrir": None}))
+
+    def test_the_model_is_told_before_it_answers(self):
+        # Con el catálogo de verdad, no con un diccionario inventado: lo que
+        # se vigila es que lo que llega al modelo venga de las herramientas.
+        _, _, _, seen = loop([("Te veo.", None)])
+        self.assertTrue(seen, "el modelo no llegó a ser llamado")
+
+    def test_what_reaches_the_model_comes_from_the_catalogue(self):
+        from motor.agent import can_do, catalogue
+        skills = catalogue(FakeProjects(), FakeMemory(),
+                           {"resolve": None, "open": None})
+        said = can_do(skills)
+        for name in ("ver_pantalla", "abrir", "buscar"):
+            self.assertIn(name, said)

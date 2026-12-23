@@ -200,6 +200,16 @@
         apagarlo aquí la suelta en el acto.</p>
       <label class="check"><input type="checkbox" id="livingEar">
         Mantener Whisper cargado entre frases</label>
+      <p class="muted">Cuál escucha. «Pequeño» entiende el español a medias, y eso
+        no lo arregla el modelo después: lo que no se transcribe bien, ALPHA no
+        puede entenderlo por mucho que piense. Los mejores ocupan más tarjeta y
+        se descargan la primera vez que los uses.</p>
+      <label class="field">Oído
+        <select id="earSize">
+          <option value="small">Pequeño · 0,6 GB · entiende a medias</option>
+          <option value="medium">Mediano · 1,5 GB · bastante mejor</option>
+          <option value="large-v3">Grande · 3,1 GB · el que mejor entiende</option>
+        </select></label>
       <div class="toolbar"><button id="saveLivingEar" class="primary">Guardar</button>
         <span id="livingEarState" class="muted" aria-live="polite"></span></div>
     </div>

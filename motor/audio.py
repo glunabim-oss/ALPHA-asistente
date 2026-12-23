@@ -15,6 +15,13 @@ MOST_AUDIO = 64 * 1024 * 1024
 BEGAN = time.monotonic()
 
 
+# Los oidos que ALPHA sabe bajar, de peor a mejor. El numero es lo que ocupa en
+# la tarjeta; el acierto en espanol sube con el tamano.
+SIZES = {"small": "0,6 GB. Entiende el espanol a medias.",
+         "medium": "1,5 GB. Bastante mejor en espanol.",
+         "large-v3": "3,1 GB. El que mejor entiende."}
+
+
 def mark(stage, detail=""):
     print("ALPHA_STEP", stage, *([detail] if detail else []), file=sys.stderr, flush=True)
     # En una linea aparte, para no estorbar a quien lee las etapas. Es el reloj
@@ -158,10 +165,17 @@ def main():
             print("ALPHA_CUDA_DIRS", len(open_cuda_libraries()), file=sys.stderr, flush=True)
         import numpy as np
         from faster_whisper import WhisperModel
-        model = Path(os.environ["LOCALAPPDATA"]) / "GELA" / "ALPHA" / "whisper-small"
+        # Cual oir. "small" entiende el espanol a medias y eso se nota en cada
+        # frase: lo que no transcribe bien, ALPHA no puede entenderlo por mucho
+        # que piense. "medium" y "large-v3" aciertan bastante mas, a cambio de
+        # tarjeta y de unos cientos de ms. Lo elige el usuario en Equipo.
+        size = os.environ.get("ALPHA_OIDO", "small")
+        if size not in SIZES:
+            size = "small"
+        model = Path(os.environ["LOCALAPPDATA"]) / "GELA" / "ALPHA" / ("whisper-" + size)
         if setup:
             from faster_whisper.utils import download_model
-            download_model("small", output_dir=str(model))
+            download_model(size, output_dir=str(model))
         elif probe:
             audio = np.zeros(16000, dtype=np.float32)
         elif living:
@@ -192,7 +206,7 @@ def main():
                                  {"device": "cpu", "compute_type": kind("cpu", "int8"),
                                   "cpu_threads": 4}))
         if setup:
-            (model / "listo").write_text("small CPU int8", encoding="utf-8")
+            (model / "listo").write_text(size + " CPU int8", encoding="utf-8")
             return 0
         if living:
             # A partir de aqui el modelo ya esta en la tarjeta. Decirlo es lo que

@@ -9,6 +9,7 @@ from types import MappingProxyType
 from typing import Callable
 
 from .audit import Audit, AuditError
+from .audio import SIZES as EAR_SIZES
 from .contracts import Problem
 from .hotkey import DEFAULT, answered, state as hotkey_state
 from .notice import noticed
@@ -121,6 +122,7 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
                             lambda d, _: app.set_hotkey(d["combo"], d["on"])),
         "living_ear": Tool((), lambda d, _: {
             "on": projects.setting("living_ear") != "no",
+            "sizes": EAR_SIZES,
             **(engines.ear.state() if engines.ear else {})}),
         "save_living_ear": Tool((("on", bool),),
                                 lambda d, _: app.set_living_ear(d["on"])),
@@ -185,6 +187,10 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         # haya hecho. Lo que si queda anotado es la descarga.
         "pull_state": Tool((), lambda d, _: engines.pull_state(), quiet=True),
         "release_gpu": Tool((), lambda d, _: app.release_gpu()),
+        # El oido elegido se guarda: si no, volveria a "small" al reiniciar y
+        # el usuario pagaria la descarga para nada.
+        "save_ear_size": Tool((("size", str),), lambda d, _: {
+            "size": engines.ear.size(projects.save_setting("ear_size", d["size"]))}),
         "audio": Tool((), lambda data, _: {"text": engines.transcribe(data, dictate=False)},
                       heavy=True, binary=True, limit=128 * MIB),
         "dictate": Tool((), lambda data, _: {"text": engines.transcribe(data, dictate=True)},
@@ -216,6 +222,7 @@ class Harness:
         # Sin esto, apagarlo duraba hasta cerrar ALPHA: la casilla salia
         # desmarcada —la lee del ajuste— y el oido arrancaba encendido igual.
         if app.engines.ear is not None:
+            app.engines.ear.size(app.projects.setting("ear_size") or "small")
             app.engines.ear.prefer(app.projects.setting("living_ear") != "no")
         self.talk = Conversation(app.engines.complete, Actions(app.projects).run,
                                  keep=app.projects.add_turn,

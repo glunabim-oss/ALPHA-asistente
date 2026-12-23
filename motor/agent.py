@@ -227,6 +227,21 @@ Como hablas:
 {facts}""")
 
 
+def can_do(skills) -> str:
+    """Lo que ALPHA sabe hacer, en una linea, sacado del catalogo de verdad.
+
+    El modelo tenia las herramientas en la lista de llamadas pero nada que
+    leer sobre si mismo, asi que a «¿puedes ver mi pantalla?» contestaba que
+    no: respondia desde su entrenamiento, no desde lo que ALPHA es. Y a un
+    «hola» soltaba un saludo de asistente generico. Sacarlo del catalogo y no
+    escribirlo a mano es lo que impide que la lista mienta cuando cambien las
+    herramientas.
+    """
+    return ("Puedes, de verdad y ahora mismo: " + ", ".join(sorted(skills)) + ". "
+            "Si te preguntan si puedes algo de eso, la respuesta es que si, "
+            "y lo haces en vez de describirlo.")
+
+
 def think(ask, model, skills, projects, memory, pid, heard, facts="", owner="usuario",
           steps=STEPS, watch=None, style=None, history=()):
     """Una peticion entera: el modelo planifica, encadena y contesta.
@@ -239,7 +254,8 @@ def think(ask, model, skills, projects, memory, pid, heard, facts="", owner="usu
     """
     tools = declare(skills)
     talk = [{"role": "system",
-             "content": (style or RULES).format(owner=owner, facts=facts)}]
+             "content": (style or RULES).format(owner=owner, facts=facts)
+                        + "\n" + can_do(skills)}]
     # Lo hablado va como turnos de chat, no como una transcripcion metida en un
     # solo mensaje. Pasarsela entera, acabada en "ALPHA:", es un prompt de
     # autocompletar dentro de una API de chat: el modelo CONTINUA la

@@ -179,7 +179,9 @@ def run_model(model, system, prompt, tokens=950):
         # A los dos minutos Ollama descargaba el modelo, y el turno siguiente pagaba
         # su carga entera otra vez. En una conversacion eso es casi cada turno.
         "model": model, "stream": False, "think": False, "keep_alive": "30m",
-        "options": {"num_ctx": 4096, "num_predict": tokens, "temperature": 0.18},
+        # 4096 se quedaba corto con 12 turnos mas el prompt mas los pasajes:
+        # lo mas viejo se caia en silencio y ALPHA parecia olvidadiza.
+        "options": {"num_ctx": 8192, "num_predict": tokens, "temperature": 0.18},
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
     }, timeout=240)
     LAST.clear()

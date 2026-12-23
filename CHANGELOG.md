@@ -12,6 +12,10 @@
 - La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
   reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
   misma voz que la conversación.
+- El modelo no sabía qué sabe hacer ALPHA: negaba que pudiera ver la pantalla
+  y saludaba como un asistente cualquiera. Ahora lo lee del catálogo real.
+- Puedes elegir qué oído escucha. «Pequeño» entiende el español a medias.
+- Una captura fallida dice lo que dijo PowerShell.
 - El modelo que mira la pantalla no salía nunca como instalado: se preguntaba
   por la lista de modelos de conversar, donde no está a propósito. La vista no
   había funcionado ni una vez.

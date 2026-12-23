@@ -173,7 +173,8 @@ def _attempt(data: bytes, mode: str, device: str):
     try:
         return subprocess.run(command, input=data, capture_output=True,
                               timeout=180 if mode else 1800,
-                              env={**os.environ, "ALPHA_WHISPER_DEVICE": device},
+                              env={**os.environ, "ALPHA_WHISPER_DEVICE": device,
+                                   "ALPHA_OIDO": EAR_SIZE["size"]},
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired:
         raise Problem("Se agotó el tiempo. Prueba un audio más corto.", "VOICE_TIMEOUT", 504) from None
@@ -212,14 +213,36 @@ class Ear:
             retire_hearing(force=True)      # Suelta la tarjeta ahora, no luego.
         return LIVING["on"]
 
+    def size(self, size=None) -> str:
+        return ear_size(size)
+
     def release(self) -> bool:
         """Suelta la tarjeta sin dejar de quererlo: vuelve en la siguiente frase."""
         return retire_hearing(force=True)
 
 
+# Cual de los oidos quiere. Vive aqui porque lo leen el que arranca el proceso
+# y el que lo cuenta en Equipo, y tener dos copias seria tener dos ajustes.
+EAR_SIZE = {"size": "small"}
+
+
+def ear_size(size=None):
+    """Lee o cambia el oido. Cambiarlo retira el que haya: el nuevo se carga
+    en la siguiente frase, que es cuando se nota y cuando toca pagarlo."""
+    if size is not None:
+        from .audio import SIZES
+        if size not in SIZES:
+            raise Problem("Ese oído no existe: " + str(size), "EAR_SIZE", 400)
+        if size != EAR_SIZE["size"]:
+            EAR_SIZE["size"] = size
+            retire_hearing(force=True)
+    return EAR_SIZE["size"]
+
+
 def hear_state():
     alive = HEAR["process"] is not None and HEAR["process"].poll() is None
-    return {"alive": alive, "where": HEAR["where"], "why": HEAR["why"]}
+    return {"alive": alive, "where": HEAR["where"], "why": HEAR["why"],
+            "size": EAR_SIZE["size"]}
 
 
 def retire_hearing(force=False):
@@ -252,7 +275,8 @@ def start_hearing(device: str):
             [str(PYVOICE), "-I", str(WORKER), "--vivo"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             bufsize=0,
-            env={**os.environ, "ALPHA_WHISPER_DEVICE": device, "TQDM_DISABLE": "1"},
+            env={**os.environ, "ALPHA_WHISPER_DEVICE": device, "TQDM_DISABLE": "1",
+                 "ALPHA_OIDO": EAR_SIZE["size"]},
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except OSError as exc:
         HEAR["why"] = f"No arranca el oído ({type(exc).__name__})."

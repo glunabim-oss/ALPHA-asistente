@@ -8,6 +8,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from motor import control
@@ -257,3 +258,43 @@ class SeeTests(unittest.TestCase):
         from motor.intents import read
         self.assertEqual(read("haz una captura").kind, "shot")
         self.assertEqual(read("qué hay en mi pantalla").kind, "see")
+
+
+class ShotReasonTests(unittest.TestCase):
+    """«La captura no ha salido» a secas no deja nada que mirar.
+
+    PowerShell dice en stderr por qué falló —una pantalla protegida, una
+    sesión sin escritorio, un permiso— y lo estábamos tirando.
+    """
+
+    def _fails(self, stderr, code=1):
+        from motor import control
+        done = type("R", (), {"returncode": code, "stderr": stderr})()
+        return mock.patch.object(control.subprocess, "run", lambda *a, **k: done)
+
+    def test_it_repeats_what_powershell_said(self):
+        from motor import control
+        from motor.contracts import Problem
+        with mock.patch.object(control.sys, "platform", "win32"):
+            with self._fails(b"Access to the path is denied."):
+                with self.assertRaises(Problem) as caught:
+                    control.screenshot(Path(tempfile.mkdtemp()))
+        self.assertIn("Access to the path is denied", str(caught.exception))
+
+    def test_when_it_says_nothing_it_says_so(self):
+        from motor import control
+        from motor.contracts import Problem
+        with mock.patch.object(control.sys, "platform", "win32"):
+            with self._fails(b"   "):
+                with self.assertRaises(Problem) as caught:
+                    control.screenshot(Path(tempfile.mkdtemp()))
+        self.assertIn("no ha dicho por qué", str(caught.exception))
+
+    def test_a_very_long_complaint_is_cut(self):
+        from motor import control
+        from motor.contracts import Problem
+        with mock.patch.object(control.sys, "platform", "win32"):
+            with self._fails(b"x" * 900):
+                with self.assertRaises(Problem) as caught:
+                    control.screenshot(Path(tempfile.mkdtemp()))
+        self.assertLess(len(str(caught.exception)), 300)

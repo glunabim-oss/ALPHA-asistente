@@ -86,5 +86,10 @@ def screenshot(folder: Path):
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise Problem("La captura no ha salido.", "SHOT_FAILED", 502) from exc
     if done.returncode != 0 or not path.is_file():
-        raise Problem("La captura no ha salido.", "SHOT_FAILED", 502)
+        # Sin el motivo, «no ha salido» no deja nada que mirar. PowerShell lo
+        # dice en stderr y lo estabamos tirando.
+        said = (done.stderr or b"").decode("utf-8", "replace").strip()
+        said = " ".join(said.split())[:200]
+        raise Problem("La captura no ha salido." + (" " + said if said else
+                      " PowerShell no ha dicho por qué."), "SHOT_FAILED", 502)
     return {"shot": str(path), "bytes": path.stat().st_size}

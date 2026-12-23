@@ -212,8 +212,78 @@ class StartupTests(unittest.TestCase):
                 self.on = bool(on)
                 return self.on
 
+            def size(self, size=None):
+                if size is not None:
+                    self.chosen = size
+                return getattr(self, "chosen", "small")
+
         ear = Ear()
         engines = Engines(*([lambda *a, **k: {}] * 9), None, ear)
         Harness(Assistant(projects, engines), Audit(root))
         self.assertFalse(ear.on,
                          "apagarlo solo duraba hasta cerrar ALPHA")
+
+
+class EarSizeTests(unittest.TestCase):
+    """Qué oído escucha. «small» entiende el español a medias, y eso no lo
+    arregla el modelo después: lo que no se transcribe bien no se puede
+    entender por mucho que se piense.
+    """
+
+    def setUp(self):
+        from motor import voice
+        self.voice = voice
+        self.addCleanup(voice.EAR_SIZE.update, dict(voice.EAR_SIZE))
+        voice.EAR_SIZE["size"] = "small"
+
+    def test_small_is_what_comes_from_the_factory(self):
+        self.assertEqual(self.voice.Ear().size(), "small")
+
+    def test_a_better_ear_can_be_chosen(self):
+        self.assertEqual(self.voice.Ear().size("medium"), "medium")
+
+    def test_an_ear_that_does_not_exist_is_refused(self):
+        from motor.contracts import Problem
+        with self.assertRaises(Problem) as caught:
+            self.voice.Ear().size("gigante")
+        self.assertEqual(caught.exception.status, 400)
+
+    def test_changing_it_retires_the_one_loaded(self):
+        # Si no, seguirías oyendo con el viejo hasta cerrar ALPHA.
+        retired = []
+        with mock.patch.object(self.voice, "retire_hearing",
+                               lambda force=False: retired.append(force)):
+            self.voice.Ear().size("large-v3")
+        self.assertEqual(retired, [True])
+
+    def test_choosing_the_same_one_does_not_retire_anything(self):
+        retired = []
+        with mock.patch.object(self.voice, "retire_hearing",
+                               lambda force=False: retired.append(force)):
+            self.voice.Ear().size("small")
+        self.assertEqual(retired, [], "no hay nada que recargar")
+
+    def test_the_worker_is_told_which_ear_to_load(self):
+        from motor import audio
+        self.assertIn("medium", audio.SIZES)
+        self.assertIn("large-v3", audio.SIZES)
+
+    def test_the_state_says_which_ear(self):
+        self.voice.Ear().size("medium")
+        self.assertEqual(self.voice.Ear().state()["size"], "medium")
+
+
+class DoubleMatchesRealTests(unittest.TestCase):
+    """Los dobles de prueba se quedaban cortos y tapaban fallos reales.
+
+    Hoy pasó tres veces: el oído de la demo sin release(), el de esta prueba
+    sin size(), y el servidor de mentira listando el modelo de vista donde el
+    de verdad no lo lista. Un doble más permisivo que la realidad hace que las
+    pruebas pasen justo donde el producto falla.
+    """
+
+    def test_every_method_the_harness_uses_exists_in_the_real_ear(self):
+        from motor.voice import Ear
+        for name in ("state", "prefer", "size", "release"):
+            self.assertTrue(callable(getattr(Ear(), name, None)),
+                            "el oído de verdad no tiene " + name)

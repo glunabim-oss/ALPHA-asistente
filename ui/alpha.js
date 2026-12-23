@@ -488,9 +488,16 @@ async function loadLivingEar(){
   try{
     const out=await api('living_ear',{});
     $('livingEar').checked=!!out.on;
+    if(out.size)$('earSize').value=out.size;
     $('livingEarState').textContent=earWords(out);
   }catch(e){$('livingEarState').textContent='';}
 }
+$('earSize').onchange=()=>task('Cambiando de oído…',async()=>{
+  await api('save_ear_size',{size:$('earSize').value});
+  await loadLivingEar();
+  return 'Oído cambiado. Se carga en la siguiente frase, y la primera vez '
+        +'tiene que descargarlo.';
+});
 $('saveLivingEar').onclick=async()=>{
   try{
     const out=await api('save_living_ear',{on:$('livingEar').checked});
