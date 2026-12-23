@@ -31,6 +31,22 @@ Lo pregunta dos veces, y lo dice con esas palabras.
 **El último proyecto no se puede borrar.** ALPHA sin ninguno no sabría dónde escribir la
 siguiente nota. Al borrar uno, te deja en el primero que quede.
 
+## La copia de seguridad
+
+Poder borrar pide poder copiar. **Memoria · Copia de seguridad** descarga un zip con
+todo lo que ALPHA guarda, de **todos** los proyectos:
+
+- `alpha.db`, la base de datos tal cual. Se saca con la copia propia de SQLite, no
+  copiando el archivo: copiarlo a mano mientras hay una escritura a medias da una base
+  rota que parece buena hasta que hace falta.
+- Un `.md` con lo mismo en texto: notas, pendientes con su fecha, cada reunión guardada
+  con su acta y su transcripción, y lo conversado. Se lee con cualquier editor, **sin
+  ALPHA y sin SQLite**. Es el que sirve si algún día no tienes el programa.
+- `COMO_RESTAURAR.txt`, que dice dónde va el `alpha.db`.
+
+Guárdala fuera de este PC. ALPHA no la sube a ningún sitio ni la manda a ninguna parte:
+la descarga y ya.
+
 ## Lo que queda registrado
 
 La bitácora anota **qué** se corrigió o se quitó —`fix`, `forget`, `discard`, `remove`—

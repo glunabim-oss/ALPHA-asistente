@@ -3,6 +3,7 @@ from contextlib import contextmanager, closing
 from datetime import date, datetime
 from pathlib import Path
 import sqlite3
+import tempfile
 
 from .contracts import Problem
 from .context import ABOUT_LIMIT, NAME_LIMIT
@@ -242,6 +243,38 @@ class Projects:
             except sqlite3.IntegrityError:
                 raise Problem("Ya existe un proyecto con ese nombre.", "PROJECT_EXISTS", 409) from None
             return self._workspace(con, pid)
+
+    def snapshot(self) -> bytes:
+        """Una copia íntegra de la base, aunque ALPHA esté escribiendo en ella.
+
+        Copiar el archivo a mano mientras hay una escritura a medias da una base rota
+        que parece buena hasta que hace falta.
+        """
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "alpha.db"
+            with closing(sqlite3.connect(self.path, timeout=8)) as source, \
+                    closing(sqlite3.connect(target)) as copy:
+                source.backup(copy)
+            return target.read_bytes()
+
+    def everything(self):
+        """Todo lo guardado, para poder leerlo sin ALPHA y sin SQLite."""
+        with self.connection() as con:
+            out = []
+            for project in con.execute("SELECT id,name,notes FROM workspaces ORDER BY id"):
+                pid = project["id"]
+                out.append({
+                    "name": project["name"], "notes": project["notes"],
+                    "pending": [dict(row) for row in con.execute(
+                        "SELECT text,due,done,created FROM pending WHERE project=? "
+                        "ORDER BY done!='' , due='' , due, id", (pid,))],
+                    "meetings": [dict(row) for row in con.execute(
+                        "SELECT title,held,source,minutes FROM meetings WHERE project=? "
+                        "ORDER BY id", (pid,))],
+                    "turns": [dict(row) for row in con.execute(
+                        "SELECT speaker,body,stamp FROM turns WHERE project=? ORDER BY id",
+                        (pid,))]})
+            return out
 
     def rename(self, pid, name):
         name = " ".join(str(name).split())

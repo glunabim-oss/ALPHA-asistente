@@ -30,7 +30,7 @@ async function api(route,body={}){
     problem.code=data.code||'';
     throw problem;
   }
-  return route==='word'?r.blob():r.json();
+  return route==='word'||route==='backup'?r.blob():r.json();
 }
 const textFields=['notes','source','minutes'];
 function edit(){
@@ -57,7 +57,8 @@ function busy(on,msg=''){
   if(!$('projects'))return;                     // al cerrar ALPHA la pagina ya se vacio
   for (let id of ['projects','create','clear','send','query','make','model','fileBtn','clearMeeting','pull','refresh',
     'probeVoice','verifyAudit','export','mic','talk','read','toText','quit','saveNotes','noteBtn',
-    'saveOwner','propose','keep','dropProposal','renameProject','removeProject'])$(id).disabled=on;
+    'saveOwner','propose','keep','dropProposal','renameProject','removeProject',
+    'backup'])$(id).disabled=on;
   for(let id of textFields)$(id).readOnly=on;
   $('mic').disabled=on && !record;
   // Una reunión dura una hora: ni la bloquea el trabajo de fondo ni ella bloquea esto.
@@ -791,6 +792,12 @@ $('make').onclick=()=>{
     $('minutes').value=out.text;edit();await flush();return 'Borrador guardado. Comprueba el texto con el audio.';
   });
 };
+$('backup').onclick=()=>task('Preparando la copia…',async()=>{
+  await flush();
+  saveBlob(await api('backup',{}),
+    'ALPHA_copia_'+new Date().toISOString().replace(/\D/g,'').slice(0,8)+'.zip');
+  return 'Copia descargada. Guárdala fuera de este PC.';
+});
 $('renameProject').onclick=()=>{
   const name=prompt('¿Cómo quieres que se llame este proyecto?',current.name);
   if(name===null||!name.trim())return;

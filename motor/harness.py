@@ -87,6 +87,7 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "rename": Tool(pid + (("name", str),),
                        lambda d, _: projects.rename(d["id"], d["name"])),
         "remove": Tool(pid, lambda d, _: projects.remove(d["id"])),
+        "backup": Tool((), lambda d, _: app.backup(), heavy=True),
         "finish": Tool(pid + (("which", int),),
                        lambda d, _: projects.finish_pending(d["id"], d["which"])),
         "owner": Tool((), lambda d, _: {"owner": projects.owner()}),

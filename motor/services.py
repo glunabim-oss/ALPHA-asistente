@@ -1,13 +1,27 @@
 """Casos de uso. El texto generado nunca se interpreta como una instrucción."""
 from dataclasses import dataclass
+from datetime import datetime
+from io import BytesIO
+from zipfile import ZIP_DEFLATED, ZipFile
 from typing import Callable
 
 from .context import facts
-from .contracts import Problem
+from .contracts import File, Problem
 from .document import word
 from .memory import Memory, flatten
 from .pending import TEXT_LIMIT as PENDING_LIMIT, due, key_words, spoken
 from .projects import Projects
+
+DOCX = ("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+RESTORE = """Esta carpeta es una copia de ALPHA.
+
+alpha.db es la base de datos tal cual. Para restaurarla, cierra ALPHA y pon ese
+archivo en la carpeta de datos de ALPHA, encima del que haya. La ruta sale en
+Equipo, en la ficha del equipo.
+
+El archivo .md es lo mismo en texto: se abre con cualquier editor, sin ALPHA y
+sin SQLite. Es el que sirve si algun dia no tienes el programa.
+"""
 
 PROPOSAL_LIMIT = 20          # tareas que se proponen de un acta, como mucho
 
@@ -33,11 +47,52 @@ class Assistant:
             kept = self.projects.meeting(pid, which)["meeting"]
             if not kept["minutes"].strip():
                 raise Problem("Esa reunión no tiene acta, solo transcripción.")
-            return word(kept["title"], kept["minutes"])
+            return File(word(kept["title"], kept["minutes"]), DOCX)
         project = self.projects.open(pid)["project"]
         if not project["minutes"].strip():
             raise Problem("Escribe o genera un acta primero.")
-        return word(project["name"], project["minutes"])
+        return File(word(project["name"], project["minutes"]), DOCX)
+
+    def backup(self):
+        """Una copia de todo, en un zip: la base tal cual y un texto que se puede leer.
+
+        Ahora que se pueden borrar proyectos, reuniones y pendientes, poder sacar una
+        copia deja de ser un lujo.
+        """
+        stamp = datetime.now().strftime("%Y-%m-%d %H-%M")
+        buffer = BytesIO()
+        with ZipFile(buffer, "w", ZIP_DEFLATED) as bundle:
+            bundle.writestr("alpha.db", self.projects.snapshot())
+            bundle.writestr(f"ALPHA {stamp}.md", self._readable(stamp))
+            bundle.writestr("COMO_RESTAURAR.txt", RESTORE)
+        return File(buffer.getvalue(), "application/zip")
+
+    def _readable(self, stamp):
+        lines = [f"# ALPHA · copia del {stamp}", ""]
+        for project in self.projects.everything():
+            lines += [f"## {project['name']}", ""]
+            if project["notes"].strip():
+                lines += ["### Notas", "", project["notes"].rstrip(), ""]
+            if project["pending"]:
+                lines += ["### Lo que queda por hacer", ""]
+                for row in project["pending"]:
+                    mark = "x" if row["done"] else " "
+                    when = f" — {spoken(row['due'])}" if row["due"] else ""
+                    lines.append(f"- [{mark}] {row['text']}{when}")
+                lines.append("")
+            for meeting in project["meetings"]:
+                lines += [f"### Reunión: {meeting['title']}",
+                          f"*{meeting['held'][:10]}*", ""]
+                if meeting["minutes"].strip():
+                    lines += ["**Acta**", "", meeting["minutes"].rstrip(), ""]
+                if meeting["source"].strip():
+                    lines += ["**Transcripción**", "", meeting["source"].rstrip(), ""]
+            if project["turns"]:
+                lines += ["### Lo conversado", ""]
+                for turn in project["turns"]:
+                    lines.append(f"**{turn['speaker']}** ({turn['stamp'][:16]}): {turn['body']}")
+                lines.append("")
+        return "\n".join(lines)
 
     def chat(self, d):
         pid = d["id"]

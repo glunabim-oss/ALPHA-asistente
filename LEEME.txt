@@ -44,6 +44,10 @@ Hablando también puedes pedirle cosas, no solo conversar:
   "en qué proyecto estoy" / "abre el proyecto Torre Norte"
   "repite eso"  ·  "qué puedes hacer"
 
+En Memoria, "Descargar una copia" baja un zip con todo lo que ALPHA
+guarda: la base de datos y un texto que se lee sin ALPHA. Guardalo
+fuera de este PC. No se sube a ningun sitio.
+
 En Memoria, cada pendiente tiene "Cambiar" y "Quitar". Cambiar lo
 reescribe entero, con la fecha en palabras ("el viernes"). Quitar no es
 lo mismo que "Ya esta": lo dado por hecho se queda guardado, lo quitado

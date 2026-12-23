@@ -7,6 +7,7 @@ import io
 import json
 from pathlib import Path
 import socket
+import sqlite3
 import tempfile
 import threading
 import time
@@ -65,7 +66,8 @@ class ClientTests(unittest.TestCase):
             c.request("POST", "/api/" + route, body, defaults | headers)
             reply = c.getresponse()
             content = reply.read()
-            if reply.headers.get_content_type() == "application/json":
+            self.mime = reply.headers.get_content_type()
+            if self.mime == "application/json":
                 content = json.loads(content)
             return reply.status, content, reply.getheader("X-Alpha-Run")
 
@@ -170,6 +172,40 @@ class ClientTests(unittest.TestCase):
         self.assertIn("fix", [row["action"] for row in events])
         self.assertIn("forget", [row["action"] for row in events])
         self.assertNotIn("Bovone", json.dumps(events, ensure_ascii=False))
+
+    def test_a_backup_carries_the_database_and_a_readable_copy(self):
+        """Ahora que se puede borrar, poder sacar una copia deja de ser un lujo."""
+        self.ok("remind", {"id": 1, "text": "llamar a Hidrotec", "due": "2027-01-05"})
+        self.request("chat", {"id": 1, "question": "/nota El VEX-03 va a 4,31",
+                              "model": "qwen"})
+        bundle = self.ok("backup", {})
+        with ZipFile(BytesIO(bundle)) as copy:
+            names = copy.namelist()
+            self.assertIn("alpha.db", names)
+            self.assertIn("COMO_RESTAURAR.txt", names)
+            readable = [name for name in names if name.endswith(".md")]
+            self.assertEqual(len(readable), 1, names)
+            text = copy.read(readable[0]).decode()
+            self.assertIn("llamar a Hidrotec", text)
+            self.assertIn("el martes 5 de enero", text)
+            self.assertIn("El VEX-03 va a 4,31", text)
+            base = copy.read("alpha.db")
+        # La base copiada tiene que abrirse de verdad, no solo pesar.
+        path = self.root / "copia.db"
+        path.write_bytes(base)
+        with closing(sqlite3.connect(path)) as con:
+            self.assertEqual(con.execute("SELECT text FROM pending").fetchall(),
+                             [("llamar a Hidrotec",)])
+
+    def test_a_backup_is_a_zip_and_an_acta_is_a_word(self):
+        """El servidor mandaba cualquier binario como si fuera un Word."""
+        self.ok("save", {"id": 1, "revision": 0, "notes": "", "source": "",
+                         "minutes": "ACUERDOS"})
+        acta = self.ok("word", {"id": 1, "which": 0})
+        self.assertTrue(acta.startswith(b"PK"), "un docx es un zip por dentro")
+        self.assertIn("wordprocessingml", self.mime)
+        self.ok("backup", {})
+        self.assertEqual(self.mime, "application/zip")
 
     def test_a_project_can_be_renamed_and_removed(self):
         other = self.ok("create", {"name": "Torre Norte"})["project"]["id"]
