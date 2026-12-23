@@ -4,7 +4,7 @@ const secret=location.hash.slice(1)||sessionStorage.getItem('alpha-key')||'';
 sessionStorage.setItem('alpha-key',secret);
 history.replaceState(null,'','/');
 let current=null, info=null, dirty=0, saved=0, writing=null, timer;
-let blocked=false, record=null, lastAnswer='', voice=null, activeURL='', lastCalc;
+let blocked=false, record=null, lastAnswer='', voice=null, activeURL='';
 let talking=null, mic=null, meter=null, talkStage='reposo', cutting=false;
 let statusTimer;
 function notice(msg='',error=false,delay=6000){
@@ -56,7 +56,7 @@ function busy(on,msg=''){
   blocked=on;
   if(!$('projects'))return;                     // al cerrar ALPHA la pagina ya se vacio
   for (let id of ['projects','create','clear','send','query','make','model','fileBtn','clearMeeting','pull','refresh',
-    'probeVoice','verifyAudit','addResult','export','mic','talk','read','toText','quit','saveNotes','example','noteBtn'])$(id).disabled=on;
+    'probeVoice','verifyAudit','export','mic','talk','read','toText','quit','saveNotes','noteBtn'])$(id).disabled=on;
   for(let id of textFields)$(id).readOnly=on;
   $('mic').disabled=on && !record;
   // Conversar y Cerrar ALPHA siguen pulsables mientras se conversa.
@@ -106,7 +106,7 @@ function unload(){
 }
 function show(data){
   if(current && current.id!==data.project.id){
-    unload();$('query').value='';$('responseTime').textContent='';$('result').hidden=true;
+    unload();$('query').value='';$('responseTime').textContent='';
     window.speechSynthesis?.cancel();
   }
   current=data.project;dirty=saved=0;
@@ -132,7 +132,6 @@ $('clear').onclick=()=>{
   if(confirm('¿Borrar el historial de conversación de este proyecto? Se conservan tus notas y el acta.'))
     task('Borrando historial…',async()=>{show(await api('clear',{id:current.id}));$('responseTime').textContent=''});
 };
-$('example').onclick=()=>{$('query').value='/ducto 1395 300 300';$('query').focus()};
 $('noteBtn').onclick=()=>{$('query').value='/nota ';$('query').focus()};
 $('query').onkeydown=e=>{
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('composer').requestSubmit()}
@@ -244,9 +243,8 @@ $('verifyAudit').onclick=()=>task('Verificando la bitácora local…',async()=>{
     const rows=report.events.filter(e=>['OK','ERROR','REJECT'].includes(e.phase)
       && e.action!=='audit').reverse().slice(0,8);
     const labels={chat:'Consulta',dictate:'Dictado',audio:'Reunión',open:'Abrir proyecto',
-      diagnostic:'Equipo',probe:'Prueba de voz',clear:'Borrar conversación',save:'Guardar',word:'Word',speed:'Velocidad',
-      create:'Nuevo proyecto',minutes:'Acta',pull:'Descarga',note_add:'Nota',help:'Ayuda',
-      notes_read:'Lectura de notas',duct_calc:'Ductos',quit:'Cierre',unknown:'No admitida'};
+      diagnostic:'Equipo',probe:'Prueba de voz',clear:'Borrar conversación',save:'Guardar',word:'Word',      create:'Nuevo proyecto',minutes:'Acta',pull:'Descarga',note_add:'Nota',help:'Ayuda',
+      notes_read:'Lectura de notas',quit:'Cierre',unknown:'No admitida'};
     for(const e of rows){
       const row=document.createElement('li');
       if(e.phase!=='OK')row.className='failed';
@@ -545,20 +543,6 @@ $('clearMeeting').onclick=()=>{
 };
 $('export').onclick=()=>task('Preparando Word…',async()=>{
   saveBlob(await api('word',{id:current.id}),filename('Acta','docx'));
-});
-$('duct').oninput=()=>{$('result').hidden=true};
-$('duct').onsubmit=async e=>{
-  e.preventDefault();
-  try{
-    const values=['flow','width','height'].map(k=>$(k).value);
-    lastCalc=await api('speed',{values});
-    $('speed').textContent=lastCalc.value.toLocaleString('es-CL',{minimumFractionDigits:2,maximumFractionDigits:2})+' m/s';
-    $('area').textContent='Área libre de '+lastCalc.area.toLocaleString('es-CL',{maximumFractionDigits:6})+' m²   ·   v = (Q / 3600) / A';
-    $('result').hidden=false;
-  }catch(e){failure(e)}
-};
-$('addResult').onclick=()=>task('Actualizando memoria…',async()=>{
-  $('notes').value=($('notes').value+'\n\n'+lastCalc.text).trim();edit();await flush();return 'Cálculo guardado en '+current.name;
 });
 // Colgar deja el turno deshaciendose unos instantes: cerrar espera a que acabe.
 async function quitWhenFree(patience=40000){

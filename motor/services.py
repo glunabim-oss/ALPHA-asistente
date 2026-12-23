@@ -4,7 +4,6 @@ from typing import Callable
 
 from .contracts import Problem
 from .document import word
-from .ducts import velocity
 from .projects import Projects
 
 
@@ -38,13 +37,11 @@ class Assistant:
         cmd, _, args = q.partition(" ")
         cmd = cmd.lower()
         elapsed = 0
-        if cmd == "/ducto":
-            ans = velocity(args.split())["text"]
-        elif cmd == "/notas":
+        if cmd == "/notas":
             ans = p["notes"] or "Este proyecto todavía no tiene notas."
         elif cmd == "/ayuda":
-            ans = ("/ducto 1395 300 300   ·   Velocidad con m³/h y dimensiones en mm\n"
-                   "/notas   ·   Ver memoria del proyecto\n/nota Revisar VEX-03   ·   Agregar una nota\n"
+            ans = ("/notas   ·   Ver memoria del proyecto\n"
+                   "/nota Revisar VEX-03   ·   Agregar una nota\n"
                    "Para preguntas abiertas, activa Qwen en Equipo.")
         elif cmd == "/nota":
             if not args.strip():

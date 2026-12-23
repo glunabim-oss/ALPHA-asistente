@@ -43,7 +43,6 @@ UNITS_OF = (
     (("mm",), "length", 1.0, "milímetros"),
     (("cm",), "length", 10.0, "centímetros"),
 )
-ROUND = ("redondo", "redonda", "circular", "diametro")
 NOTE_MARKS = ("guarda una nota", "agrega una nota", "nueva nota", "toma nota", "apunta", "anota")
 PROJECT_MARKS = ("abre el proyecto", "abreme el proyecto", "cambia al proyecto",
                  "pasa al proyecto", "abrir el proyecto", "cambiar al proyecto",
@@ -159,28 +158,6 @@ def measures(words: list[str]) -> tuple:
     return measured, targets
 
 
-class Pool:
-    """Los números de la frase, que se van tomando según hagan falta."""
-
-    def __init__(self, measured):
-        self.items = [[value, kind] for value, kind, _ in measured]
-
-    def take(self, kind):
-        """Uno de esa magnitud; si no se dijo la unidad, el siguiente número suelto."""
-        return self._pull(lambda item: item[1] == kind) or self._pull(lambda i: i[1] == "")
-
-    def take_any(self, *kinds):
-        """El siguiente número que sirva, en el orden en que se dijo."""
-        return self._pull(lambda item: item[1] in kinds)
-
-    def _pull(self, fits):
-        for item in self.items:
-            if fits(item):
-                self.items.remove(item)
-                return item[0]
-        return None
-
-
 def tail(heard: str, flat: str, source: list[int], marks: tuple) -> str:
     """Lo dicho después de la orden, recortado del texto original y sin muletillas."""
     best = None
@@ -218,50 +195,12 @@ def read(heard: str):
         return Intent("repeat")
 
     measured, targets = measures(words)
-    round_duct = any(word in words for word in ROUND)
-
-    if "equivalente" in words:
-        pool = Pool(measured)
-        sides = [pool.take_any("length", ""), pool.take_any("length", "")]
-        if all(side is not None for side in sides):
-            return Intent("equivalent", tuple(sides))
-        return Intent("equivalent_short")
-
-    if any(word in words for word in ("seccion", "medida", "medidas", "tamaño", "necesito")):
-        pool = Pool(measured)
-        flow, speed = pool.take("flow"), pool.take("speed")
-        if flow is not None and speed is not None:
-            return Intent("section", (flow, speed))
-
-    if "caudal" in words and "velocidad" not in words:
-        pool = Pool(measured)
-        speed = pool.take("speed")
-        sides = [pool.take_any("length", ""), pool.take_any("length", "")]
-        if speed is not None and sides[0] is not None:
-            if round_duct or sides[1] is None:
-                return Intent("flow_round", (speed, sides[0]))
-            return Intent("flow_rect", (speed, sides[0], sides[1]))
-        # Sin medidas puede valer el ducto del que se venía hablando.
-        return Intent("flow_short", (speed,) if speed is not None else ())
-
-    if "velocidad" in words:
-        pool = Pool(measured)
-        flow = pool.take("flow")
-        sides = [pool.take_any("length", ""), pool.take_any("length", "")]
-        if flow is not None and sides[0] is not None:
-            if round_duct or sides[1] is None:
-                return Intent("duct_round", (flow, sides[0]))
-            return Intent("duct", (flow, sides[0], sides[1]))
-        # Sin los datos solo se pregunta si hablaba de un ducto; si no, es conversación.
-        if flow is not None or any(word in words for word in
-                                   ("ducto", "ductos", "conducto", "conductos")):
-            return Intent("duct_short", (flow,) if flow is not None else ())
 
     # Convertir: se dijo una medida y una unidad suelta a la que llevarla.
     for kind, factor, spoken in targets:
-        value = Pool(measured)._pull(lambda item, k=kind: item[1] == k)
-        if value is not None:
-            return Intent("convert", (value,), text=spoken, unit=kind, factor=factor)
+        same = [value for value, measure, _ in measured if measure == kind]
+        if same:
+            return Intent("convert", (same[0],), text=spoken, unit=kind, factor=factor)
 
     if "notas" in words and any(word in words for word in
                                 ("lee", "leeme", "leer", "dime", "dame", "cuales", "que", "mis",

@@ -143,28 +143,5 @@ class ConversationTests(unittest.TestCase):
             self.assertIn(rule, instructions)
 
 
-class MemoryTests(unittest.TestCase):
-    """Lo que ALPHA recuerda del ducto muere al colgar, como el resto del contexto."""
-
-    def setUp(self):
-        self.seen = []
-        self.talk = Conversation(lambda *a: ("...", 1),
-                                 lambda pid, heard, last, duct: self.seen.append(duct)
-                                 or {"answer": "hecho", "acted": "ACT_DUCT", "duct": (300.0,)})
-
-    def test_the_duct_is_carried_from_turn_to_turn(self):
-        session = self.talk.speak({"id": 1, "session": "", "model": "m", "heard": "uno"})
-        self.talk.speak({"id": 1, "session": session["session"], "model": "m", "heard": "dos"})
-        self.assertEqual(self.seen, [None, (300.0,)])
-        # Y no sale al cliente: es memoria de ALPHA, no parte de la respuesta.
-        self.assertNotIn("duct", session)
-
-    def test_hanging_up_forgets_the_duct(self):
-        first = self.talk.speak({"id": 1, "session": "", "model": "m", "heard": "uno"})
-        self.talk.stop(first["session"])
-        self.talk.speak({"id": 1, "session": "", "model": "m", "heard": "dos"})
-        self.assertEqual(self.seen, [None, None])
-
-
 if __name__ == "__main__":
     unittest.main()

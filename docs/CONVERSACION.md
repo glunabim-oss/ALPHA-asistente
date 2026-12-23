@@ -26,7 +26,7 @@ Se pulsa **Conversar** una vez. ALPHA pide el micrófono, escucha, detecta el fi
 ## 2. Límites deliberados
 
 - **El contexto no se guarda.** Vive en memoria y muere al colgar. Una sesión nueva no recupera la anterior.
-- **Lo que se dice no se ejecuta.** La voz no pasa por el intérprete de órdenes ni escribe en los proyectos: decir «/ducto 1395 300 300» se responde, no se calcula. Conectar la voz con las acciones de ALPHA es una decisión posterior, no un descuido.
+- **Lo que se dice no pasa por el intérprete de órdenes de texto.** La voz tiene su propia lista cerrada de órdenes, en `docs/ORDENES_DE_VOZ.md`; lo que no esté en ella se responde hablando, no se ejecuta. Y lo que el modelo conteste nunca se ejecuta.
 - **La bitácora no guarda lo hablado.** Registra `dictate`, `converse` y `hush` con fase, código y duración. Ni la transcripción ni la respuesta.
 - **Una respuesta tardía se descarta.** Si se cuelga mientras el modelo piensa, ese turno deja de valer y no reabre la sesión, ni en el servidor ni en la pantalla.
 - **Mientras ALPHA habla no se graba**, de modo que no se responde a sí mismo. No hay interrupción por voz: para cortarlo se pulsa Colgar.

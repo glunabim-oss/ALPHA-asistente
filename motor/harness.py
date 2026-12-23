@@ -11,7 +11,6 @@ from .audit import Audit, AuditError
 from .contracts import Problem
 from .actions import Actions
 from .conversation import OUTCOMES, Conversation
-from .ducts import velocity
 from .services import Assistant
 
 MIB = 1024 ** 2
@@ -65,7 +64,6 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "diagnostic": Tool((), lambda d, _: engines.diagnose()),
         "probe": Tool((), lambda d, _: engines.probe_voice(), heavy=True),
         "audit": Tool((), lambda d, run: audit.report(exclude=run), heavy=True),
-        "speed": Tool((("values", list),), lambda d, _: velocity(d["values"])),
         "chat": Tool(pid + model + (("question", str),), lambda d, _: app.chat(d), heavy=True),
         "minutes": Tool(model + (("source", str),),
                         lambda d, _: {"text": app.draft(d["model"], d["source"])}, heavy=True),
@@ -159,7 +157,7 @@ class Harness:
                     if action == "chat":
                         # Clasificar solo los comandos conocidos, jamás registrar el texto.
                         command = data["question"].strip().partition(" ")[0].lower()
-                        action = {"/nota": "note_add", "/notas": "notes_read", "/ducto": "duct_calc",
+                        action = {"/nota": "note_add", "/notas": "notes_read",
                                   "/ayuda": "help"}.get(command, "chat")
                     event("RUN", "VALIDATED")
                     executing = True

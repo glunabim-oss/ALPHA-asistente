@@ -90,7 +90,7 @@ class ClientTests(unittest.TestCase):
 
     def test_what_the_model_answers_is_never_executed(self):
         """ALPHA ejecuta órdenes reconocidas, nunca lo que el modelo conteste."""
-        said = {"id": 1, "session": "", "model": "qwen", "heard": "/ducto 1395 300 300"}
+        said = {"id": 1, "session": "", "model": "qwen", "heard": "hola, qué tal"}
         answer = self.request("converse", said)[1]
         self.assertEqual(answer["turn"], 1)
         self.assertTrue(answer["session"])
@@ -209,11 +209,6 @@ class ClientTests(unittest.TestCase):
         with ZipFile(BytesIO(self.ok("word", {"id": second}))) as doc:
             self.assertIsNone(doc.testzip())
             self.assertIn("Texto &amp; ángulo", doc.read("word/document.xml").decode())
-
-    def test_deterministic_duct_velocity(self):
-        self.assertAlmostEqual(self.ok("speed", {"values": ["1395", "300", "300"]})["value"],
-                               1395 / 3600 / 0.09)
-        self.assertEqual(self.request("speed", {"values": ["0", "300", "300"]})[0], 400)
 
     def test_model_output_is_never_executed(self):
         data = dict(id=1, model="fake", question="PREGUNTA_PRIVADA")

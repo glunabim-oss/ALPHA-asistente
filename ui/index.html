@@ -17,7 +17,6 @@
     <button data-page="chat" class="on"><i>◉</i>Asistente</button>
     <button data-page="meeting"><i>≋</i>Reuniones</button>
     <button data-page="memory"><i>▤</i>Memoria</button>
-    <button data-page="hvac"><i>⌗</i>Ductos</button>
   </nav>
   <div class="bottom">
     <button data-page="device"><i>⚙</i>Equipo</button>
@@ -35,7 +34,7 @@
         <canvas id="core" width="740" height="440" aria-hidden="true"></canvas>
         <h1>¿En qué trabajamos?</h1>
         <p id="greeting">Asistente local de ingeniería</p>
-        <div class="prompts"><button id="example">Calcular velocidad</button><button data-page="meeting">Preparar un acta</button><button id="noteBtn">Guardar una nota</button></div>
+        <div class="prompts"><button data-page="meeting">Preparar un acta</button><button id="noteBtn">Guardar una nota</button></div>
       </div>
       <div id="thread" role="log"></div>
     </div>
@@ -71,19 +70,6 @@
     <label for="notes">Notas y criterios</label>
     <textarea id="notes" maxlength="500000" placeholder="Agrega criterios de diseño, referencias de equipo o decisiones del proyecto."></textarea>
     <div class="toolbar"><button id="saveNotes" class="primary">Guardar notas</button><button id="downloadNotes">Descargar TXT</button></div>
-  </section>
-  <section id="hvac" class="panel">
-    <h1>Velocidad en ductos</h1><p>Sección rectangular libre. Usa las dimensiones interiores y el caudal de diseño.</p>
-    <form id="duct">
-      <div class="inputs">
-        <label>Caudal · m³/h<input required id="flow" value="1395" inputmode="decimal"></label>
-        <label>Ancho · mm<input required id="width" value="300" inputmode="decimal"></label>
-        <label>Alto · mm<input required id="height" value="300" inputmode="decimal"></label>
-      </div>
-      <button class="primary">Calcular velocidad</button>
-    </form>
-    <div id="result" hidden><small>VELOCIDAD MEDIA</small><h2 id="speed"></h2><p id="area"></p>
-      <button id="addResult">Guardar en memoria</button></div>
   </section>
   <section id="device" class="panel">
     <h1>Equipo</h1>
