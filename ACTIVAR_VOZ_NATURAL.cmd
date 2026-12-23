@@ -5,7 +5,9 @@ cd /d "%~dp0"
 echo.
 echo   Esto instala la voz natural de ALPHA.
 echo.
-echo   Son unos 3 GB: PyTorch para tu grafica, el motor de voz y su modelo.
+echo   Son unos 9 GB en total y tarda un buen rato: PyTorch para tu
+echo   grafica (unos 3 GB), el motor de voz, y su modelo (otros 3 GB).
+echo   Necesitas ese espacio libre en el disco del sistema.
 echo   Sin esto ALPHA habla con la voz de Windows, que suena a robot.
 echo.
 echo   La voz corre en tu PC. No sale nada a internet al hablar.
@@ -43,7 +45,7 @@ rem  la version falla con un error que no dice nada.
 if errorlevel 1 goto :malo
 
 echo.
-echo   [4/4] Descargando el modelo de voz (unos 3 GB)...
+echo   [4/4] Descargando el modelo de voz (unos 3 GB). Esto tarda.
 "%VENV%\Scripts\python.exe" -I motor\speak.py --probar
 if errorlevel 1 goto :malo
 
