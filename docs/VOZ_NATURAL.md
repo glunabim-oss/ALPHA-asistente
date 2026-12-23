@@ -130,3 +130,29 @@ no se había comprobado de verdad, aunque el guion dijera que sí.
 ## Lo que falta
 
 Medir en MOONBIM cuánto tarda de verdad por frase con la gráfica.
+
+
+## Por qué el instalador trae PyTorch dos veces
+
+`chatterbox-tts` **fija la versión de PyTorch al dedillo** (`torch==2.6.0`).
+
+El instalador hacía lo que parece lógico: traer primero PyTorch del índice de
+CUDA y luego el motor. Eso no funciona. pip ve que el motor exige otra versión,
+tira la que acababa de bajar, y pone la fijada **desde PyPI** — que en Windows
+es la de procesador. Resultado: tres gigas tirados y una voz lenta, **sin que
+nada lo diga**.
+
+Así que el orden es al revés:
+
+1. Se instala el motor y deja puesto el PyTorch que él quiere.
+2. `motor/torchver.py` dice qué versión quedó.
+3. Esa misma versión se vuelve a traer del índice de CUDA.
+
+El índice no se puede fijar a ciegas: `cu128` y `cu129` **no tienen** torch
+2.6.0 para Windows. Se prueban `cu126`, `cu124` y `cu118`, de la más nueva a la
+más vieja, y se queda la primera que exista. Si ninguna la tiene, lo dice y la
+voz va por el procesador.
+
+Al final el instalador **mira dónde habló de verdad** (`ALPHA_SPEAK_OK cuda`) y
+te lo dice. Que una voz se instale en el procesador sin avisar es el mismo
+fallo que tuvimos con Whisper.

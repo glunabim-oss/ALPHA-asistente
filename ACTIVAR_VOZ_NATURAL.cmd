@@ -1,12 +1,12 @@
 @echo off
-setlocal
+setlocal enabledelayedexpansion
 title ALPHA - Instalar la voz natural
 cd /d "%~dp0"
 echo.
 echo   Esto instala la voz natural de ALPHA.
 echo.
-echo   Son unos 9 GB en total y tarda un buen rato: PyTorch para tu
-echo   grafica (unos 3 GB), el motor de voz, y su modelo (otros 3 GB).
+echo   Son unos 9 GB en total y tarda un buen rato: el motor de voz,
+echo   PyTorch para tu grafica (unos 3 GB) y el modelo (otros 3 GB).
 echo   Necesitas ese espacio libre en el disco del sistema.
 echo   Sin esto ALPHA habla con la voz de Windows, que suena a robot.
 echo.
@@ -17,47 +17,72 @@ echo.
 
 set "VENV=%LOCALAPPDATA%\GELA\ALPHA\voz"
 set "LISTO=%LOCALAPPDATA%\GELA\ALPHA\voz-natural"
-if not exist "%VENV%\Scripts\python.exe" (
+set "PY=%VENV%\Scripts\python.exe"
+set "APUNTE=%TEMP%\alpha-torch.txt"
+set "SALIDA=%TEMP%\alpha-voz-prueba.txt"
+if not exist "%PY%" (
   echo   Falta el motor de voz. Ejecuta antes ACTIVAR_AUDIO.cmd.
   pause
   exit /b 1
 )
 
-echo   [1/4] PyTorch con soporte de grafica...
-"%VENV%\Scripts\python.exe" -m pip install --index-url https://download.pytorch.org/whl/cu129 torch torchaudio
+echo   [1/4] El motor de voz y lo que necesita...
+rem  Primero el motor, para que sea EL quien diga que PyTorch quiere. Fija la
+rem  version al dedillo, y en Windows esa version sale de PyPI sin grafica.
+"%PY%" -m pip install chatterbox-tts resemble-perth "setuptools<81"
+if errorlevel 1 goto :malo
+
+echo.
+echo   [2/4] Cambiando PyTorch por el mismo, pero para tu grafica...
+"%PY%" -I motor\torchver.py > "%APUNTE%"
 if errorlevel 1 (
-  echo.
-  echo   No se ha podido instalar PyTorch para la grafica. Probando sin ella.
-  "%VENV%\Scripts\python.exe" -m pip install torch torchaudio
-  if errorlevel 1 goto :malo
+  echo   No se ha podido leer que PyTorch quedo puesto. Sigo sin grafica.
+  goto :modelo
+)
+set /p VERSIONES=<"%APUNTE%"
+del "%APUNTE%" >nul 2>&1
+for /f "tokens=1,2" %%a in ("!VERSIONES!") do (
+  set "TORCH=%%a"
+  set "AUDIO=%%b"
+)
+echo   PyTorch !TORCH! es el que pide el motor.
+rem  cu128 y posteriores no traen las versiones que fija el motor hoy, asi que
+rem  se prueban de la mas nueva a la mas vieja y se queda la primera que exista.
+for %%I in (cu126 cu124 cu118) do (
+  if not defined PUESTO (
+    echo   Probando el indice %%I...
+    "%PY%" -m pip install --index-url https://download.pytorch.org/whl/%%I torch==!TORCH! torchaudio==!AUDIO!
+    if not errorlevel 1 set "PUESTO=%%I"
+  )
+)
+if not defined PUESTO echo   Ningun indice de CUDA tiene esa version. La voz ira por el procesador.
+
+:modelo
+echo.
+echo   [3/4] Descargando el modelo de voz (unos 3 GB). Esto tarda.
+"%PY%" -I motor\speak.py --probar 2> "%SALIDA%"
+if errorlevel 1 (
+  type "%SALIDA%"
+  goto :malo
 )
 
 echo.
-echo   [2/4] El motor de voz...
-"%VENV%\Scripts\python.exe" -m pip install chatterbox-tts
-if errorlevel 1 goto :malo
-
-echo.
-echo   [3/4] La marca de agua del audio generado...
-rem  Su libreria usa pkg_resources, que desaparecio en setuptools 81. Sin fijar
-rem  la version falla con un error que no dice nada.
-"%VENV%\Scripts\python.exe" -m pip install resemble-perth "setuptools<81"
-if errorlevel 1 goto :malo
-
-echo.
-echo   [4/4] Descargando el modelo de voz (unos 3 GB). Esto tarda.
-"%VENV%\Scripts\python.exe" -I motor\speak.py --probar
-if errorlevel 1 goto :malo
-
+echo   [4/4] Comprobando donde ha hablado...
+set "DONDE=el procesador"
+findstr /c:"ALPHA_SPEAK_OK cuda" "%SALIDA%" >nul && set "DONDE=la grafica"
+del "%SALIDA%" >nul 2>&1
 if not exist "%LISTO%" mkdir "%LISTO%"
 echo listo> "%LISTO%\listo"
 echo.
 echo   ------------------------------------------------------------
-echo   La voz natural esta lista.
+echo   La voz natural esta lista, y habla en %DONDE%.
 echo.
-echo   Abre ALPHA y entra en Equipo para ver si va en la grafica
-echo   o en el procesador. En la grafica habla en un segundo o dos;
-echo   en el procesador tarda bastante mas.
+if "%DONDE%"=="el procesador" (
+  echo   En el procesador tarda bastante en cada frase. Si tienes una
+  echo   NVIDIA, ejecuta antes ACTIVAR_GRAFICA.cmd y vuelve a lanzar esto.
+) else (
+  echo   Abre ALPHA, entra en Equipo y pulsa Comprobar en La voz de ALPHA.
+)
 echo   ------------------------------------------------------------
 echo.
 pause

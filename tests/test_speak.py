@@ -7,7 +7,9 @@ ventana usa la del navegador. Mudo nunca.
 
 import json
 import subprocess
+import io
 import unittest
+from unittest import mock
 
 from motor import voice
 
@@ -210,3 +212,29 @@ class DrainTests(unittest.TestCase):
         self.assertTrue(voice.start_speaking())
         voice.TALK["drain"].join(timeout=2)
         self.assertIn("frase rara", voice.speak_state()["why"])
+
+
+class TorchVersionTests(unittest.TestCase):
+    """Qué PyTorch pide el motor de voz.
+
+    chatterbox-tts fija la versión al dedillo. Si el instalador trae primero el
+    torch más nuevo del índice de CUDA, pip lo tira después para poner la
+    versión fijada desde PyPI, que en Windows es la de procesador: gigas
+    tirados y una voz lenta sin que nada lo diga.
+    """
+
+    def test_it_says_both_versions_on_one_line(self):
+        from motor import torchver
+        with mock.patch.object(torchver, "installed", lambda: ("2.6.0", "2.6.0")):
+            with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+                self.assertEqual(torchver.main(), 0)
+        self.assertEqual(out.getvalue().strip(), "2.6.0 2.6.0")
+
+    def test_with_nothing_installed_it_fails_instead_of_printing_half(self):
+        # El instalador lee esa línea con set /p: media línea le daría una
+        # versión vacía y pip instalaría cualquier cosa.
+        from motor import torchver
+        with mock.patch.object(torchver, "installed", lambda: ("2.6.0", "")):
+            with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+                self.assertEqual(torchver.main(), 1)
+        self.assertEqual(out.getvalue(), "")
