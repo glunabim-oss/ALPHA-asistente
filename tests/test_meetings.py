@@ -99,3 +99,18 @@ class KeepingTests(unittest.TestCase):
         self.assertTrue(found)
         self.assertEqual(found[0]["where"], "la reunión «Semanal de obra»")
         self.assertEqual(found[0]["stamp"], "hoy")
+
+    def test_a_saved_meeting_can_be_removed(self):
+        self.write(minutes=ACTA)
+        which = self.projects.keep_meeting(1, "Semanal")["meetings"][0]["id"]
+        self.assertEqual(self.projects.drop_meeting(1, which)["meetings"], [])
+        with self.assertRaises(Problem):
+            self.projects.drop_meeting(1, which)
+
+    def test_removing_one_cannot_reach_another_project(self):
+        other = self.projects.create("Torre Norte")["project"]["id"]
+        self.write(minutes=ACTA)
+        which = self.projects.keep_meeting(1, "la de Personal")["meetings"][0]["id"]
+        with self.assertRaises(Problem):
+            self.projects.drop_meeting(other, which)
+        self.assertEqual(len(self.projects.meetings(1)["meetings"]), 1)

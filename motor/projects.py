@@ -6,7 +6,7 @@ import sqlite3
 
 from .contracts import Problem
 from .context import ABOUT_LIMIT, NAME_LIMIT
-from .pending import TEXT_LIMIT as PENDING_LIMIT, horizon, spoken, told
+from .pending import TEXT_LIMIT as PENDING_LIMIT, due, horizon, spoken, told
 from .memory import said
 
 TITLE_LIMIT = 80
@@ -139,6 +139,42 @@ class Projects:
             out.append(item)
         return out
 
+    def fix_pending(self, pid, which, said):
+        """Corrige un pendiente. La fecha se lee de lo escrito, como al dictarlo.
+
+        Un pendiente dictado sale mal de vez en cuando, y hasta ahora la única salida
+        era darlo por hecho sin estarlo.
+        """
+        when, text = due(said)
+        text = " ".join(str(text).split())
+        if not 1 <= len(text) <= PENDING_LIMIT:
+            raise Problem(f"Un pendiente cabe en {PENDING_LIMIT} caracteres.")
+        with self.connection() as con:
+            self._project(con, pid)
+            changed = con.execute(
+                "UPDATE pending SET text=?,due=? WHERE id=? AND project=? AND done=''",
+                (text, when.isoformat() if when else "", which, pid))
+            if not changed.rowcount:
+                raise Problem("Ese pendiente ya no está.", "PENDING_GONE", 409)
+            return {"pending": self._pending(con, pid)}
+
+    def drop_pending(self, pid, which):
+        """Lo quita de en medio. No es lo mismo que darlo por hecho, y se nota al mirar."""
+        with self.connection() as con:
+            self._project(con, pid)
+            changed = con.execute("DELETE FROM pending WHERE id=? AND project=?", (which, pid))
+            if not changed.rowcount:
+                raise Problem("Ese pendiente ya no está.", "PENDING_GONE", 409)
+            return {"pending": self._pending(con, pid)}
+
+    def drop_meeting(self, pid, which):
+        with self.connection() as con:
+            self._project(con, pid)
+            changed = con.execute("DELETE FROM meetings WHERE id=? AND project=?", (which, pid))
+            if not changed.rowcount:
+                raise Problem("Esa reunión ya no está.", "MEETING_GONE", 409)
+            return self._workspace(con, pid)
+
     def finish_pending(self, pid, which):
         """Lo da por hecho sin borrarlo, para que se pueda ver que estuvo ahí."""
         with self.connection() as con:
@@ -206,6 +242,35 @@ class Projects:
             except sqlite3.IntegrityError:
                 raise Problem("Ya existe un proyecto con ese nombre.", "PROJECT_EXISTS", 409) from None
             return self._workspace(con, pid)
+
+    def rename(self, pid, name):
+        name = " ".join(str(name).split())
+        if not 1 <= len(name) <= 70:
+            raise Problem("Usa entre 1 y 70 caracteres.")
+        with self.connection() as con:
+            self._project(con, pid)
+            try:
+                con.execute("UPDATE workspaces SET name=? WHERE id=?", (name, pid))
+            except sqlite3.IntegrityError:
+                raise Problem("Ya existe un proyecto con ese nombre.",
+                              "PROJECT_EXISTS", 409) from None
+            return self._workspace(con, pid)
+
+    def remove(self, pid):
+        """Borra un proyecto con todo lo suyo: notas, reuniones, pendientes y lo hablado.
+
+        No se puede borrar el último que quede: ALPHA sin ningún proyecto no sabría
+        dónde escribir la siguiente nota.
+        """
+        with self.connection() as con:
+            self._project(con, pid)
+            left = con.execute("SELECT count(*) FROM workspaces").fetchone()[0]
+            if left <= 1:
+                raise Problem("No puedes borrar el único proyecto que queda.",
+                              "LAST_PROJECT", 409)
+            con.execute("DELETE FROM workspaces WHERE id=?", (pid,))
+            first = con.execute("SELECT id FROM workspaces ORDER BY id").fetchone()[0]
+            return self._workspace(con, first)
 
     def clear(self, pid):
         with self.connection() as con:

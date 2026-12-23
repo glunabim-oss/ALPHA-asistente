@@ -76,6 +76,17 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
                         lambda d, _: app.propose(d["model"], d["source"]), heavy=True),
         "remind": Tool(pid + (("text", str), ("due", str)),
                        lambda d, _: projects.add_pending(d["id"], d["text"], d["due"])),
+        # Corregir y quitar: hasta ahora todo se podia crear y nada deshacer, y un
+        # pendiente mal dictado solo salia dandolo por hecho sin estarlo.
+        "fix": Tool(pid + (("which", int), ("said", str)),
+                    lambda d, _: projects.fix_pending(d["id"], d["which"], d["said"])),
+        "forget": Tool(pid + (("which", int),),
+                       lambda d, _: projects.drop_pending(d["id"], d["which"])),
+        "discard": Tool(pid + (("which", int),),
+                        lambda d, _: projects.drop_meeting(d["id"], d["which"])),
+        "rename": Tool(pid + (("name", str),),
+                       lambda d, _: projects.rename(d["id"], d["name"])),
+        "remove": Tool(pid, lambda d, _: projects.remove(d["id"])),
         "finish": Tool(pid + (("which", int),),
                        lambda d, _: projects.finish_pending(d["id"], d["which"])),
         "owner": Tool((), lambda d, _: {"owner": projects.owner()}),

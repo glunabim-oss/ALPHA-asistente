@@ -44,6 +44,13 @@ Hablando también puedes pedirle cosas, no solo conversar:
   "en qué proyecto estoy" / "abre el proyecto Torre Norte"
   "repite eso"  ·  "qué puedes hacer"
 
+En Memoria, cada pendiente tiene "Cambiar" y "Quitar". Cambiar lo
+reescribe entero, con la fecha en palabras ("el viernes"). Quitar no es
+lo mismo que "Ya esta": lo dado por hecho se queda guardado, lo quitado
+desaparece. Tambien puedes borrar una reunion guardada, y cambiar el
+nombre de un proyecto o borrarlo con todo lo suyo. El ultimo proyecto
+no se puede borrar.
+
 "Guardar y empezar otra" archiva la reunion y deja el panel limpio. Las
 guardadas se ven en Memoria con su dia: se vuelven a abrir, se bajan en
 Word y las encuentra /busca. Volver a guardar una que has abierto la

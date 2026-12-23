@@ -159,6 +159,27 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(status, 400, body)
         self.assertEqual(self.ok("pending", {"id": 1})["pending"], [])
 
+    def test_what_is_removed_leaves_its_name_in_the_audit_but_not_its_text(self):
+        """Borrar queda registrado: qué acción, nunca qué decía."""
+        self.ok("remind", {"id": 1, "text": "llamar a Hidrotec", "due": ""})
+        which = self.ok("pending", {"id": 1})["pending"][0]["id"]
+        self.ok("fix", {"id": 1, "which": which, "said": "llamar a Bovone el viernes"})
+        self.assertEqual(self.ok("pending", {"id": 1})["pending"][0]["text"], "llamar a Bovone")
+        self.assertEqual(self.ok("forget", {"id": 1, "which": which})["pending"], [])
+        events = self.ok("audit")["events"]
+        self.assertIn("fix", [row["action"] for row in events])
+        self.assertIn("forget", [row["action"] for row in events])
+        self.assertNotIn("Bovone", json.dumps(events, ensure_ascii=False))
+
+    def test_a_project_can_be_renamed_and_removed(self):
+        other = self.ok("create", {"name": "Torre Norte"})["project"]["id"]
+        self.assertEqual(self.ok("rename", {"id": other, "name": "Torre Norte · fase 2"})
+                         ["project"]["name"], "Torre Norte · fase 2")
+        left = self.ok("remove", {"id": other})
+        self.assertEqual([p["name"] for p in left["projects"]], ["Personal"])
+        status, body, _ = self.request("remove", {"id": 1})
+        self.assertEqual((status, body["code"]), (409, "LAST_PROJECT"))
+
     def test_today_crosses_every_project(self):
         """Lo que ALPHA saluda al abrir: lo de hoy, venga del proyecto que venga."""
         other = self.ok("create", {"name": "Torre Norte"})["project"]["id"]

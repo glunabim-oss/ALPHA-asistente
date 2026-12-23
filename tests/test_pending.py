@@ -233,3 +233,97 @@ class AgendaTests(unittest.TestCase):
         empty = Projects(Path(self.folder.name) / "otra")
         self.assertEqual(Actions(empty).run(1, "qué tengo para hoy")["answer"],
                          "Para hoy no tienes nada.")
+
+
+class FixingTests(unittest.TestCase):
+    """Corregir y quitar. Un pendiente mal dictado solo salía dándolo por hecho."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.projects = Projects(Path(self.folder.name))
+        self.which = self.projects.add_pending(1, "llamar a hidro tec")["pending"][0]["id"]
+
+    def rows(self):
+        return self.projects.pending(1)["pending"]
+
+    def test_correcting_it_reads_the_date_the_same_way_as_dictating(self):
+        out = self.projects.fix_pending(1, self.which, "llamar a Hidrotec el viernes")
+        self.assertEqual(out["pending"][0]["text"], "llamar a Hidrotec")
+        self.assertTrue(out["pending"][0]["due"], "«el viernes» es una fecha aquí también")
+
+    def test_correcting_it_can_also_take_the_date_away(self):
+        self.projects.fix_pending(1, self.which, "llamar a Hidrotec mañana")
+        self.projects.fix_pending(1, self.which, "llamar a Hidrotec")
+        self.assertEqual(self.rows()[0]["due"], "")
+
+    def test_an_empty_correction_is_refused(self):
+        with self.assertRaises(Problem):
+            self.projects.fix_pending(1, self.which, "   ")
+        with self.assertRaises(Problem):
+            self.projects.fix_pending(1, self.which, "x" * 400)
+        self.assertEqual(self.rows()[0]["text"], "llamar a hidro tec", "no se tocó")
+
+    def test_removing_it_is_not_the_same_as_finishing_it(self):
+        """Lo dado por hecho se queda guardado; lo quitado, no. Se nota al mirar."""
+        other = self.projects.add_pending(1, "pagar el seguro")["pending"]
+        other = [row for row in other if row["text"] == "pagar el seguro"][0]["id"]
+        self.projects.finish_pending(1, other)
+        self.projects.drop_pending(1, self.which)
+        self.assertEqual(self.rows(), [])
+        with self.projects.connection() as con:
+            kept = con.execute("SELECT text FROM pending").fetchall()
+        self.assertEqual([row["text"] for row in kept], ["pagar el seguro"])
+
+    def test_it_cannot_reach_another_project(self):
+        other = self.projects.create("Torre Norte")["project"]["id"]
+        with self.assertRaises(Problem):
+            self.projects.fix_pending(other, self.which, "lo que sea")
+        with self.assertRaises(Problem):
+            self.projects.drop_pending(other, self.which)
+        self.assertEqual(len(self.rows()), 1)
+
+    def test_what_is_gone_is_gone(self):
+        self.projects.drop_pending(1, self.which)
+        with self.assertRaises(Problem):
+            self.projects.drop_pending(1, self.which)
+        with self.assertRaises(Problem):
+            self.projects.fix_pending(1, self.which, "ya no está")
+
+
+class ProjectTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.projects = Projects(Path(self.folder.name))
+
+    def test_renaming_keeps_everything(self):
+        self.projects.add_pending(1, "llamar a Hidrotec")
+        out = self.projects.rename(1, "  Obra   Torre Norte  ")
+        self.assertEqual(out["project"]["name"], "Obra Torre Norte")
+        self.assertEqual(len(out["pending"]), 1)
+
+    def test_two_projects_cannot_share_a_name(self):
+        other = self.projects.create("Torre Norte")["project"]["id"]
+        with self.assertRaises(Problem):
+            self.projects.rename(other, "Personal")
+
+    def test_removing_takes_everything_of_its_own(self):
+        other = self.projects.create("Torre Norte")["project"]["id"]
+        self.projects.add_pending(other, "llamar a Hidrotec")
+        self.projects.add_note(other, "una nota")
+        out = self.projects.remove(other)
+        self.assertEqual([p["name"] for p in out["projects"]], ["Personal"])
+        with self.projects.connection() as con:
+            self.assertEqual(con.execute("SELECT count(*) FROM pending").fetchone()[0], 0)
+
+    def test_the_last_project_cannot_be_removed(self):
+        """ALPHA sin ningún proyecto no sabría dónde escribir la siguiente nota."""
+        with self.assertRaises(Problem):
+            self.projects.remove(1)
+
+    def test_after_removing_you_land_on_one_that_exists(self):
+        other = self.projects.create("Torre Norte")["project"]["id"]
+        self.assertEqual(self.projects.remove(other)["project"]["id"], 1)
+        third = self.projects.create("Otro")["project"]["id"]
+        self.assertEqual(self.projects.remove(1)["project"]["id"], third)

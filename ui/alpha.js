@@ -57,7 +57,7 @@ function busy(on,msg=''){
   if(!$('projects'))return;                     // al cerrar ALPHA la pagina ya se vacio
   for (let id of ['projects','create','clear','send','query','make','model','fileBtn','clearMeeting','pull','refresh',
     'probeVoice','verifyAudit','export','mic','talk','read','toText','quit','saveNotes','noteBtn',
-    'saveOwner','propose','keep','dropProposal'])$(id).disabled=on;
+    'saveOwner','propose','keep','dropProposal','renameProject','removeProject'])$(id).disabled=on;
   for(let id of textFields)$(id).readOnly=on;
   $('mic').disabled=on && !record;
   // Una reunión dura una hora: ni la bloquea el trabajo de fondo ni ella bloquea esto.
@@ -135,7 +135,17 @@ function meetingsView(rows){
     docx.onclick=()=>task('Preparando Word…',async()=>{
       saveBlob(await api('word',{id:current.id,which:row.id}),filename('Acta','docx'));
     });
-    li.append(what,when,open,docx);
+    const out=document.createElement('button');
+    out.textContent='Quitar';
+    out.onclick=()=>{
+      if(!confirm(`Se borrará «${row.title}», con su acta y su transcripción. No se puede deshacer.`))return;
+      task('Quitando la reunión…',async()=>{
+        const left=await api('discard',{id:current.id,which:row.id});
+        if(openMeeting===row.id){openMeeting=0;openMeetingTitle=''}
+        show(left);return 'Reunión borrada.';
+      });
+    };
+    li.append(what,when,open,docx,out);
     return li;
   }));
 }
@@ -146,6 +156,28 @@ function pendingView(rows){
     const what=document.createElement('span');
     what.textContent=row.text+(row.when?'   ·   '+row.when:'');
     if(row.late)li.className='late';
+    const fix=document.createElement('button');
+    fix.textContent='Cambiar';
+    fix.onclick=()=>{
+      // Se escribe entero, con la fecha en palabras: la lee la misma regla que al dictarlo.
+      const said=prompt('¿Qué queda por hacer? Puedes poner la fecha: «llamar a Hidrotec el viernes».',
+        row.text);
+      if(said===null||!said.trim())return;
+      task('Cambiando…',async()=>{
+        pendingView((await api('fix',{id:current.id,which:row.id,said})).pending);
+        return 'Cambiado.';
+      });
+    };
+    const drop=document.createElement('button');
+    drop.textContent='Quitar';
+    drop.onclick=()=>{
+      // Quitar no es dar por hecho: lo dado por hecho se queda guardado.
+      if(!confirm(`Se quitará «${row.text}» sin darlo por hecho. ¿Seguro?`))return;
+      task('Quitando…',async()=>{
+        pendingView((await api('forget',{id:current.id,which:row.id})).pending);
+        return 'Quitado.';
+      });
+    };
     const ok=document.createElement('button');
     ok.textContent='Ya está';
     ok.onclick=()=>task('Dando por hecho…',async()=>{
@@ -153,7 +185,7 @@ function pendingView(rows){
       pendingView(out.pending);
       return 'Hecho: '+out.finished;
     });
-    li.append(what,ok);return li;
+    li.append(what,fix,drop,ok);return li;
   }));
   $('pendingInfo').textContent=rows.length
     ?(rows.length===1?'Queda uno.':'Quedan '+rows.length+'.')
@@ -179,6 +211,7 @@ function show(data){
   for(let x of data.history)message(x.speaker,x.body,x.stamp);
   pendingView(data.pending||[]);
   meetingsView(data.meetings||[]);
+  if($('thisProject'))$('thisProject').textContent=current.name;
   $('saveState').textContent='Guardado en este PC';
 }
 $('projects').onchange=()=>{
@@ -756,6 +789,25 @@ $('make').onclick=()=>{
   task('Redactando el acta con Qwen…',async()=>{
     const out=await api('minutes',{model:$('model').value,source:$('source').value});
     $('minutes').value=out.text;edit();await flush();return 'Borrador guardado. Comprueba el texto con el audio.';
+  });
+};
+$('renameProject').onclick=()=>{
+  const name=prompt('¿Cómo quieres que se llame este proyecto?',current.name);
+  if(name===null||!name.trim())return;
+  task('Cambiando el nombre…',async()=>{
+    await flush();show(await api('rename',{id:current.id,name}));
+    return 'Ahora se llama '+current.name+'.';
+  });
+};
+$('removeProject').onclick=()=>{
+  // Se lleva por delante las notas, las reuniones, los pendientes y lo hablado.
+  if(!confirm(`Se borrará el proyecto «${current.name}» con TODO lo suyo: notas, reuniones `
+    +'guardadas, pendientes y lo conversado. No se puede deshacer.'))return;
+  if(!confirm('Última vez: ¿seguro que quieres borrar «'+current.name+'»?'))return;
+  const gone=current.name;
+  task('Borrando el proyecto…',async()=>{
+    unload();show(await api('remove',{id:current.id}));proposalView([]);
+    return `«${gone}» ya no está. Estás en ${current.name}.`;
   });
 };
 $('clearMeeting').onclick=()=>{
