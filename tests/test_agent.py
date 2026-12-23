@@ -431,3 +431,64 @@ class FailureTests(unittest.TestCase):
         out = self._ask()
         self.assertNotIn("No he podido", out["answer"])
         self.assertIn("Listo.", out["answer"])
+
+
+class EnumTests(unittest.TestCase):
+    """Que lo que se le declara al modelo se compruebe de verdad.
+
+    El catálogo decía al modelo «elige de esta lista» y nadie lo comprobaba. Un
+    valor de fuera llegaba a la herramienta y reventaba buscándolo: un 500
+    donde debía haber un 400. Con un 8B eso pasa.
+    """
+
+    def setUp(self):
+        from motor.agent import Skill
+        self.skill = Skill("abrir", "Elige uno",
+                           {"que": {"type": "string", "enum": ["uno", "dos"]}},
+                           ("que",), lambda m, p, a: {"ok": True})
+
+    def test_a_value_outside_the_list_is_a_clean_refusal(self):
+        from motor.agent import check
+        from motor.contracts import Problem
+        with self.assertRaises(Problem) as caught:
+            check(self.skill, {"que": "formatear_el_disco"})
+        self.assertEqual(caught.exception.code, "AGENT_ARGS")
+        self.assertEqual(caught.exception.status, 400)
+        # Y se le dice de cuáles, para que lo arregle en la vuelta siguiente.
+        self.assertIn("uno, dos", str(caught.exception))
+
+    def test_a_value_in_the_list_passes(self):
+        from motor.agent import check
+        self.assertEqual(check(self.skill, {"que": "dos"}), {"que": "dos"})
+
+    def test_a_field_without_enum_is_not_restricted(self):
+        from motor.agent import Skill, check
+        free = Skill("abrir", "Lo que sea", {"texto": {"type": "string"}},
+                     ("texto",), lambda m, p, a: None)
+        self.assertEqual(check(free, {"texto": "cualquier cosa"}),
+                         {"texto": "cualquier cosa"})
+
+    def test_every_enum_in_the_real_catalogue_is_checked(self):
+        import shutil
+        import tempfile
+        from pathlib import Path
+
+        from motor.agent import catalogue, check
+        from motor.contracts import Problem
+        from motor.memory import Memory
+        from motor.projects import Projects
+
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        projects = Projects(root)
+        skills = catalogue(projects, Memory(projects),
+                           {"resolve": lambda *a: None, "open": lambda *a: None})
+        seen = 0
+        for name, skill in skills.items():
+            for field, shape in skill.takes.items():
+                if "enum" not in shape:
+                    continue
+                seen += 1
+                with self.assertRaises(Problem, msg=name + "." + field):
+                    check(skill, dict.fromkeys(skill.needs, "x") | {field: "no_existe"})
+        self.assertGreater(seen, 0, "el catálogo ya no declara ningún enum")

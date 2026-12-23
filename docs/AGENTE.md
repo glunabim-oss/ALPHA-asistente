@@ -107,6 +107,30 @@ tapa. Lo que el modelo cree que pasó no manda sobre lo que pasó.
 mirar y escribir. Comprobado en el navegador, con el apunte guardado y su texto
 sacado de la pantalla.
 
+## Hablando todavía no hay bucle
+
+Esto es una asimetría real, y está así a propósito hasta poder medirla.
+
+**Escribiendo**: órdenes (`/nota`, `/hoy`…) → el bucle → el modelo.
+**Hablando**: órdenes fijas de `intents` → conversación, **sin herramientas**.
+
+Así que «sube el volumen» o «mira la pantalla» dichos funcionan, porque son
+reglas fijas, pero **«mira la pantalla y apunta el error» dicho solo mira**: no
+encadena. Encadenando solo funciona escrito.
+
+El motivo es el tiempo. Una vuelta del modelo son unos 690 ms en MOONBIM; tres
+vueltas son dos segundos **encima** de los 1,4 s de transcribir. Un turno hablado
+pasaría de 2,1 s a cerca de 4 s, y hablando eso se nota mucho más que escribiendo.
+
+La forma de arreglarlo sin pagarlo siempre es la misma que ya usa el camino
+escrito: las reglas fijas primero —instantáneas, y cubren lo corriente— y el
+bucle **solo cuando ninguna regla reconoció la frase**, que es justo donde hoy
+va una conversación a secas. Falta, además, que lo que espera permiso llegue a
+la ventana desde la voz.
+
+No está hecho porque no se puede medir desde aquí qué le hace eso a una
+conversación hablada, y es el único cambio pendiente que puede empeorarla.
+
 ## Lo que falta
 
 Nada de esto se ha ejecutado contra Qwen de verdad. Lo probado es el bucle, los

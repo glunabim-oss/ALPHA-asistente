@@ -174,7 +174,16 @@ def check(skill, args):
             continue                      # Lo que no esta en el catalogo, no pasa.
         if not isinstance(value, (str, int, float)):
             raise Problem(f"{name} no es un dato simple.", "AGENT_ARGS", 400)
-        clean[name] = str(value).strip()[:400].replace("\n", " ")
+        value = str(value).strip()[:400].replace("\n", " ")
+        # Si el catalogo dice de cuales elegir, se comprueba. Declararselo al
+        # modelo y no comprobarlo era un 500 esperando: un 8B manda cosas que
+        # no estan en la lista, y la herramienta reventaba buscandolas.
+        choices = skill.takes[name].get("enum")
+        if choices is not None and value not in choices:
+            raise Problem(
+                f"{name} tiene que ser uno de: " + ", ".join(choices),
+                "AGENT_ARGS", 400)
+        clean[name] = value
     return clean
 
 
