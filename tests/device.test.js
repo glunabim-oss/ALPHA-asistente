@@ -37,9 +37,14 @@ async function openDevice(diagnostic){
   vm.runInNewContext(script,env);
   assert.equal(items.pull.hidden,true);
   await new Promise(resolve=>setImmediate(resolve));
-  // El interruptor de internet se lee al abrir: no se da por supuesto.
-  assert.deepEqual(calls.slice(0,4),
-    ['/api/open','/api/owner','/api/outside','/api/diagnostic']);
+  // Al abrir: el proyecto, quién eres, los ajustes y el diagnóstico. Los
+  // ajustes van en paralelo, así que se comprueba QUÉ se pide y que el
+  // diagnóstico va después, no en qué orden llegan entre ellos.
+  assert.deepEqual(calls.slice(0,2),['/api/open','/api/owner']);
+  const before=calls.slice(0,calls.indexOf('/api/diagnostic'));
+  for(const route of ['/api/outside','/api/voice_tools'])
+    assert.ok(before.includes(route),'no se leyó '+route+' al abrir');
+  assert.ok(calls.includes('/api/diagnostic'),'no se pidió el diagnóstico');
   // El saludo con lo de hoy solo se pide si el arranque fue bien: si el diagnóstico
   // falla, el aviso de error tiene que quedarse en pantalla, no taparlo la agenda.
   assert.equal(calls.includes('/api/agenda'),!!diagnostic);

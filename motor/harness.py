@@ -100,6 +100,11 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "confirm": Tool(pid + (("tool", str), ("args", str)),
                         lambda d, _: app.confirm(d)),
         "noticed": Tool((), lambda d, _: noticed(projects)),
+        "voice_tools": Tool((), lambda d, _: {
+            "on": projects.setting("voice_tools") != "no"}),
+        "save_voice_tools": Tool((("on", bool),), lambda d, _: {
+            "on": projects.save_setting(
+                "voice_tools", "si" if d["on"] else "no") == "si"}),
         "outside": Tool((), lambda d, _: projects.outside()),
         "save_outside": Tool((("allowed", bool), ("place", str)),
                              lambda d, _: projects.save_outside(d["allowed"], d["place"])),
@@ -178,12 +183,29 @@ class Harness:
                                  recall=app.projects.spoken_context,
                                  facts=lambda pid: facts(app.projects.owner(),
                                                          app.projects.title(pid)),
-                                 ground=lambda heard: grounding(relevant(app.memory, heard)))
+                                 ground=lambda heard: grounding(relevant(app.memory, heard)),
+                                 reason=self._reason(app, audit),
+                                 tools_on=lambda: app.projects.setting("voice_tools") != "no")
         self.tools = registry(app, audit, self.talk)
         self._lock = threading.Lock()
         self._heavy = False
         self._active = 0
         self._closing = False
+
+    def _reason(self, app, audit):
+        """El bucle de agente, hablando. None si no hay con que."""
+        if app.engines.tools is None:
+            return None
+
+        def reason(pid, model, context, extra):
+            steps = []
+            out = app.think_aloud(model, pid, context, extra,
+                                  watch=lambda name, tier, code: steps.append(
+                                      {"tool": name, "tier": tier, "code": code}))
+            out["steps"] = steps
+            return out
+
+        return reason
 
     @contextmanager
     def _slot(self, action: str, tool: Tool):

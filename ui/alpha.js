@@ -296,6 +296,23 @@ function folderView(folder){
   if(name)$('folderExample').textContent=name;
 }
 
+// ───── Herramientas al hablar ───────
+async function loadVoiceTools(){
+  try{
+    const out=await api('voice_tools',{});
+    $('voiceTools').checked=!!out.on;
+    $('voiceToolsState').textContent=out.on?'Encendido.':'Apagado: hablando no usa herramientas.';
+  }catch(e){$('voiceToolsState').textContent='';}
+}
+$('saveVoiceTools').onclick=async()=>{
+  try{
+    const out=await api('save_voice_tools',{on:$('voiceTools').checked});
+    $('voiceToolsState').textContent=out.on?'Encendido.':'Apagado: hablando no usa herramientas.';
+    notice(out.on?'Hablando, ALPHA ya puede encadenar herramientas.'
+                 :'Hablando, ALPHA vuelve a solo conversar y a las órdenes de siempre.');
+  }catch(e){notice(e.message,true);}
+};
+
 // ───── Que ALPHA vea la pantalla ────
 const EYES='qwen2.5vl:7b';
 function eyesState(){
@@ -1171,6 +1188,8 @@ $('talk').onclick=async()=>{
       if(out&&out.entries)entryView(out.entries);
       if(out&&out.pending)pendingView(out.pending);
       message('ALPHA',text,clock(),ACTED[out&&out.acted]);
+      // Hablando también puede querer algo que no se deshace: la misma caja.
+      if(out&&out.asks&&out.asks.length){waiting={id:current.id,asks:out.asks};askAgain();}
     },
     fail:(e,stage)=>{
       if(stage){
@@ -1392,7 +1411,9 @@ async function start(){
     const me=(await api('owner')).owner;
     $('ownerName').value=me.name;$('ownerAbout').value=me.about;
     if(me.name)$('ownerState').textContent='ALPHA ya sabe quién eres.';
-    await loadOutside();
+    // Los ajustes se leen a la vez: son lecturas sueltas y encadenarlas solo
+    // hace que ALPHA tarde más en abrir.
+    await Promise.all([loadOutside(),loadVoiceTools()]);
     await refresh();busy(false);
     const today=(await api('agenda',{scope:'today'})).agenda;
     greet(me.name,today);

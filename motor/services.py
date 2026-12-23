@@ -1,15 +1,17 @@
 """Casos de uso. El texto generado nunca se interpreta como una instrucción."""
 import json
+import time
 from dataclasses import dataclass
 from datetime import datetime
 from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile
 from typing import Callable
 
+from .agent import OUTSIDE_SKILLS, catalogue, check, think
 from .context import facts
 from .contracts import File, Problem
+from .conversation import SPOKEN
 from .document import word
-from .agent import OUTSIDE_SKILLS, catalogue, check, think
 from .launch import open_thing, resolve
 from .memory import Memory, flatten, grounding, relevant
 from .pending import TEXT_LIMIT as PENDING_LIMIT, due, key_words, spoken
@@ -238,6 +240,32 @@ class Assistant:
                 "looked": [{"project": hit["project"], "where": hit["where"],
                             "stamp": hit["stamp"], "text": hit["text"]} for hit in looked],
                 "steps": steps, "asks": asks}
+
+    def think_aloud(self, model, pid, context, extra, watch=None):
+        """El bucle, hablando. Las mismas herramientas y el carácter hablado.
+
+        Lo que cambia respecto a escribir: el estilo del prompt y que el tiempo
+        importa mucho más. Lo que no cambia: los niveles de permiso, el catálogo
+        cerrado y que un paso fallido se dice.
+        """
+        skills = self.skills
+        if not self.projects.outside()["allowed"]:
+            skills = {name: skill for name, skill in skills.items()
+                      if name not in OUTSIDE_SKILLS}
+        start = time.monotonic()
+        out = think(self.engines.tools, model, skills, self.projects, self.memory,
+                    pid, context, facts=extra,
+                    owner=self.projects.owner().get("name") or "usuario",
+                    watch=watch, style=SPOKEN)
+        said = [row["said"] for row in out["did"] if row["said"]]
+        answer = out["answer"]
+        if said:
+            answer = " ".join(said) + (" " + answer if answer.strip() else "")
+        if out["failed"]:
+            answer = "No he podido: " + " ".join(out["failed"]) + " " + answer
+        return {"answer": answer.strip(), "asks": out["asks"],
+                "failed": out["failed"],
+                "elapsed": int((time.monotonic() - start) * 1000)}
 
     def confirm(self, d):
         """Ejecutar lo que el modelo pidio y tu has aprobado.

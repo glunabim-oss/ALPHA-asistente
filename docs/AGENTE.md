@@ -107,29 +107,44 @@ tapa. Lo que el modelo cree que pasó no manda sobre lo que pasó.
 mirar y escribir. Comprobado en el navegador, con el apunte guardado y su texto
 sacado de la pantalla.
 
-## Hablando todavía no hay bucle
+## Hablando también hay bucle
 
-Esto es una asimetría real, y está así a propósito hasta poder medirla.
+Durante un día esto fue una asimetría: escribiendo se encadenaba y hablando no.
+Ya no.
 
-**Escribiendo**: órdenes (`/nota`, `/hoy`…) → el bucle → el modelo.
-**Hablando**: órdenes fijas de `intents` → conversación, **sin herramientas**.
+**Hablando**: órdenes fijas de `intents` → el bucle → el modelo.
+**Escribiendo**: comandos (`/nota`, `/hoy`…) → el bucle → el modelo.
 
-Así que «sube el volumen» o «mira la pantalla» dichos funcionan, porque son
-reglas fijas, pero **«mira la pantalla y apunta el error» dicho solo mira**: no
-encadena. Encadenando solo funciona escrito.
+Las órdenes fijas van primero y siguen siendo **instantáneas**: «sube el
+volumen» no pasa por ningún modelo, y hay una prueba que lo exige. El bucle entra
+**solo cuando ninguna regla reconoció la frase**, que es justo donde antes iba
+una conversación a secas.
 
-El motivo es el tiempo. Una vuelta del modelo son unos 690 ms en MOONBIM; tres
-vueltas son dos segundos **encima** de los 1,4 s de transcribir. Un turno hablado
-pasaría de 2,1 s a cerca de 4 s, y hablando eso se nota mucho más que escribiendo.
+Y ahí está el punto que me hizo aparcarlo un día de más: **con una vuelta y sin
+herramientas, el bucle cuesta lo mismo que la conversación de siempre.** Es una
+llamada al modelo, igual que antes. Lo que se paga de más es el catálogo dentro
+del prompt, y el tiempo solo crece cuando de verdad encadena, que es cuando vale
+la pena.
 
-La forma de arreglarlo sin pagarlo siempre es la misma que ya usa el camino
-escrito: las reglas fijas primero —instantáneas, y cubren lo corriente— y el
-bucle **solo cuando ninguna regla reconoció la frase**, que es justo donde hoy
-va una conversación a secas. Falta, además, que lo que espera permiso llegue a
-la ventana desde la voz.
+### El carácter cambia, la disciplina no
 
-No está hecho porque no se puede medir desde aquí qué le hace eso a una
-conversación hablada, y es el único cambio pendiente que puede empeorarla.
+Hablando usa el prompt hablado —frases cortas, sin listas, sin markdown— con la
+**misma** disciplina de herramientas. Esa parte vive suelta en `TOOL_RULES`:
+tener dos copias sería tener dos reglas.
+
+Una frase se cae a propósito del prompt hablado: «no afirmes haber ejecutado
+acciones». Eso era cierto cuando el modelo hablado no podía actuar. Ahora **sí
+actúa**, y dejarla sería pedirle que se contradiga.
+
+### Se puede apagar
+
+**Equipo · Herramientas al hablar**, encendido de fábrica. Si la conversación se
+nota lenta, se apaga y la voz vuelve a ser la de siempre: las órdenes fijas
+siguen funcionando igual. Está ahí porque no he podido medir en MOONBIM qué le
+hace esto a un turno hablado, y esa es tu decisión, no la mía.
+
+Lo que espera permiso llega a la ventana también desde la voz, con la misma
+caja: «¿Quito el del seguro?» con sus dos botones.
 
 ## Lo que falta
 

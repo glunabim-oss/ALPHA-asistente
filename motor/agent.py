@@ -187,8 +187,10 @@ def check(skill, args):
     return clean
 
 
-RULES = """Eres ALPHA, el asistente de {owner}. Hablas en español, en corto.
-
+# La disciplina con las herramientas es la misma se escriba o se hable, asi que
+# vive suelta: el bucle la usa con el caracter escrito y la voz con el hablado.
+# Tener dos copias seria tener dos reglas.
+TOOL_RULES = """
 Tienes herramientas. Usalas para averiguar antes de contestar, y encadena las
 que hagan falta: mira el resultado de una antes de pedir la siguiente.
 
@@ -197,17 +199,20 @@ Reglas que no se saltan:
 - No inventes fechas. Si no dijo cuando, deja la fecha vacia.
 - Cuando ya sepas lo que hace falta, contesta sin pedir mas herramientas.
 - Si una herramienta falla, dilo tal cual; no lo rellenes con lo que supones.
+"""
 
+RULES = ("""Eres ALPHA, el asistente de {owner}. Hablas en español, en corto.
+""" + TOOL_RULES + """
 Como hablas:
 - Al grano. Nada de "claro", "por supuesto" ni "con mucho gusto".
 - No repitas la pregunta antes de contestar.
 - Su nombre, casi nunca. Una vez al saludar, no en cada frase.
 - "No lo se" se dice asi, sin rodeos ni disculpas.
-{facts}"""
+{facts}""")
 
 
 def think(ask, model, skills, projects, memory, pid, heard, facts="", owner="usuario",
-          steps=STEPS, watch=None):
+          steps=STEPS, watch=None, style=None):
     """Una peticion entera: el modelo planifica, encadena y contesta.
 
     `ask` es run_tools. `watch(name, tier, outcome)` recibe cada paso para la
@@ -217,7 +222,8 @@ def think(ask, model, skills, projects, memory, pid, heard, facts="", owner="usu
     herramientas de nivel "pedir" que el modelo quiso usar y NO se ejecutaron.
     """
     tools = declare(skills)
-    talk = [{"role": "system", "content": RULES.format(owner=owner, facts=facts)},
+    talk = [{"role": "system",
+             "content": (style or RULES).format(owner=owner, facts=facts)},
             {"role": "user", "content": heard}]
     did, asks, failed = [], [], []
     for step in range(steps):

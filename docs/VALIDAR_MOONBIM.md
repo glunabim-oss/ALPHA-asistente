@@ -89,11 +89,13 @@ Luego abre Revit o lo que sea y di «mira la pantalla y dime qué hay».
 diálogo de Windows en español?** Si no acierta con eso, la función no sirve para
 lo que la querrías, y mejor saberlo antes de darle más vueltas.
 
-**11 · Encadenar, escribiendo.** En el cuadro de texto, no hablando: **«mira la
-pantalla y apunta el error»**. Tiene que mirar, apuntar lo que vea, y decírtelo.
-→ Eso son dos pasos que no pediste uno a uno. Es lo más «agente» que hay hoy, y
-**escribiendo funciona, hablando todavía no** (está explicado en
-`docs/AGENTE.md`, con el motivo: el tiempo).
+**11 · Encadenar.** **«Mira la pantalla y apunta el error»**, primero escrito y
+luego dicho. Tiene que mirar, apuntar lo que vea, y decírtelo: dos pasos que no
+pediste uno a uno.
+→ **Y aquí el número que más me importa de todos:** ¿cuánto tarda un turno
+hablado ahora, comparado con el paso 3? Hablando, ALPHA lleva encima la lista de
+herramientas en cada frase. Si se nota lento, apágalo en **Equipo · Herramientas
+al hablar** y dime cuánto cambia. Esa comparación decide si se queda encendido.
 
 ---
 
@@ -116,8 +118,8 @@ De todo lo anterior, si solo te da tiempo a tres cosas:
 2. **Si la conversación hablada se siente usable** (paso 3). Eso no sale de
    ningún número y es tuyo: si hay que esperar cuatro segundos por frase, el
    bucle de voz está mal diseñado y hay que rehacerlo antes de añadir nada más.
-3. **Si Wikipedia contesta** (paso 9). Es la única llamada del proyecto que
-   nunca se ha ejecutado.
+3. **Cuánto tarda un turno hablado con herramientas, y sin ellas** (paso 11).
+   Es la única decisión de diseño que tengo sin resolver por no poder medirla.
 
 
 1. La medición pegada.
