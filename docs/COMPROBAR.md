@@ -64,5 +64,25 @@ Dos pruebas que solo pasaban por correr en Linux:
 Lo mismo pasaba con `focus_existing_window()`, que recorre el escritorio de
 verdad con `EnumWindows`.
 
+### Y entonces pasó
+
+Con las dos arregladas, el 23 de diciembre a las 19:57: **673 pruebas, 0 fallos,
+en un Windows de verdad, en 3 minutos y 25 segundos.** Es la primera vez que las
+pruebas de ALPHA se ejecutan enteras fuera de Linux.
+
+Dónde se va el tiempo, que era la otra incógnita:
+
+| | Windows | Linux |
+|---|---|---|
+| `test_blackbox` (46 pruebas, servidor HTTP real) | **98,1 s** | 6,9 s |
+| `test_pending` | 14,6 s | 0,5 s |
+| `test_memory` | 12,2 s | 0,4 s |
+| **total** | **179 s** | 11 s |
+
+No era el antivirus ni las bases SQLite: es que **levantar y cerrar un socket en
+Windows cuesta unas quince veces más**. `test_blackbox` arranca un servidor de
+verdad por prueba, y se lleva más de la mitad del tiempo él solo. Tres minutos
+es perfectamente aceptable para un CI, así que se queda como está.
+
 Lo que un Windows de GitHub **no** tiene: gráfica, micrófono y Ollama. Por eso
 las dos cosas se complementan y ninguna sustituye a la otra.
