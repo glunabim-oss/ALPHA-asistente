@@ -12,6 +12,9 @@
 - La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
   reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
   misma voz que la conversación.
+- Salir a internet (`motor/outside.py`), lo único de ALPHA que lo hace: el
+  tiempo y Wikipedia. Apagado de fábrica, con interruptor en Equipo. Lo único
+  que sale es el sitio o el término. Ver `docs/INTERNET.md`.
 - Mandar en el PC (`motor/control.py`): volumen, multimedia, bloquear la sesión
   y captura de pantalla, dicho hablando. Sin modelo, sin internet y sin
   dependencias. Ver `docs/MANDAR.md`.

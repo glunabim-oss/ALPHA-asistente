@@ -296,6 +296,30 @@ function folderView(folder){
   if(name)$('folderExample').textContent=name;
 }
 
+// ───── Salir a internet ─────────────
+// El unico interruptor de ALPHA que cambia lo que sale de este PC, asi que se
+// lee de la base y nunca se da por supuesto.
+async function loadOutside(){
+  try{
+    const out=await api('outside',{});
+    $('outsideOn').checked=!!out.allowed;
+    $('outsidePlace').value=out.place||'';
+    $('outsideState').textContent=out.allowed?'Encendido.':'Apagado: nada sale de este PC.';
+  }catch(e){$('outsideState').textContent='';}
+}
+$('saveOutside').onclick=async()=>{
+  const on=$('outsideOn').checked, place=$('outsidePlace').value.trim();
+  try{
+    const out=await api('save_outside',{allowed:on,place:place});
+    $('outsidePlace').value=out.place||'';
+    $('outsideState').textContent=out.allowed
+      ?('Encendido'+(out.place?' · tu sitio: '+out.place:', sin sitio guardado')+'.')
+      :'Apagado: nada sale de este PC.';
+    notice(out.allowed?'ALPHA ya puede mirar el tiempo y Wikipedia.'
+                      :'ALPHA vuelve a no salir de este PC.');
+  }catch(e){notice(e.message,true);}
+};
+
 // ───── Documentos del proyecto ────────────────────────────────────────────────
 const PAPER_MAX=16*1024*1024;
 function size(n){
@@ -786,7 +810,8 @@ const ACTED={ACT_NOTE:'nota guardada',ACT_NOTES:'notas',ACT_PROJECT:'proyecto',
   ACT_HELP:'qué sé hacer',ACT_REPEAT:'repetido',ACT_REMIND:'apuntado como pendiente',ACT_PENDING:'lo que queda por hacer',ACT_AGENDA:'lo de hoy',ACT_DONE:'dado por hecho',ACT_SEARCH:'buscado en lo guardado',ACT_REFUSED:'no lo hago dictado',
   ACT_OPEN:'abierto',ACT_PC:'mandado al equipo',ACT_PC_LOCK:'sesión bloqueada',
   ACT_SHOT:'captura hecha',ACT_CONFIRMED:'hecho con tu permiso',
-  ACT_ASKED:'te he preguntado'};
+  ACT_ASKED:'te he preguntado',ACT_WEATHER:'el tiempo, de internet',
+  ACT_WIKI:'Wikipedia'};
 const STATES={escuchando:'Te escucho…',transcribiendo:'Entendiendo lo que dijiste…',
   pensando:'ALPHA está pensando…',hablando:'ALPHA responde…',
   pausa:'En pausa · el micrófono está en silencio',reposo:''};
@@ -1337,6 +1362,7 @@ async function start(){
     const me=(await api('owner')).owner;
     $('ownerName').value=me.name;$('ownerAbout').value=me.about;
     if(me.name)$('ownerState').textContent='ALPHA ya sabe quién eres.';
+    await loadOutside();
     await refresh();busy(false);
     greet(me.name,(await api('agenda',{scope:'today'})).agenda);
     // Lo que venció mientras ALPHA estaba cerrado se avisa al abrir, no se pierde.

@@ -9,7 +9,7 @@ from typing import Callable
 from .context import facts
 from .contracts import File, Problem
 from .document import word
-from .agent import catalogue, check, think
+from .agent import OUTSIDE_SKILLS, catalogue, check, think
 from .launch import open_thing, resolve
 from .memory import Memory, flatten, grounding, relevant
 from .pending import TEXT_LIMIT as PENDING_LIMIT, due, key_words, spoken
@@ -186,9 +186,16 @@ class Assistant:
             # La búsqueda se sigue haciendo aquí, sin preguntarle al modelo: un
             # 8B es más fiable con los pasajes ya delante que llamando a buscar.
             # Las herramientas son para actuar y encadenar, no para buscar.
+            #
+            # Con el interruptor apagado, las que salen del PC ni se le ofrecen:
+            # no se puede pedir lo que no está en el catálogo.
+            skills = self.skills
+            if not self.projects.outside()["allowed"]:
+                skills = {name: skill for name, skill in skills.items()
+                          if name not in OUTSIDE_SKILLS}
             context = "\n".join(r["speaker"] + ": " + r["body"] for r in h)[-2000:]
             looked = relevant(self.memory, q)
-            out = think(self.engines.tools, d["model"], self.skills,
+            out = think(self.engines.tools, d["model"], skills,
                         self.projects, self.memory, pid, q,
                         facts=(facts(self.projects.owner(), p["name"])
                                + grounding(looked)

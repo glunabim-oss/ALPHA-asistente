@@ -98,6 +98,9 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         # de que el usuario la haya visto escrita y la haya aprobado.
         "confirm": Tool(pid + (("tool", str), ("args", str)),
                         lambda d, _: app.confirm(d)),
+        "outside": Tool((), lambda d, _: projects.outside()),
+        "save_outside": Tool((("allowed", bool), ("place", str)),
+                             lambda d, _: projects.save_outside(d["allowed"], d["place"])),
         "say": Tool((("text", str),), lambda d, _: engines.say(d["text"]), heavy=True),
         "voice_state": Tool((), lambda d, _: engines.speak_state()),
         "openable": Tool((), lambda d, _: {"things": [

@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from .contracts import Problem
+from .outside import spoken_weather, weather, wiki
 
 STEPS = 6          # Cuantas herramientas como mucho en una peticion.
 ALONE = ("mirar", "abrir", "escribir")   # Los niveles que no preguntan.
@@ -38,6 +39,11 @@ class Skill:
     needs: tuple
     run: Callable                   # (mesa, pid, args) -> lo que vio
     tells: Callable = None          # Como se cuenta al usuario, si hay que contarlo
+
+
+# Las dos herramientas que salen del PC. Con el interruptor apagado no se le
+# ofrecen al modelo siquiera: no puede pedir lo que no esta en su catalogo.
+OUTSIDE_SKILLS = ("tiempo", "wikipedia")
 
 
 def catalogue(projects, memory, launch):
@@ -61,6 +67,20 @@ def catalogue(projects, memory, launch):
         "proyectos": Skill(
             "mirar", "Los proyectos del usuario y cual tiene abierto.",
             {}, (), lambda m, pid, a: {"proyectos": projects.open(pid)["projects"]}),
+        "tiempo": Skill(
+            "mirar", "El tiempo en un sitio. Sale a internet: lo unico que sale "
+                     "de este PC es el nombre del sitio.",
+            {"sitio": {"type": "string",
+                       "description": "Ciudad o pueblo. Vacio para el sitio guardado."}},
+            (),
+            lambda m, pid, a: weather((a.get("sitio") or "").strip()
+                                      or projects.outside()["place"]),
+            lambda a, saw: spoken_weather(saw)),
+        "wikipedia": Skill(
+            "mirar", "Buscar un termino en Wikipedia en espanol. Sale a internet: "
+                     "lo unico que sale de este PC es el termino.",
+            {"termino": {"type": "string"}}, ("termino",),
+            lambda m, pid, a: wiki(a["termino"])),
         "abrir": Skill(
             "abrir", "Abre algo que YA esta en este PC: un programa instalado, la "
             "carpeta de un proyecto, o una pagina web. No ejecuta ordenes.",

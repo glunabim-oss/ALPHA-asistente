@@ -135,6 +135,20 @@
       <div class="toolbar"><button id="saveOwner" class="primary">Guardar</button>
         <span id="ownerState" class="muted" aria-live="polite"></span></div>
     </div>
+    <div class="card"><h3>Salir a internet</h3>
+      <p class="muted">Todo lo demás de ALPHA pasa en este PC. Esto no: para el tiempo
+        y para Wikipedia hay que salir fuera, así que está <strong>apagado</strong>
+        hasta que lo enciendas.</p>
+      <p class="muted">Encendido, lo único que sale es <strong>el nombre del sitio</strong>
+        que preguntes y <strong>el término</strong> que busques. Nunca tus apuntes, tus
+        actas, tus pendientes, tus documentos, el nombre de tus proyectos ni el tuyo.</p>
+      <label class="check"><input type="checkbox" id="outsideOn">
+        Dejar que ALPHA salga a internet para el tiempo y Wikipedia</label>
+      <label for="outsidePlace">Tu sitio, para cuando preguntes el tiempo sin decir dónde</label>
+      <input id="outsidePlace" maxlength="60" autocomplete="off" placeholder="Valencia">
+      <div class="toolbar"><button id="saveOutside" class="primary">Guardar</button>
+        <span id="outsideState" class="muted" aria-live="polite"></span></div>
+    </div>
     <div class="card"><h3>Entrada y salida de voz</h3><p id="audioInfo"></p>
       <button id="probeVoice">Probar Whisper</button>
       <p id="probeResult" aria-live="polite"></p>

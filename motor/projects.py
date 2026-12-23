@@ -281,6 +281,34 @@ class Projects:
         with self.connection() as con:
             return self._project(con, pid)["name"]
 
+    def outside(self):
+        """Si ALPHA puede salir a internet, y desde dónde mira el tiempo.
+
+        Apagado mientras no se encienda. Todo lo demás de ALPHA vive en este
+        PC, así que esto no se da por supuesto en ningún sitio.
+        """
+        with self.connection() as con:
+            rows = con.execute(
+                "SELECT key,value FROM settings WHERE key IN ('outside','place')")
+            saved = {row["key"]: row["value"] for row in rows}
+        return {"allowed": saved.get("outside") == "si",
+                "place": saved.get("place", "")[:60]}
+
+    def save_outside(self, allowed, place=None):
+        # Apagar no borra la ciudad: volver a encenderlo no deberia obligarte a
+        # escribirla otra vez.
+        if place is None:
+            place = self.outside()["place"]
+        place = " ".join(str(place or "").split())[:60]
+        with self.connection() as con:
+            for key, value in (("outside", "si" if allowed else "no"),
+                               ("place", place)):
+                con.execute(
+                    "INSERT INTO settings(key, value) VALUES(?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    (key, value))
+        return self.outside()
+
     def owner(self):
         """Quién usa ALPHA, si lo ha dicho. Vive en este PC y no sale de aquí."""
         with self.connection() as con:

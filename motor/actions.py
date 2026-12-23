@@ -11,6 +11,7 @@ from .intents import normalize, read
 from .control import STEP, lock, press, screenshot
 from .launch import open_thing, resolve
 from .memory import Memory
+from .outside import spoken_weather, weather, wiki
 from .pending import ALOUD, due, key_words, spoken
 
 NOTES_ALOUD = 8
@@ -129,6 +130,32 @@ class Actions:
         out = screenshot(where)
         return {"answer": "Captura guardada en " + out["shot"],
                 "acted": "ACT_SHOT", "kept": False}
+
+    def _outside_off(self, what):
+        """ALPHA no sale a internet mientras no se lo enciendas."""
+        raise Problem(
+            "Para " + what + " tengo que salir a internet, y está apagado. "
+            "Puedes encenderlo en Equipo.", "OUTSIDE_OFF", 409)
+
+    def _weather(self, pid, intent):
+        """El tiempo. Lo único que sale de tu PC es el nombre del sitio."""
+        setting = self.projects.outside()
+        if not setting["allowed"]:
+            self._outside_off("mirar el tiempo")
+        place = intent.text.strip() or setting["place"]
+        if not place:
+            raise Problem("Dime de qué sitio, o guarda el tuyo en Equipo.",
+                          "PLACE_MISSING", 400)
+        return {"answer": spoken_weather(weather(place)),
+                "acted": "ACT_WEATHER", "kept": False}
+
+    def _wiki(self, pid, intent):
+        """Wikipedia en español. Sale el término, y nada más."""
+        if not self.projects.outside()["allowed"]:
+            self._outside_off("buscar fuera")
+        out = wiki(intent.text)
+        return {"answer": out["title"] + ". " + out["text"] + "\n\n" + out["link"],
+                "acted": "ACT_WIKI", "kept": False}
 
     def _open(self, pid, intent):
         """Abrir algo del PC. Lo que se abre sale de lo que hay instalado y de

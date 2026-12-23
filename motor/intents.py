@@ -78,6 +78,29 @@ def whole_order(joined, orders):
                 return what
     return None
 
+# El tiempo y Wikipedia. Lo unico que sale del PC, y solo si esta encendido.
+WEATHER_MARKS = ("que tiempo hace en", "que tiempo va a hacer en",
+                 "el tiempo en", "tiempo en", "que tiempo hace", "que tiempo va a hacer",
+                 "va a llover en", "va a llover", "que temperatura hace en",
+                 "que temperatura hace", "el tiempo")
+# Lo que nombra el sitio va primero: "busca en wikipedia X" no es buscar en lo
+# tuyo, aunque empiece por "busca".
+NAMED_WIKI = ("busca en wikipedia", "mira en wikipedia", "buscalo en wikipedia",
+              "busca en internet", "buscalo en internet", "mira en internet")
+WIKI_MARKS = NAMED_WIKI + ("que es un", "que es una", "que es el", "que es la",
+                           "que es", "quien fue", "quien es")
+# Palabras que son cuando, no donde. Sin esto "va a llover manana" tomaba
+# "manana" por una ciudad y la buscaba en el mapa. Se comparan sueltas y todas:
+# si lo que queda son SOLO estas, dijo cuando y no donde. Ninguna ciudad se
+# llama entera con estas palabras.
+WHEN_WORDS = frozenset((
+    "hoy", "manana", "pasado", "tarde", "noche", "madrugada", "mediodia",
+    "ahora", "mismo", "luego", "despues", "semana", "finde", "fin", "rato",
+    "lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo",
+    "este", "esta", "el", "la", "los", "las", "por", "de", "del", "proximo",
+    "proxima", "siguiente", "que", "viene",
+))
+
 PENDING_MARKS = ("que tengo pendiente", "que tengo que hacer", "que hay pendiente",
                  "que esta pendiente", "mis pendientes", "los pendientes",
                  "lista de pendientes", "que me falta", "que queda por hacer", "pendientes")
@@ -144,6 +167,14 @@ def read(heard: str):
         return None
     joined = " ".join(words)
 
+    # Nombrar Wikipedia o internet va antes que nada: «busca en wikipedia X» no
+    # es buscar en lo tuyo, por mucho que empiece por «busca».
+    for mark in NAMED_WIKI:
+        if joined.startswith(mark + " "):
+            term = tail(heard, flat, source, NAMED_WIKI)
+            if term:
+                return Intent("wiki", text=term)
+
     # Preguntar por lo guardado va antes que todo lo demás: «recuérdame qué apunté
     # sobre el VEX» es una búsqueda, no un pendiente nuevo.
     if any(re.search(r"(?:^|\s)" + mark + r"(?=\s|$)", flat) for mark in SEARCH_MARKS):
@@ -188,6 +219,21 @@ def read(heard: str):
 
     # Mandar en el PC. Va antes que «abre» y que «proyecto» porque son frases
     # enteras y cerradas: «sube el volumen» no se parece a nada mas.
+    # El tiempo. Va antes que el PC porque "el tiempo en Valencia" no es una
+    # orden corta y no choca con nada.
+    for mark in WEATHER_MARKS:
+        if joined == mark or joined.startswith(mark + " "):
+            where = tail(heard, flat, source, WEATHER_MARKS)
+            said = tokens(normalize(where or "")[0])
+            if said and all(word in WHEN_WORDS for word in said):
+                where = ""          # Dijo cuándo, no dónde: vale el sitio guardado.
+            return Intent("weather", text=where)
+    for mark in WIKI_MARKS:
+        if joined.startswith(mark + " "):
+            term = tail(heard, flat, source, WIKI_MARKS)
+            if term:
+                return Intent("wiki", text=term)
+
     key = whole_order(joined, PC_ORDERS)
     if key:
         return Intent("pc", text=key)

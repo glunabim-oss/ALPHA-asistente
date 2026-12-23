@@ -37,7 +37,9 @@ async function openDevice(diagnostic){
   vm.runInNewContext(script,env);
   assert.equal(items.pull.hidden,true);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(calls.slice(0,3),['/api/open','/api/owner','/api/diagnostic']);
+  // El interruptor de internet se lee al abrir: no se da por supuesto.
+  assert.deepEqual(calls.slice(0,4),
+    ['/api/open','/api/owner','/api/outside','/api/diagnostic']);
   // El saludo con lo de hoy solo se pide si el arranque fue bien: si el diagnóstico
   // falla, el aviso de error tiene que quedarse en pantalla, no taparlo la agenda.
   assert.equal(calls.includes('/api/agenda'),!!diagnostic);

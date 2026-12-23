@@ -51,6 +51,10 @@ dl{display:grid;grid-template-columns:125px 1fr;font-size:14px;gap:9px}dt{color:
 .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:22px 0 14px}
 label{display:block;font-size:14px;color:#bfd0e4;margin:9px 0}
 input,textarea{width:100%}input{margin-top:6px;font-size:17px}
+/* Una casilla es lo unico que no ocupa la linea entera: con width 100%
+   el cuadradito se estira y deja de parecer una casilla. */
+.check{display:flex;align-items:flex-start;gap:10px;margin:14px 0;cursor:pointer}
+.check input{width:19px;height:19px;flex:none;margin:1px 0 0;accent-color:var(--a)}
 .duo textarea{min-height:310px;height:41vh}#notes{min-height:280px;height:45vh}
 #notice{margin:8px 4% 0;padding:10px 14px;border-radius:9px;background:#173343;color:#b4f5f7;font-size:14px}
 #notice.error{color:#ffd1b2;background:#3e2c28}audio{height:40px;width:100%}
