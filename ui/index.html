@@ -153,6 +153,10 @@
     <div class="card"><div class="row"><h3 id="host">Equipo local</h3><span class="spacer"></span><button id="refresh">Actualizar</button></div>
       <dl id="specs"></dl><p id="hardwareStatus" aria-live="polite" hidden></p>
       <button id="report" disabled>Descargar diagnóstico</button></div>
+      <p class="muted">Trae la ficha de este PC, lo que hay cargado, la bitácora
+        reciente y <strong>el motivo de cada fallo</strong> desde que abriste ALPHA.
+        No lleva nada de lo que escribes ni dictas. Es el archivo que hay que
+        mandar cuando algo no funciona.</p>
     <div class="card"><h3>Sobre ti</h3>
       <p class="muted">ALPHA sabe en qué día vive. Si le dices quién eres, deja de responder como a un desconocido. Se guarda en este PC y no sale de aquí.</p>
       <label for="ownerName">Cómo te llamas</label>
@@ -203,13 +207,11 @@
       <p class="muted">Cuál escucha. «Pequeño» entiende el español a medias, y eso
         no lo arregla el modelo después: lo que no se transcribe bien, ALPHA no
         puede entenderlo por mucho que piense. Los mejores ocupan más tarjeta y
-        se descargan la primera vez que los uses.</p>
+        hay que descargarlos antes de poder elegirlos.</p>
       <label class="field">Oído
-        <select id="earSize">
-          <option value="small">Pequeño · 0,6 GB · entiende a medias</option>
-          <option value="medium">Mediano · 1,5 GB · bastante mejor</option>
-          <option value="large-v3">Grande · 3,1 GB · el que mejor entiende</option>
-        </select></label>
+        <select id="earSize"></select></label>
+      <div class="toolbar"><button id="pullEar">Descargar otro oído</button>
+        <span id="earPullState" class="muted" aria-live="polite"></span></div>
       <div class="toolbar"><button id="saveLivingEar" class="primary">Guardar</button>
         <span id="livingEarState" class="muted" aria-live="polite"></span></div>
     </div>

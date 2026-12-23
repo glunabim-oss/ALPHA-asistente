@@ -217,6 +217,9 @@ class StartupTests(unittest.TestCase):
                     self.chosen = size
                 return getattr(self, "chosen", "small")
 
+            def settle(self, size):
+                return self.size(size)
+
         ear = Ear()
         engines = Engines(*([lambda *a, **k: {}] * 9), None, ear)
         Harness(Assistant(projects, engines), Audit(root))
@@ -235,6 +238,11 @@ class EarSizeTests(unittest.TestCase):
         self.voice = voice
         self.addCleanup(voice.EAR_SIZE.update, dict(voice.EAR_SIZE))
         voice.EAR_SIZE["size"] = "small"
+        # Aquí no hay oídos bajados: se finge que sí, porque lo que se mira es
+        # la elección, no la descarga. Hay pruebas aparte para lo que falta.
+        puesto = mock.patch.object(voice, "ear_downloaded", lambda size: True)
+        puesto.start()
+        self.addCleanup(puesto.stop)
 
     def test_small_is_what_comes_from_the_factory(self):
         self.assertEqual(self.voice.Ear().size(), "small")
@@ -287,3 +295,67 @@ class DoubleMatchesRealTests(unittest.TestCase):
         for name in ("state", "prefer", "size", "release"):
             self.assertTrue(callable(getattr(Ear(), name, None)),
                             "el oído de verdad no tiene " + name)
+
+
+class EarMissingTests(unittest.TestCase):
+    """Elegir un oído que no está bajado dejaba a ALPHA sin dictado.
+
+    Whisper abre con local_files_only, así que uno que no esté no se descarga
+    solo: revienta al transcribir, mucho después de elegirlo, y con un mensaje
+    que habla de ACTIVAR_AUDIO.cmd en vez de decir que el oído elegido no
+    está. Esto lo rompí yo al añadir el selector.
+    """
+
+    def setUp(self):
+        from motor import voice
+        self.voice = voice
+        self.addCleanup(voice.EAR_SIZE.update, dict(voice.EAR_SIZE))
+        voice.EAR_SIZE["size"] = "small"
+
+    def _only(self, *bajados):
+        return mock.patch.object(self.voice, "ear_downloaded",
+                                 lambda size: size in bajados)
+
+    def test_choosing_one_that_is_not_there_is_refused(self):
+        from motor.contracts import Problem
+        with self._only("small"):
+            with self.assertRaises(Problem) as caught:
+                self.voice.Ear().size("large-v3")
+        self.assertEqual(caught.exception.status, 409)
+        self.assertIn("descargado", str(caught.exception))
+
+    def test_the_refusal_leaves_the_working_ear_alone(self):
+        from motor.contracts import Problem
+        with self._only("small"):
+            with self.assertRaises(Problem):
+                self.voice.Ear().size("large-v3")
+        self.assertEqual(self.voice.EAR_SIZE["size"], "small",
+                         "un intento fallido no puede cambiar el oído")
+
+    def test_a_saved_choice_that_vanished_falls_back(self):
+        # Si no, ALPHA abriría sin dictado y sin forma de arreglarlo dentro.
+        with self._only("small"):
+            self.assertEqual(self.voice.Ear().settle("large-v3"), "small")
+
+    def test_a_saved_choice_that_is_there_is_kept(self):
+        with self._only("small", "medium"):
+            self.assertEqual(self.voice.Ear().settle("medium"), "medium")
+
+    def test_the_state_says_which_ones_are_downloaded(self):
+        with self._only("small"):
+            self.assertEqual(self.voice.hear_state()["here"], ["small"])
+
+    def test_downloading_one_that_does_not_exist_is_refused(self):
+        from motor.contracts import Problem
+        with self.assertRaises(Problem) as caught:
+            self.voice.Ear().pull("gigante")
+        self.assertEqual(caught.exception.status, 400)
+
+    def test_two_downloads_at_once_are_refused(self):
+        from motor.contracts import Problem
+        self.addCleanup(self.voice.EAR_PULL.update, dict(self.voice.EAR_PULL))
+        self.voice.EAR_PULL.update(running=True)
+        with mock.patch.object(type(self.voice.PYVOICE), "is_file", lambda s: True):
+            with self.assertRaises(Problem) as caught:
+                self.voice.Ear().pull("medium")
+        self.assertEqual(caught.exception.status, 409)

@@ -488,10 +488,41 @@ async function loadLivingEar(){
   try{
     const out=await api('living_ear',{});
     $('livingEar').checked=!!out.on;
-    if(out.size)$('earSize').value=out.size;
+    // Solo se ofrece lo que está bajado: ofrecer lo demás dejaba elegir un
+    // oído que no existe, y ALPHA se quedaba sin dictado hasta volver aquí.
+    const hay=out.here||[];
+    $('earSize').innerHTML=hay.map(s=>'<option value="'+s+'">'+EAR_WORDS[s]+'</option>').join('');
+    if(out.size&&hay.includes(out.size))$('earSize').value=out.size;
+    const faltan=Object.keys(EAR_WORDS).filter(s=>!hay.includes(s));
+    $('pullEar').hidden=!faltan.length;
+    $('pullEar').textContent=faltan.length?'Descargar '+EAR_WORDS[faltan[0]]:'';
+    $('pullEar').dataset.size=faltan[0]||'';
     $('livingEarState').textContent=earWords(out);
   }catch(e){$('livingEarState').textContent='';}
 }
+const EAR_WORDS={'small':'Pequeño · 0,6 GB · entiende a medias',
+                 'medium':'Mediano · 1,5 GB · bastante mejor',
+                 'large-v3':'Grande · 3,1 GB · el que mejor entiende'};
+const EAR_EVERY=2000;
+$('pullEar').onclick=async()=>{
+  const size=$('pullEar').dataset.size;
+  if(!size)return;
+  if(!confirm('¿Descargar el oído «'+EAR_WORDS[size]+'»? Tarda un rato.'))return;
+  $('pullEar').disabled=true;
+  try{
+    await api('pull_ear',{size});
+    $('earPullState').textContent='Descargando… puede tardar varios minutos.';
+    const timer=setInterval(async()=>{
+      let p; try{p=await api('ear_pull_state',{});}catch(e){return;}
+      if(p.running)return;
+      clearInterval(timer);
+      $('pullEar').disabled=false;
+      await loadLivingEar();
+      $('earPullState').textContent=p.ok?'Descargado. Ya puedes elegirlo arriba.'
+                                        :'No se ha podido descargar. '+(p.why||'');
+    },EAR_EVERY);
+  }catch(e){$('pullEar').disabled=false;notice(e.message,true);}
+};
 $('earSize').onchange=()=>task('Cambiando de oído…',async()=>{
   await api('save_ear_size',{size:$('earSize').value});
   await loadLivingEar();
@@ -953,11 +984,26 @@ async function refresh(){
   engineState();
 }
 $('refresh').onclick=()=>task('Leyendo equipo…',refresh);
-$('report').onclick=()=>{
-  if(!info)return;
-  const {path,...diag}=info;
-  saveBlob(new Blob([JSON.stringify(diag,null,2)],{type:'application/json'}),'ALPHA_Diagnostico.json');
-};
+$('report').onclick=()=>task('Reuniendo lo que ha fallado…',async()=>{
+  // Antes bajaba solo la ficha de la máquina. Para entender un fallo hace
+  // falta además qué falló y por qué, y eso obligaba a pedir capturas.
+  let caja;
+  try{caja=await api('blackbox',{});}
+  catch(e){
+    if(!info)throw e;
+    const {path,...diag}=info;
+    saveBlob(new Blob([JSON.stringify(diag,null,2)],{type:'application/json'}),
+             'ALPHA_Diagnostico.json');
+    return 'Descargado lo del equipo; lo que ha fallado no se ha podido leer.';
+  }
+  try{caja.bitacora=(await api('audit',{})).events?.slice(-40);}catch(e){}
+  saveBlob(new Blob([JSON.stringify(caja,null,2)],{type:'application/json'}),
+           'ALPHA_Diagnostico.json');
+  const n=caja.fails?.length||0;
+  return n?'Descargado, con '+(n===1?'el último fallo y su motivo.'
+                                     :'los últimos '+n+' fallos y su motivo.')
+          :'Descargado. No hay ningún fallo registrado desde que abriste ALPHA.';
+});
 $('pull').onclick=async()=>{
   const model=$('model').value;
   if(!info?.online||info.models.includes(model))return;

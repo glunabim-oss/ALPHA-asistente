@@ -216,6 +216,22 @@ class Ear:
     def size(self, size=None) -> str:
         return ear_size(size)
 
+    def pull(self, size: str) -> dict:
+        return pull_ear(size)
+
+    def pull_state(self) -> dict:
+        return ear_pull_state()
+
+    def settle(self, size: str) -> str:
+        """Al arrancar: usa el guardado si esta, y si no vuelve al pequeno.
+
+        Un guardado que ya no este dejaria a ALPHA sin dictado nada mas abrir,
+        y sin forma de arreglarlo desde dentro.
+        """
+        if size and ear_downloaded(size):
+            return ear_size(size)
+        return ear_size("small") if ear_downloaded("small") else EAR_SIZE["size"]
+
     def release(self) -> bool:
         """Suelta la tarjeta sin dejar de quererlo: vuelve en la siguiente frase."""
         return retire_hearing(force=True)
@@ -226,23 +242,96 @@ class Ear:
 EAR_SIZE = {"size": "small"}
 
 
+def ear_folder(size):
+    """Donde vive un oido. Fuera de la funcion que lo carga porque hay que
+    poder preguntar si esta ANTES de intentar cargarlo."""
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home())
+    return Path(base) / "GELA" / "ALPHA" / ("whisper-" + size)
+
+
+def ear_downloaded(size):
+    """Si ese oido esta bajado. Whisper abre con local_files_only, asi que uno
+    que no este no se baja solo: revienta al transcribir."""
+    folder = ear_folder(size)
+    return folder.is_dir() and any(folder.glob("model*.bin"))
+
+
+def ears_here():
+    from .audio import SIZES
+    return [s for s in SIZES if ear_downloaded(s)]
+
+
 def ear_size(size=None):
     """Lee o cambia el oido. Cambiarlo retira el que haya: el nuevo se carga
-    en la siguiente frase, que es cuando se nota y cuando toca pagarlo."""
+    en la siguiente frase, que es cuando se nota y cuando toca pagarlo.
+
+    Uno que no este bajado se rechaza aqui. Dejarlo pasar dejaba a ALPHA sin
+    dictado hasta que alguien volviese a Equipo: el fallo salia mucho despues,
+    al transcribir, y hablaba de ACTIVAR_AUDIO.cmd en vez de decir que el oido
+    elegido no estaba.
+    """
     if size is not None:
         from .audio import SIZES
         if size not in SIZES:
             raise Problem("Ese oído no existe: " + str(size), "EAR_SIZE", 400)
+        if not ear_downloaded(size):
+            raise Problem("Ese oído todavía no está descargado. Descárgalo en "
+                          "Equipo antes de elegirlo.", "EAR_MISSING", 409)
         if size != EAR_SIZE["size"]:
             EAR_SIZE["size"] = size
             retire_hearing(force=True)
     return EAR_SIZE["size"]
 
 
+# La descarga de un oido, que son gigas y no puede bloquear la ventana.
+EAR_PULL = {"size": "", "running": False, "ok": False, "why": ""}
+EAR_LOCK = threading.Lock()
+
+
+def ear_pull_state():
+    with EAR_LOCK:
+        return dict(EAR_PULL)
+
+
+def _ear_pull(size):
+    try:
+        done = subprocess.run(
+            [str(PYVOICE), "-I", str(WORKER), "--preparar"],
+            env={**os.environ, "ALPHA_OIDO": size, "TQDM_DISABLE": "1"},
+            capture_output=True, timeout=3600,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        why = "" if done.returncode == 0 else " ".join(
+            (done.stderr or b"").decode("utf-8", "replace").split())[-300:]
+        ok = done.returncode == 0 and ear_downloaded(size)
+        if not ok and not why:
+            why = "La descarga terminó pero el oído no está."
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        ok, why = False, "No se ha podido descargar: " + str(exc)
+    with EAR_LOCK:
+        EAR_PULL.update(running=False, ok=ok, why=why)
+
+
+def pull_ear(size):
+    """Baja un oido en segundo plano. La ventana pregunta como va."""
+    from .audio import SIZES
+    if size not in SIZES:
+        raise Problem("Ese oído no existe: " + str(size), "EAR_SIZE", 400)
+    if not PYVOICE.is_file():
+        raise Problem("Falta el Python del audio. Ejecuta ACTIVAR_AUDIO.cmd.",
+                      "NO_VENV", 409)
+    with EAR_LOCK:
+        if EAR_PULL["running"]:
+            raise Problem("Ya se está descargando un oído.", "EAR_BUSY", 409)
+        EAR_PULL.update(size=size, running=True, ok=False, why="")
+    thread = threading.Thread(target=_ear_pull, args=(size,), daemon=True)
+    thread.start()
+    return {"size": size, "running": True}
+
+
 def hear_state():
     alive = HEAR["process"] is not None and HEAR["process"].poll() is None
     return {"alive": alive, "where": HEAR["where"], "why": HEAR["why"],
-            "size": EAR_SIZE["size"]}
+            "size": EAR_SIZE["size"], "here": ears_here()}
 
 
 def retire_hearing(force=False):

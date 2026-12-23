@@ -7,6 +7,7 @@ import sys
 import threading
 import uuid
 
+from .blackbox import note as note_fail
 from .contracts import File, Problem
 from .harness import Harness
 
@@ -91,6 +92,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             result = self.server.harness.run(run_id, action, size, self.rfile.read)
         except Problem as exc:
+            # El motivo vivia solo en la pantalla y se perdia. Aqui queda, unido
+            # a la bitacora por el run_id, para poder contarlo despues.
+            note_fail(run_id, action, exc.code, str(exc), exc.status)
             self.reply({"error": str(exc), "code": exc.code, "run_id": run_id},
                        exc.status, run_id=run_id)
         else:

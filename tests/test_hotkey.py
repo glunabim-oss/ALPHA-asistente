@@ -114,7 +114,7 @@ class QuietTests(unittest.TestCase):
         # la pulsación de la tecla y la descarga. Una ruta callada de más es un
         # hueco en la caja negra, así que esta lista se amplía a conciencia.
         quiet = sorted(name for name, tool in self.harness.tools.items() if tool.quiet)
-        self.assertEqual(quiet, ["called", "pull_state"],
+        self.assertEqual(quiet, ["called", "ear_pull_state", "pull_state"],
                          "una ruta callada de más es un hueco en la caja negra")
 
 

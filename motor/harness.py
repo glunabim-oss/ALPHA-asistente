@@ -167,6 +167,10 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "remember": Tool((("name", str), ("about", str)),
                          lambda d, _: projects.save_owner(d["name"], d["about"])),
         "diagnostic": Tool((), lambda d, _: engines.diagnose()),
+        # Un solo archivo con todo lo que hace falta para entender un fallo:
+        # la maquina, lo que esta cargado, la bitacora reciente y el motivo de
+        # cada fallo. Antes habia que pedir capturas.
+        "blackbox": Tool((), lambda d, _: app.blackbox()),
         # Donde corre el modelo y en que se fue el tiempo de la ultima respuesta.
         # El oído va con el motor y no aparte: la pregunta que contesta esto es
         # «quién ocupa la gráfica», y el oído es uno de los tres inquilinos.
@@ -190,7 +194,11 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         # El oido elegido se guarda: si no, volveria a "small" al reiniciar y
         # el usuario pagaria la descarga para nada.
         "save_ear_size": Tool((("size", str),), lambda d, _: {
-            "size": engines.ear.size(projects.save_setting("ear_size", d["size"]))}),
+            # Primero se prueba el cambio: si ese oido no esta, no se guarda.
+            # Guardar antes dejaba una eleccion rota que volvia en cada arranque.
+            "size": projects.save_setting("ear_size", engines.ear.size(d["size"]))}),
+        "pull_ear": Tool((("size", str),), lambda d, _: engines.ear.pull(d["size"])),
+        "ear_pull_state": Tool((), lambda d, _: engines.ear.pull_state(), quiet=True),
         "audio": Tool((), lambda data, _: {"text": engines.transcribe(data, dictate=False)},
                       heavy=True, binary=True, limit=128 * MIB),
         "dictate": Tool((), lambda data, _: {"text": engines.transcribe(data, dictate=True)},
@@ -222,7 +230,7 @@ class Harness:
         # Sin esto, apagarlo duraba hasta cerrar ALPHA: la casilla salia
         # desmarcada —la lee del ajuste— y el oido arrancaba encendido igual.
         if app.engines.ear is not None:
-            app.engines.ear.size(app.projects.setting("ear_size") or "small")
+            app.engines.ear.settle(app.projects.setting("ear_size") or "small")
             app.engines.ear.prefer(app.projects.setting("living_ear") != "no")
         self.talk = Conversation(app.engines.complete, Actions(app.projects).run,
                                  keep=app.projects.add_turn,

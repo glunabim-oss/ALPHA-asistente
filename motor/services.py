@@ -9,6 +9,7 @@ from typing import Callable
 
 from .agent import OUTSIDE_SKILLS, catalogue, check, think
 from .context import facts
+from . import VERSION
 from .contracts import File, Problem
 from .conversation import SPOKEN
 from .document import word
@@ -324,6 +325,30 @@ class Assistant:
             raise Problem("No hay nada escrito que descargar.", "LETTER_EMPTY", 400)
         return File(word(self.projects.open(d["id"])["project"]["name"], body,
                          title=KINDS[kind]["title"], note="Borrador"), DOCX)
+
+    def blackbox(self) -> dict:
+        """Todo lo que hace falta para entender un fallo, en un solo sitio.
+
+        Sin nada de lo que el usuario escribe o dicta: la maquina, los motores,
+        la bitacora (que ya es solo que y cuando) y el motivo de cada fallo.
+        """
+        from . import blackbox
+        out = {"version": VERSION, "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                                        time.gmtime()),
+               "fails": blackbox.recent()}
+        for name, call in (("equipo", self.engines.diagnose),
+                           ("motor", self.engines.engine_state),
+                           ("voz", self.engines.speak_state)):
+            try:
+                out[name] = call() if call else {}
+            except Exception as exc:                 # noqa: BLE001
+                out[name] = {"error": str(exc)[:200]}
+        try:
+            out["oido"] = self.engines.ear.state() if self.engines.ear else {}
+        except Exception as exc:                     # noqa: BLE001
+            out["oido"] = {"error": str(exc)[:200]}
+        out["equipo"].pop("path", None)              # Donde vive no hace falta.
+        return out
 
     def release_gpu(self) -> dict:
         """Soltar la gráfica entera: los modelos de Ollama y el oído.

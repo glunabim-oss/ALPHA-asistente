@@ -12,6 +12,10 @@
 - La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
   reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
   misma voz que la conversación.
+- «Descargar diagnóstico» trae ahora el motivo de cada fallo, no solo la ficha
+  del equipo. Es el archivo que hay que mandar cuando algo no funciona.
+- Elegir un oído que no estaba descargado dejaba a ALPHA sin dictado. Ahora
+  solo se ofrecen los que están, y los demás se descargan desde Equipo.
 - El modelo no sabía qué sabe hacer ALPHA: negaba que pudiera ver la pantalla
   y saludaba como un asistente cualquiera. Ahora lo lee del catálogo real.
 - Puedes elegir qué oído escucha. «Pequeño» entiende el español a medias.
