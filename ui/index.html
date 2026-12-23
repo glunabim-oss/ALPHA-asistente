@@ -77,6 +77,13 @@
   </section>
   <section id="memory" class="panel">
     <h1>Memoria del proyecto</h1><p>ALPHA incluye los últimos 1.350 caracteres de estas notas en cada consulta al modelo local.</p>
+    <div class="card"><h3>Buscar en todo</h3>
+      <p class="muted">En notas, actas, reuniones guardadas, documentos, pendientes y lo conversado,
+        de todos los proyectos.</p>
+      <form id="findForm" class="toolbar"><input id="findWords" maxlength="120" placeholder="Por ejemplo, VEX-03"
+        autocomplete="off"><button class="primary">Buscar</button></form>
+      <p class="muted" id="findInfo"></p>
+      <ul id="findList" class="rows"></ul></div>
     <div class="card"><h3>Documentos del proyecto</h3>
       <p class="muted">Arrastra aquí un archivo de texto o un Word (.docx) y ALPHA lo tendrá en cuenta al
         responder y al buscar. No sale de este PC. Todavía no lee PDF.</p>

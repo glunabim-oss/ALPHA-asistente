@@ -195,6 +195,18 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(clean["looked"], [])
         self.assertNotIn("tiene guardado en ALPHA", self.system)
 
+    def test_searching_has_its_own_door_and_crosses_projects(self):
+        torre = self.ok("create", {"name": "Torre Norte"})["project"]["id"]
+        self.ok("chat", {"id": torre, "question": "/nota Los filtros son F7",
+                         "model": "qwen"})
+        found = self.ok("find", {"words": "filtros"})
+        self.assertEqual([hit["project"] for hit in found["found"]], ["Torre Norte"])
+        self.assertIn("F7", found["found"][0]["text"])
+        self.assertEqual(found["limit"], 24)
+
+    def test_searching_for_too_little_finds_nothing_rather_than_everything(self):
+        self.assertEqual(self.ok("find", {"words": "a"})["found"], [])
+
     def test_a_backup_carries_the_database_and_a_readable_copy(self):
         """Ahora que se puede borrar, poder sacar una copia deja de ser un lujo."""
         self.ok("remind", {"id": 1, "text": "llamar a Hidrotec", "due": "2027-01-05"})

@@ -17,6 +17,7 @@ from .conversation import OUTCOMES, Conversation
 from .services import Assistant
 
 MIB = 1024 ** 2
+FOUND = 24      # cuántos pasajes devuelve el buscador de la pantalla
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,10 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         # El aviso de lo que vence: lo pregunta la ventana cada poco.
         # Un documento entra en dos pasos: leerlo (bytes, sin nombre) y guardarlo
         # (nombre y texto ya leído). Así el binario viaja por la puerta que ya existe.
+        # Buscar tenía que escribirse en el chat. Aquí tiene puerta propia.
+        "find": Tool((("words", str),),
+                     lambda d, _: {"found": app.memory.search(d["words"], limit=FOUND),
+                                   "limit": FOUND}),
         "read": Tool((), lambda data, _: {"text": papers.read(data)},
                      binary=True, limit=16 * MIB),
         "paper": Tool(pid + (("name", str), ("text", str)),

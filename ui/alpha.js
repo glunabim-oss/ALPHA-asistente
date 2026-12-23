@@ -105,6 +105,60 @@ function message(speaker,body,stamp,mark,looked){
   $('thread').append(el);$('welcome').hidden=true;
   $('chatlog').scrollTop=$('chatlog').scrollHeight;
 }
+// ───── Buscar en todo ─────────────────────────────────────────────────────────
+function flatten(text){
+  // Igual que en el servidor: sin tildes y en minúsculas, para marcar lo encontrado
+  // donde de verdad está. «vex 03» tiene que iluminar «VEX-03».
+  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+}
+function highlighted(text,words){
+  // Se arma con nodos, nunca con HTML: lo encontrado es texto tuyo, no marcas.
+  const out=document.createDocumentFragment();
+  const flat=flatten(text), wanted=flatten(words).split(/\s+/).filter(w=>w.length>1);
+  const spots=[];
+  for(const word of wanted){
+    let from=0,at;
+    while((at=flat.indexOf(word,from))>=0){spots.push([at,at+word.length]);from=at+1}
+  }
+  spots.sort((a,b)=>a[0]-b[0]);
+  let at=0;
+  for(const [from,to] of spots){
+    if(from<at)continue;                       // solapes: el primero manda
+    out.append(document.createTextNode(text.slice(at,from)));
+    const hit=document.createElement('mark');
+    hit.textContent=text.slice(from,to);
+    out.append(hit);at=to;
+  }
+  out.append(document.createTextNode(text.slice(at)));
+  return out;
+}
+function findView(found,words,limit){
+  $('findList').replaceChildren(...found.map(hit=>{
+    const li=document.createElement('li');
+    li.className='hit';
+    const from=document.createElement('small');
+    from.textContent=hit.project+'   ·   '+hit.where+(hit.stamp?'   ·   '+hit.stamp:'');
+    const what=document.createElement('p');
+    what.append(highlighted(hit.text,words));
+    li.append(from,what);
+    // Un pasaje de otro proyecto no sirve de nada si no puedes ir a él.
+    if(hit.project!==current.name){
+      const go=document.createElement('button');
+      go.textContent='Ir a '+hit.project;
+      go.onclick=()=>{
+        const to=[...$('projects').options].find(o=>o.textContent===hit.project);
+        if(to){$('projects').value=to.value;$('projects').onchange()}
+      };
+      li.append(go);
+    }
+    return li;
+  }));
+  $('findInfo').textContent=found.length
+    ?(found.length===1?'Un pasaje.':found.length+' pasajes.')
+      +(found.length>=limit?' Hay más: afina la búsqueda.':'')
+    :'Nada que contenga eso.';
+}
+
 // ───── Documentos del proyecto ────────────────────────────────────────────────
 const PAPER_MAX=16*1024*1024;
 function size(n){
@@ -893,6 +947,16 @@ $('make').onclick=()=>{
   task('Redactando el acta con Qwen…',async()=>{
     const out=await api('minutes',{model:$('model').value,source:$('source').value});
     $('minutes').value=out.text;edit();await flush();return 'Borrador guardado. Comprueba el texto con el audio.';
+  });
+};
+$('findForm').onsubmit=e=>{
+  e.preventDefault();
+  const words=$('findWords').value.trim();
+  if(words.length<3){notice('Escribe al menos tres letras.',true);return}
+  task('Buscando en lo guardado…',async()=>{
+    const out=await api('find',{words});
+    findView(out.found,words,out.limit);
+    return null;
   });
 };
 $('paperFile').onchange=async e=>{
