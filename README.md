@@ -6,6 +6,7 @@ Asistente local para Windows de GELA Engineering Lab. La versión de prueba 0.1.
 
 1. Clona el repositorio privado o extrae el paquete de Windows en una carpeta local.
 2. Ejecuta `INICIAR_ALPHA.cmd`. La versión recomendada de Python es 3.12 de 64 bits.
+   Después, `CREAR_ACCESO_DIRECTO.cmd` deja ALPHA en el menú inicio y lo abre sin consola.
 3. Abre **Equipo**. Comprueba el hardware y la disponibilidad de Ollama. Para una primera consulta sin modelo, escribe `/ducto 1395 300 300`.
 4. Para dictar y transcribir, instala las dependencias opcionales con `ACTIVAR_AUDIO.cmd`.
 

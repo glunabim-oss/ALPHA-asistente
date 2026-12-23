@@ -13,3 +13,5 @@
 /.gitignore export-ignore
 /README.md export-ignore
 /CHANGELOG.md export-ignore
+*.ico binary
+*.ps1 text eol=crlf

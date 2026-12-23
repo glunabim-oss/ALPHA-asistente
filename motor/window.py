@@ -5,6 +5,7 @@ de escritorio es una ventana sin barra de direcciones, con su propio perfil y co
 un cierre que termine el servicio. Nada de esto envía datos fuera del equipo.
 """
 import ctypes
+from datetime import datetime
 import os
 from pathlib import Path
 import subprocess
@@ -18,6 +19,9 @@ BROWSERS = (
     ("ProgramFiles(x86)", "Google/Chrome/Application/chrome.exe"),
     ("LOCALAPPDATA", "Google/Chrome/Application/chrome.exe"),
 )
+LOG = "inicio.log"
+LOG_LIMIT = 64 * 1024
+MB_ERROR = 0x10 | 0x10000 | 0x40000
 SW_MINIMIZE = 6
 SW_RESTORE = 9
 LOCK = "alpha.lock"
@@ -112,6 +116,35 @@ def focus_existing_window(title: str = "ALPHA") -> bool:
     except OSError:
         return False
     return bool(found)
+
+
+def has_console() -> bool:
+    """Falso cuando ALPHA se abre desde el acceso directo, que usa pythonw.exe."""
+    try:
+        return bool(ctypes.windll.kernel32.GetConsoleWindow())
+    except (AttributeError, OSError):
+        return False
+
+
+def show_message(text: str, title: str = "ALPHA") -> bool:
+    """Aviso visible cuando no hay consola donde leer el problema."""
+    try:
+        ctypes.windll.user32.MessageBoxW(None, text, title, MB_ERROR)
+        return True
+    except (AttributeError, OSError):
+        return False
+
+
+def record(root: Path, line: str):
+    """Apunta el arranque en inicio.log. Nunca recibe el enlace ni su clave."""
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        path = root / LOG
+        mode = "w" if path.exists() and path.stat().st_size > LOG_LIMIT else "a"
+        with open(path, mode, encoding="utf-8") as log:
+            log.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}  {line}\n")
+    except OSError:
+        pass
 
 
 def minimize_console():

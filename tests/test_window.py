@@ -105,6 +105,28 @@ class WindowTests(unittest.TestCase):
     def test_without_windows_there_is_no_window_to_focus(self):
         self.assertFalse(window.focus_existing_window())
 
+    def test_the_startup_log_records_without_growing_without_limit(self):
+        """Sin consola, inicio.log es lo unico que queda de un arranque."""
+        window.record(self.root, "primera linea")
+        window.record(self.root, "segunda linea")
+        log = self.root / window.LOG
+        self.assertEqual(len(log.read_text(encoding="utf-8").splitlines()), 2)
+        self.assertIn("segunda linea", log.read_text(encoding="utf-8"))
+        log.write_text("x" * (window.LOG_LIMIT + 1), encoding="utf-8")
+        window.record(self.root, "despues de la poda")
+        self.assertEqual(log.read_text(encoding="utf-8").count("x"), 0)
+        self.assertIn("despues de la poda", log.read_text(encoding="utf-8"))
+
+    def test_a_folder_that_cannot_be_written_does_not_stop_alpha(self):
+        obstacle = self.root / "obstaculo"
+        obstacle.write_text("no soy una carpeta", encoding="utf-8")
+        window.record(obstacle / "datos", "se pierde en silencio")
+        self.assertTrue(obstacle.is_file())
+
+    def test_without_windows_there_is_no_console_nor_message_box(self):
+        self.assertFalse(window.has_console())
+        self.assertFalse(window.show_message("aviso de prueba"))
+
     def test_closing_the_window_respects_the_work_in_progress(self):
         harness, job = self.working_harness()
         server = SimpleNamespace(closed=False)
