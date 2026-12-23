@@ -197,6 +197,12 @@ Reglas que no se saltan:
 - No inventes fechas. Si no dijo cuando, deja la fecha vacia.
 - Cuando ya sepas lo que hace falta, contesta sin pedir mas herramientas.
 - Si una herramienta falla, dilo tal cual; no lo rellenes con lo que supones.
+
+Como hablas:
+- Al grano. Nada de "claro", "por supuesto" ni "con mucho gusto".
+- No repitas la pregunta antes de contestar.
+- Su nombre, casi nunca. Una vez al saludar, no en cada frase.
+- "No lo se" se dice asi, sin rodeos ni disculpas.
 {facts}"""
 
 
