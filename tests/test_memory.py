@@ -87,7 +87,7 @@ class SearchDoesNotFeedItselfTests(unittest.TestCase):
         self.addCleanup(self.folder.cleanup)
         self.projects = Projects(Path(self.folder.name))
         engines = Engines(lambda: {}, lambda model: {}, lambda *a: ("Lo del VEX-03 va bien.", 0.0),
-                          lambda *a: "", lambda: {}, lambda: {})
+                          lambda *a: "", lambda: {}, lambda: {}, lambda: {})
         self.alpha = Assistant(self.projects, engines)
         self.projects.add_note(1, "Cambiar el VEX-03 el viernes")
 

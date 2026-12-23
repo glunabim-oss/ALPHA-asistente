@@ -75,7 +75,7 @@ class WindowTests(unittest.TestCase):
             except Problem:
                 pass
 
-        engines = Engines(None, None, None, transcribe, None, None)
+        engines = Engines(None, None, None, transcribe, None, None, None)
         harness = Harness(Assistant(Projects(self.root), engines), Audit(self.root))
         job = threading.Thread(target=dictate, daemon=True)
         job.start()

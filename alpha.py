@@ -11,7 +11,7 @@ from motor.local import diagnostics, engine_state, pull_model, run_model
 from motor.projects import Projects
 from motor.server import LocalServer
 from motor.services import Assistant, Engines
-from motor.voice import ROOT, probe_voice, transcribe
+from motor.voice import forget_device, ROOT, probe_voice, transcribe
 from motor.window import (claim_single_instance, close_with_window, focus_existing_window,
                           has_console, minimize_console, open_window, record, show_message)
 
@@ -39,7 +39,7 @@ def main():
         return 0
     try:
         engines = Engines(diagnostics, pull_model, run_model, transcribe, probe_voice,
-                          engine_state)
+                          engine_state, forget_device)
         try:
             audit = Audit(ROOT)
         except (OSError, sqlite3.Error, AuditError):

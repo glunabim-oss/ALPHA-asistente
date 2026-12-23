@@ -199,3 +199,52 @@ class CudaPathTests(unittest.TestCase):
                  mock.patch("site.getsitepackages", return_value=[folder]), \
                  mock.patch("site.getusersitepackages", return_value=folder):
                 self.assertEqual(len(audio.open_cuda_libraries()), 1)
+
+
+class FallbackReasonTests(unittest.TestCase):
+    """Un repliegue silencioso deja ALPHA funcionando y a nadie sabiendo qué
+    le faltó a la gráfica. El motivo se guarda y se enseña."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        home = Path(self.folder.name) / "whisper-small"
+        home.mkdir(parents=True)
+        for name, path in (("DEVICE", home / "motor"), ("WHY", home / "motor-motivo")):
+            patch_ = mock.patch.object(voice, name, path)
+            self.addCleanup(patch_.stop)
+            patch_.start()
+        ready = mock.patch.object(voice, "audio_ready", return_value=True)
+        self.addCleanup(ready.stop)
+        ready.start()
+
+    def test_the_reason_survives_the_fallback(self):
+        bad = SimpleNamespace(returncode=1, stdout=b"", stderr=(
+            b"ALPHA_STEP IMPORT\nALPHA_CUDA_DIRS 0\nALPHA_STEP MODEL RuntimeError\n"
+            b"RuntimeError: Library cudnn_ops64_9.dll is not found\n"))
+        ok = SimpleNamespace(returncode=0, stdout=b"hola", stderr=b"")
+        with mock.patch.object(voice, "_attempt", side_effect=[bad, ok]):
+            self.assertEqual(voice._run(b"x", "--dictar"), "hola")
+        why = voice.fallback_reason()
+        self.assertIn("cudnn_ops64_9.dll", why)
+        self.assertIn("VOICE_MODEL", why)
+        # Cuántas carpetas de CUDA se encontraron separa «no están» de «no sirven».
+        self.assertIn("carpetas de CUDA encontradas: 0", why)
+
+    def test_trying_again_forgets_both_the_choice_and_the_reason(self):
+        voice.remember_device("cpu")
+        voice.WHY.write_text("lo que fuera", encoding="utf-8")
+        voice.forget_device()
+        self.assertIsNone(voice.chosen_device())
+        self.assertIsNone(voice.fallback_reason())
+
+    def test_forgetting_what_was_never_decided_is_not_an_error(self):
+        self.assertEqual(voice.forget_device(), {"ready": True})
+
+    def test_the_probe_carries_the_reason(self):
+        voice.WHY.write_text("[VOICE_MODEL] algo (carpetas de CUDA encontradas: 3)", encoding="utf-8")
+        with mock.patch.object(voice, "_attempt",
+                               return_value=SimpleNamespace(returncode=0, stdout=b"ALPHA_PROBE_OK cpu", stderr=b"")):
+            out = voice.probe_voice()
+        self.assertEqual(out["device"], "cpu")
+        self.assertIn("VOICE_MODEL", out["why"])

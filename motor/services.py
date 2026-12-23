@@ -34,6 +34,7 @@ class Engines:
     transcribe: Callable[..., str]
     probe_voice: Callable[[], dict]
     engine_state: Callable[[], dict]
+    retry_gpu: Callable[[], dict]
 
 
 class Assistant:

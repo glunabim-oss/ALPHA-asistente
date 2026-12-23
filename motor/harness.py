@@ -119,6 +119,8 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "diagnostic": Tool((), lambda d, _: engines.diagnose()),
         # Donde corre el modelo y en que se fue el tiempo de la ultima respuesta.
         "engine": Tool((), lambda d, _: engines.engine_state()),
+        # Olvidar lo decidido sobre la grafica, para volver a probarla.
+        "retry_gpu": Tool((), lambda d, _: engines.retry_gpu()),
         "probe": Tool((), lambda d, _: engines.probe_voice(), heavy=True),
         "audit": Tool((), lambda d, run: audit.report(exclude=run), heavy=True),
         "chat": Tool(pid + model + (("question", str),), lambda d, _: app.chat(d), heavy=True),

@@ -31,6 +31,30 @@ DEVICE = ROOT / "whisper-small" / "motor"
 NOT_THE_ENGINE = (2,)
 
 
+# Por que se replegó. Sin esto el repliegue es silencioso: ALPHA funciona,
+# pero nadie puede saber que le falto a la grafica.
+WHY = ROOT / "whisper-small" / "motor-motivo"
+
+
+def fallback_reason():
+    try:
+        return WHY.read_text(encoding="utf-8").strip()[:300] or None
+    except OSError:
+        return None
+
+
+def explain(result):
+    """La ultima etapa del proceso y lo que dijo, para un humano."""
+    problem = worker_failure(result)
+    tail = [line for line in result.stderr.decode("utf-8", "replace").splitlines()
+            if line.strip() and not line.startswith(("ALPHA_STEP", "ALPHA_CUDA_DIRS"))]
+    dirs = [line for line in result.stderr.decode("utf-8", "replace").splitlines()
+            if line.startswith("ALPHA_CUDA_DIRS")]
+    found = dirs[-1].split()[-1] if dirs else "?"
+    return f"[{problem.code}] {tail[-1].strip() if tail else problem.args[0]} " \
+           f"(carpetas de CUDA encontradas: {found})"
+
+
 def chosen_device():
     try:
         said = DEVICE.read_text(encoding="utf-8").strip()
@@ -44,6 +68,16 @@ def remember_device(name):
         DEVICE.write_text(name, encoding="utf-8")
     except OSError:
         pass  # Sin memoria del motor se vuelve a probar: lento, no roto.
+
+
+def forget_device():
+    """Volver a probar la grafica, por ejemplo tras instalar las bibliotecas."""
+    for path in (DEVICE, WHY):
+        try:
+            path.unlink()
+        except OSError:
+            pass
+    return {"ready": True}
 
 
 def audio_ready():
@@ -78,7 +112,8 @@ def probe_voice() -> dict:
     said = _run(b"", "--probar")
     if not said.startswith("ALPHA_PROBE_OK"):
         raise Problem("El motor no confirmó la comprobación.", "VOICE_OUTPUT", 502)
-    return {"ready": True, "device": said.split()[-1] if " " in said else "cpu"}
+    return {"ready": True, "device": said.split()[-1] if " " in said else "cpu",
+            "why": fallback_reason()}
 
 
 def _attempt(data: bytes, mode: str, device: str):
@@ -105,6 +140,10 @@ def _run(data: bytes, mode: str) -> str:
     result = _attempt(data, mode, known or "cuda")
     if result.returncode and not known and result.returncode not in NOT_THE_ENGINE:
         remember_device("cpu")
+        try:
+            WHY.write_text(explain(result), encoding="utf-8")
+        except OSError:
+            pass
         result = _attempt(data, mode, "cpu")
     elif not result.returncode and not known:
         remember_device("cuda")

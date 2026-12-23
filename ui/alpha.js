@@ -554,6 +554,19 @@ $('saveOwner').onclick=()=>task('Guardando…',async()=>{
   $('ownerState').textContent=out.owner.name?'ALPHA ya sabe quién eres.':'Guardado. ALPHA no sabe tu nombre.';
   return 'Guardado en este PC';
 });
+// Un repliegue silencioso deja ALPHA funcionando y a nadie sabiendo por qué.
+function whyView(out){
+  const fell=out&&out.device!=='cuda'&&out.why;
+  $('gpuWhy').textContent=fell
+    ?'Probó la gráfica y no pudo: '+out.why
+    :(out&&out.device==='cuda'?'':'');
+  $('retryGpu').hidden=!fell;
+}
+$('retryGpu').onclick=()=>task('Olvidando lo decidido…',async()=>{
+  await api('retry_gpu',{});
+  $('gpuWhy').textContent='';$('retryGpu').hidden=true;
+  return 'Listo. Pulsa Probar Whisper y volverá a intentar la gráfica.';
+});
 $('probeVoice').onclick=()=>task('Comprobando Whisper con una señal sintética…',async()=>{
   $('probeResult').textContent='Cargando el modelo local…';
   try{
@@ -563,6 +576,7 @@ $('probeVoice').onclick=()=>task('Comprobando Whisper con una señal sintética�
     $('probeResult').textContent='Whisper completó la prueba '
       +(out&&out.device==='cuda'?'en la gráfica':'en la CPU')
       +'. Falta comprobar el micrófono con Dictar.';
+    whyView(out);
     return 'Motor de voz comprobado. Ya puedes probar el dictado.';
   }catch(e){
     $('probeResult').textContent=e.message;
