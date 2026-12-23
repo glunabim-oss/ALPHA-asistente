@@ -12,6 +12,8 @@
 - La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
   reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
   misma voz que la conversación.
+- COMPROBAR_TODO.cmd: prueba de una pasada las doce cosas que solo se pueden
+  probar en Windows, sigue aunque alguna falle, y deja un informe.
 - La captura de pantalla no había funcionado nunca: el guion de PowerShell
   recibía la ruta de una forma que PowerShell no admite.
 - Un solo archivo para mandar cuando algo falla, con la bitácora dentro.
