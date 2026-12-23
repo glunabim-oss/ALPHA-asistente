@@ -559,6 +559,20 @@ def start_speaking():
     return False
 
 
+def warm_voice():
+    """Arranca la voz al abrir ALPHA, sin que nadie espere.
+
+    Cargar el modelo son decenas de segundos y hasta ahora se pagaban en la
+    PRIMERA frase. Esa frase caia en la voz de Windows, y como la ventana se
+    rendia tras un fallo, se quedaba con ella hasta recargar: de ahi el F5.
+    """
+    if not speak_ready():
+        return False
+    thread = threading.Thread(target=start_speaking, daemon=True)
+    thread.start()
+    return True
+
+
 def _drain(process):
     """Vaciar stderr sin parar, para que el motor nunca se bloquee escribiendo.
 

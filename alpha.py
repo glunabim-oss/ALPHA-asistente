@@ -17,7 +17,7 @@ from motor.server import LocalServer
 from motor.services import Assistant, Engines
 from motor.voice import (Ear, forget_device, ROOT, probe_voice,
                          retire_hearing, speak_state,
-                         say as speak_aloud, stop_speaking, transcribe)
+                         say as speak_aloud, stop_speaking, transcribe, warm_voice)
 from motor.hotkey import (DEFAULT as HOTKEY, listen,
                           said as hotkey_said, state as hotkey_state, summon as called,
                           stop as stop_hotkey)
@@ -87,6 +87,9 @@ def main():
         harness = Harness(assistant, audit)
         # La tecla se pone al abrir, con lo que decidiste guardado. Si no se
         # puede poner, ALPHA funciona igual: solo que hay que buscar la ventana.
+        # La voz se calienta al abrir: si no, la primera frase paga la carga
+        # del modelo y sale por la voz de Windows.
+        warm_voice()
         if projects.setting("hotkey_on") != "no":
             if listen(summon, projects.setting("hotkey") or HOTKEY):
                 say("Llamala con " + hotkey_said(projects.setting("hotkey") or HOTKEY) + ".")

@@ -1390,15 +1390,20 @@ function startRinging(every=RING_EVERY){
 // cuenta una vez.
 let naturalTold=false;
 async function whyBrowserVoice(){
-  if(naturalTold)return;
-  naturalTold=true;
-  try{
-    const out=await api('voice_state',{});
-    if(!out.installed)
+  let out;
+  try{out=await api('voice_state',{});}catch(e){return;}
+  if(!out.installed){
+    natural=false;                       // Sin ella, Helena es lo que hay.
+    if(!naturalTold){
+      naturalTold=true;
       notice('Hablo con la voz de Windows: la natural no está instalada. '
             +'Ejecuta ACTIVAR_VOZ_NATURAL.cmd.',true);
-    else if(out.why)notice('Hablo con la voz de Windows: '+out.why,true);
-  }catch(e){}
+    }
+    return;
+  }
+  natural=null;                          // Instalada: la siguiente se reintenta.
+  notice('Esa frase no ha salido con la voz de ALPHA'
+        +(out.why?': '+out.why:'.')+' La siguiente lo intenta otra vez.',true);
 }
 async function alphaVoice(text){
   if(natural===false)return null;
@@ -1435,6 +1440,14 @@ async function speak(text){
   const blob=await alphaVoice(text);
   if(blob&&!cutting)return playBlob(blob);
   if(cutting)return 'corte';
+  // Con la voz natural puesta, la de Windows no habla. Antes entraba en
+  // silencio ante cualquier tropiezo —el motor cargando, una frase lenta— y
+  // quedaba de patrona hasta recargar la ventana. Prefiero que un fallo se
+  // oiga como lo que es: el texto está en pantalla, y el motivo en el aviso.
+  if(natural===null||natural===true){
+    await whyBrowserVoice();
+    return 'fallo';
+  }
   return browserVoice(text);
 }
 function browserVoice(text){

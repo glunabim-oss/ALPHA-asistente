@@ -12,6 +12,8 @@
 - La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
   reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
   misma voz que la conversación.
+- La voz se carga al abrir ALPHA, no en la primera frase. Y con la natural
+  instalada, la de Windows ya no habla: era lo que obligaba a pulsar F5.
 - «Descargar diagnóstico» trae ahora el motivo de cada fallo, no solo la ficha
   del equipo. Es el archivo que hay que mandar cuando algo no funciona.
 - Elegir un oído que no estaba descargado dejaba a ALPHA sin dictado. Ahora

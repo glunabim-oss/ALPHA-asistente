@@ -232,3 +232,29 @@ En **Equipo**:
 2. **Quién ocupa la gráfica.** La voz pide unos 3,5 GB. Si están ocupados,
    pulsa **Soltar la gráfica** y prueba otra vez.
 3. Y mira lo que diga el aviso al hablar: ahora lleva el motivo.
+
+
+## Por qué había que pulsar F5 en cada arranque
+
+Dos cosas, y las dos mías.
+
+### El modelo se cargaba en la primera frase
+
+Cargar el motor de voz son decenas de segundos. Eso se pagaba en la **primera
+frase**, que por tanto salía por la voz de Windows. Y como la ventana se rendía
+tras un fallo, se quedaba con Helena hasta recargar.
+
+Ahora la voz **se calienta al abrir ALPHA**, en segundo plano. El arranque no
+espera: si tarda, lo que tarda es la voz, no la ventana.
+
+### La voz de Windows entraba de tapadillo
+
+Entraba ante cualquier tropiezo —el motor cargando, una frase lenta— y lo hacía
+en silencio. Con la natural instalada **ya no habla**: si una frase no sale, se
+dice en el aviso y la siguiente se vuelve a intentar.
+
+El texto está en pantalla de todos modos, así que perder una frase hablada no
+pierde nada. Lo que sí perdía era quince minutos de conversación sonando a
+robot sin que nadie dijera por qué.
+
+Sin la voz natural instalada, Helena sigue hablando: ahí sí es lo único que hay.

@@ -90,8 +90,27 @@ test('Instalada pero con una frase fallida, la siguiente se reintenta',async()=>
   await alpha.speak('Una.');
   await alpha.speak('Dos.');
   assert.equal(veces,2,'estando instalada, la siguiente frase se vuelve a pedir');
-  assert.deepEqual(alpha.spokenText,['Una.'],'la segunda sonó con la voz natural');
-  assert.equal(alpha.played.length,1);
+  assert.deepEqual(alpha.spokenText,[],'con la natural puesta, Windows no habla');
+  assert.equal(alpha.played.length,1,'la segunda sonó con la voz de ALPHA');
+});
+
+test('Con la natural puesta, la de Windows no entra de tapadillo',async()=>{
+  // Entraba ante cualquier tropiezo y se quedaba de patrona hasta recargar la
+  // ventana: de ahí el F5 de cada arranque.
+  const alpha=load(async(ruta)=>ruta==='voice_state'
+    ?{installed:true,why:'cargando'}:{natural:false,why:'cargando'},
+    {voice:{lang:'es-ES'}});
+  assert.equal(await alpha.speak('Una.'),'fallo');
+  assert.deepEqual(alpha.spokenText,[],'habló Windows teniendo la natural');
+  assert.match(alpha.notices[0],/no ha salido/);
+});
+
+test('Sin la natural, Windows sigue hablando: ALPHA no se queda muda',async()=>{
+  const alpha=load(async(ruta)=>ruta==='voice_state'
+    ?{installed:false,why:''}:{natural:false,why:'no instalada'},
+    {voice:{lang:'es-ES'}});
+  assert.equal(await alpha.speak('Una.'),'fin');
+  assert.deepEqual(alpha.spokenText,['Una.']);
 });
 
 test('El repliegue dice por qué, una sola vez',async()=>{

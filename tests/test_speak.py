@@ -8,6 +8,8 @@ ventana usa la del navegador. Mudo nunca.
 import json
 import subprocess
 import io
+import time
+import threading
 import unittest
 from unittest import mock
 
@@ -300,3 +302,40 @@ class PhraseClockTests(unittest.TestCase):
         # Declararlo y no usarlo fue el fallo. Que siga siendo usable.
         self.assertGreater(self.voice.PHRASE, 0)
         self.assertLess(self.voice.PHRASE, 300)
+
+
+class WarmTests(unittest.TestCase):
+    """La voz se calienta al abrir ALPHA.
+
+    Cargar el modelo son decenas de segundos y se pagaban en la PRIMERA frase.
+    Esa frase salía por la voz de Windows, y como la ventana se rendía tras un
+    fallo, se quedaba con ella hasta recargar: de ahí el F5 de cada arranque.
+    """
+
+    def test_it_does_not_make_anyone_wait(self):
+        from motor import voice
+        lento = threading.Event()
+        with mock.patch.object(voice, "speak_ready", lambda: True):
+            with mock.patch.object(voice, "start_speaking", lento.wait):
+                began = time.monotonic()
+                self.assertTrue(voice.warm_voice())
+                self.assertLess(time.monotonic() - began, 0.5,
+                                "calentar la voz bloqueó el arranque de ALPHA")
+        lento.set()
+
+    def test_without_the_voice_installed_it_does_nothing(self):
+        from motor import voice
+        arrancado = []
+        with mock.patch.object(voice, "speak_ready", lambda: False):
+            with mock.patch.object(voice, "start_speaking",
+                                   lambda: arrancado.append(True)):
+                self.assertFalse(voice.warm_voice())
+        self.assertEqual(arrancado, [], "arrancó un motor que no está")
+
+    def test_it_really_starts_the_engine(self):
+        from motor import voice
+        arrancado = threading.Event()
+        with mock.patch.object(voice, "speak_ready", lambda: True):
+            with mock.patch.object(voice, "start_speaking", arrancado.set):
+                voice.warm_voice()
+        self.assertTrue(arrancado.wait(2), "no llegó a arrancar la voz")
