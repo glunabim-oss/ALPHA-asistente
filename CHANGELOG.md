@@ -12,6 +12,10 @@
 - La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
   reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
   misma voz que la conversación.
+- El bucle ya puede mandar en el equipo y mirar la pantalla, así que
+  escribiendo se hace lo mismo que hablando, y se encadena: «mira la pantalla y
+  apunta el error» son dos pasos que nadie pidió uno a uno. Bloquear la sesión
+  sigue sin dársele al modelo.
 - Ver la pantalla: «mira la pantalla y dime qué error pone». La captura y un
   segundo modelo local, encadenados. La imagen no sale del PC. Necesita
   `qwen2.5vl:7b`, que se descarga en Equipo. Ver `docs/VER.md`.
@@ -32,6 +36,9 @@
   procesador al máximo.
 - Sin voz natural y sin voz en español en Windows, ALPHA se quedaba muda sin
   decir por qué. Ahora lo dice y nombra el instalador.
+- Un paso del bucle que fallaba solo se le contaba al modelo, que podía
+  contestar «Hecho» cuando no se hizo. Ahora el fallo va delante de lo que
+  conteste.
 - `_open` devolvía `"action"` donde el resto devuelve `"acted"`: abrir algo se
   anotaba como `DONE` en la bitácora y la ventana no sabía nombrarlo.
 - Cada medición dejaba una conexión de SQLite abierta: `with` sobre una conexión

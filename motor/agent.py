@@ -24,7 +24,9 @@ from dataclasses import dataclass
 from typing import Callable
 
 from .contracts import Problem
+from .control import STEP, press, screenshot
 from .outside import spoken_weather, weather, wiki
+from .vision import see, shots_folder
 
 STEPS = 6          # Cuantas herramientas como mucho en una peticion.
 ALONE = ("mirar", "abrir", "escribir")   # Los niveles que no preguntan.
@@ -44,6 +46,20 @@ class Skill:
 # Las dos herramientas que salen del PC. Con el interruptor apagado no se le
 # ofrecen al modelo siquiera: no puede pedir lo que no esta en su catalogo.
 OUTSIDE_SKILLS = ("tiempo", "wikipedia")
+
+# Lo que el modelo puede mandar al equipo. Es una lista cerrada, en palabras que
+# el modelo entienda, y cada una apunta a una tecla de verdad.
+#
+# Bloquear la sesion NO esta aqui, a proposito: eso interrumpe lo que estes
+# haciendo, y lo decide una frase tuya, no un modelo.
+ORDERS = {"volumen_arriba": "volume_up", "volumen_abajo": "volume_down",
+          "silenciar": "volume_mute", "pausar_o_seguir": "play_pause",
+          "siguiente": "next_track", "anterior": "previous_track",
+          "parar": "stop_media"}
+ORDERS_SAID = {"volumen_arriba": "Subo el volumen.", "volumen_abajo": "Bajo el volumen.",
+               "silenciar": "Silencio.", "pausar_o_seguir": "Listo.",
+               "siguiente": "Siguiente.", "anterior": "La anterior.",
+               "parar": "Parado."}
 
 
 def catalogue(projects, memory, launch):
@@ -81,6 +97,22 @@ def catalogue(projects, memory, launch):
                      "lo unico que sale de este PC es el termino.",
             {"termino": {"type": "string"}}, ("termino",),
             lambda m, pid, a: wiki(a["termino"])),
+        "mandar": Skill(
+            "abrir", "Mandar en el equipo: volumen y multimedia. Es pulsar la "
+                     "tecla que pulsaria el usuario.",
+            {"que": {"type": "string", "enum": list(ORDERS)}}, ("que",),
+            lambda m, pid, a: press(ORDERS[a["que"]],
+                                    STEP if a["que"].startswith("volumen_") else 1),
+            lambda a, saw: ORDERS_SAID[a["que"]]),
+        "ver_pantalla": Skill(
+            "mirar", "Mirar la pantalla del usuario y decir que hay. La captura "
+                     "no sale de este PC.",
+            {"pregunta": {"type": "string",
+                          "description": "Que mirar. Vacio para describirla."}},
+            (),
+            lambda m, pid, a: see(screenshot(shots_folder(projects, pid))["shot"],
+                                  a.get("pregunta", "")),
+            lambda a, saw: saw["seen"]),
         "abrir": Skill(
             "abrir", "Abre algo que YA esta en este PC: un programa instalado, la "
             "carpeta de un proyecto, o una pagina web. No ejecuta ordenes.",
@@ -172,11 +204,12 @@ def think(ask, model, skills, projects, memory, pid, heard, facts="", owner="usu
     tools = declare(skills)
     talk = [{"role": "system", "content": RULES.format(owner=owner, facts=facts)},
             {"role": "user", "content": heard}]
-    did, asks = [], []
+    did, asks, failed = [], [], []
     for step in range(steps):
         text, wanted, _ = ask(model, talk, tools)
         if not wanted:
-            return {"answer": text, "did": did, "asks": asks, "steps": step + 1}
+            return {"answer": text, "did": did, "asks": asks,
+                    "steps": step + 1, "failed": failed}
         talk.append({"role": "assistant", "content": text,
                      "tool_calls": [{"function": {"name": n, "arguments": a}}
                                     for n, a in wanted]})
@@ -197,7 +230,11 @@ def think(ask, model, skills, projects, memory, pid, heard, facts="", owner="usu
             try:
                 saw = skill.run(None, pid, check(skill, args))
             except Problem as exc:
+                # El fallo se le cuenta al modelo Y se guarda para el usuario.
+                # Solo contarselo al modelo deja que conteste "hecho" cuando no
+                # se hizo: con un 8B eso pasa, y es peor que el propio fallo.
                 talk.append({"role": "tool", "name": name, "content": str(exc)})
+                failed.append(str(exc))
                 _note(watch, name, skill.tier, exc.code)
                 continue
             did.append({"tool": name, "tier": skill.tier,
@@ -206,7 +243,7 @@ def think(ask, model, skills, projects, memory, pid, heard, facts="", owner="usu
             _note(watch, name, skill.tier, "OK")
     # Se acabaron los pasos: se contesta con lo que haya, no se sigue en bucle.
     return {"answer": text or "Me he enredado. Preguntamelo de otra forma.",
-            "did": did, "asks": asks, "steps": steps}
+            "did": did, "asks": asks, "steps": steps, "failed": failed}
 
 
 def _note(watch, name, tier, outcome):

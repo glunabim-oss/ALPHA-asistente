@@ -204,6 +204,11 @@ class Assistant:
                         watch=lambda name, tier, code: steps.append(
                             {"tool": name, "tier": tier, "code": code}))
             ans = out["answer"]
+            # Un paso que falló se dice, aunque el modelo conteste que todo fue
+            # bien. Lo que el modelo cree que pasó no manda sobre lo que pasó.
+            if out["failed"]:
+                ans = ("No he podido: " + " ".join(out["failed"])
+                       + ("\n\n" + ans if ans.strip() else ""))
             # Lo que hizo se dice, no se da por sabido: una acción silenciosa es
             # una acción que no puedes comprobar.
             done = [row["said"] for row in out["did"] if row["said"]]

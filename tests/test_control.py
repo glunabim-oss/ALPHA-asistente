@@ -211,9 +211,15 @@ class SeeTests(unittest.TestCase):
         shot = root / "pantalla.png"
         shot.write_bytes(b"\x89PNG finge que esto es una captura")
         module.screenshot = lambda folder: {"shot": str(shot)}
-        module.look_at = lambda image, question: (
-            self.asked.append((image, question)), ("Veo Revit abierto.", 1.2))[1]
         self.addCleanup(setattr, module, "screenshot", control.screenshot)
+        # La costura está en vision: capturar y mirar lo comparten la orden
+        # hablada y el bucle, así que la regla vive en un solo sitio.
+        from motor import vision
+        self.vision = vision
+        old_look = vision.look_at
+        vision.look_at = lambda image, question: (
+            self.asked.append((image, question)), ("Veo Revit abierto.", 1.2))[1]
+        self.addCleanup(setattr, vision, "look_at", old_look)
 
     def test_it_answers_with_what_the_model_saw(self):
         out = self.actions.run(1, "qué hay en mi pantalla")
@@ -240,7 +246,7 @@ class SeeTests(unittest.TestCase):
         self.assertIn("sin inventar", self.asked[0][1])
 
     def test_the_screenshot_stays_when_the_model_fails(self):
-        self.module.look_at = lambda image, question: (_ for _ in ()).throw(
+        self.vision.look_at = lambda image, question: (_ for _ in ()).throw(
             Problem("No está el modelo.", "EYES_MISSING", 409))
         out = self.actions.run(1, "qué hay en mi pantalla")
         self.assertIn("modelo", out["answer"])

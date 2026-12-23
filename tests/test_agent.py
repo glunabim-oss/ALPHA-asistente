@@ -301,3 +301,133 @@ class ConfirmTests(unittest.TestCase):
             self.alpha.confirm({"id": 1, "tool": "quitar_pendiente",
                                 "args": '{"cual": %d}' % which})
         self.assertEqual(len(self.projects.pending(other)["pending"]), 1)
+
+
+class ReachTests(unittest.TestCase):
+    """Lo que el bucle puede y no puede mandar al equipo.
+
+    Escribiendo y hablando tiene que hacer lo mismo: «sube el volumen» no puede
+    funcionar solo dictado. Pero bloquear la sesión NO se le da al modelo.
+    """
+
+    def setUp(self):
+        import shutil
+        import tempfile
+        from pathlib import Path
+
+        from motor.agent import catalogue
+        from motor.memory import Memory
+        from motor.projects import Projects
+
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        projects = Projects(root)
+        self.skills = catalogue(projects, Memory(projects),
+                                {"resolve": lambda *a: None, "open": lambda *a: None})
+
+    def test_the_model_can_command_the_equipment(self):
+        self.assertIn("mandar", self.skills)
+        self.assertEqual(self.skills["mandar"].tier, "abrir")
+
+    def test_the_model_can_look_at_the_screen(self):
+        self.assertIn("ver_pantalla", self.skills)
+        self.assertEqual(self.skills["ver_pantalla"].tier, "mirar")
+
+    def test_the_model_cannot_lock_the_session(self):
+        # Bloquear interrumpe lo que estés haciendo. Lo decide una frase tuya,
+        # no un modelo que ha entendido algo a medias.
+        for name in self.skills:
+            self.assertNotIn("bloque", name)
+        orders = self.skills["mandar"].takes["que"]["enum"]
+        for order in orders:
+            self.assertNotIn("bloque", order)
+        self.assertNotIn("apagar", orders)
+
+    def test_what_it_can_command_is_a_closed_list(self):
+        from motor.agent import ORDERS, ORDERS_SAID
+        from motor.control import KEYS
+        self.assertEqual(sorted(ORDERS), sorted(ORDERS_SAID))
+        for key in ORDERS.values():
+            self.assertIn(key, KEYS, key + " no es una tecla de verdad")
+
+    def test_volume_moves_a_step_and_a_track_one_press(self):
+        done = []
+        import motor.agent as module
+        old = module.press
+        module.press = lambda key, times=1: done.append((key, times))
+        self.addCleanup(setattr, module, "press", old)
+        from motor.control import STEP
+        self.skills["mandar"].run(None, 1, {"que": "volumen_arriba"})
+        self.skills["mandar"].run(None, 1, {"que": "siguiente"})
+        self.assertEqual(done, [("volume_up", STEP), ("next_track", 1)])
+
+
+class FailureTests(unittest.TestCase):
+    """Que un paso fallido lo vea el usuario, no solo el modelo.
+
+    Al probarlo salió esto: una herramienta falló y el modelo contestó «Hecho.
+    Lo he mirado y ya está». Contarle el fallo solo al modelo deja que mienta
+    sin querer, y con un 8B eso pasa. Lo que el modelo cree que pasó no manda
+    sobre lo que pasó.
+    """
+
+    def setUp(self):
+        import shutil
+        import tempfile
+        from pathlib import Path
+
+        from motor.agent import Skill
+        from motor.contracts import Problem
+        from motor.memory import Memory
+        from motor.projects import Projects
+        from motor.services import Assistant, Engines
+
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        self.projects = Projects(root)
+        self.memory = Memory(self.projects)
+
+        def boom(mesa, pid, args):
+            raise Problem("Esto solo funciona en Windows.", "ONLY_WINDOWS", 501)
+
+        self.skill = Skill("abrir", "Falla siempre", {}, (), boom)
+        self.rounds = []
+
+        def tools(model, messages, tools_, tokens=700):
+            self.rounds.append(len(self.rounds))
+            if len(self.rounds) == 1:
+                return "", [("romper", {})], 0.1
+            return "Hecho. Lo he mirado y ya está.", [], 0.1
+
+        self.app = Assistant(self.projects,
+                             Engines(*([lambda *a, **k: {}] * 9), tools))
+        self.app.skills = {"romper": self.skill}
+
+    def _ask(self):
+        return self.app.chat({"id": 1, "question": "haz algo",
+                              "model": "qwen3:8b", "talk": False})
+
+    def test_the_answer_says_it_could_not(self):
+        out = self._ask()
+        self.assertIn("No he podido", out["answer"])
+        self.assertIn("Windows", out["answer"])
+
+    def test_the_model_s_claim_is_still_shown_after_it(self):
+        # No se tapa lo que dijo: se pone el fallo delante.
+        out = self._ask()
+        self.assertIn("Hecho", out["answer"])
+        self.assertLess(out["answer"].index("No he podido"),
+                        out["answer"].index("Hecho"))
+
+    def test_the_failure_is_in_the_log_with_its_code(self):
+        out = self._ask()
+        self.assertEqual([s["code"] for s in out["steps"]], ["ONLY_WINDOWS"])
+
+    def test_a_step_that_worked_is_not_reported_as_failed(self):
+        from motor.agent import Skill
+        self.app.skills = {"romper": Skill("abrir", "Va bien", {}, (),
+                                           lambda m, p, a: {"ok": True},
+                                           lambda a, saw: "Listo.")}
+        out = self._ask()
+        self.assertNotIn("No he podido", out["answer"])
+        self.assertIn("Listo.", out["answer"])

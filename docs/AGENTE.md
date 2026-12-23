@@ -21,9 +21,16 @@ cambiar desde fuera.
 | `escribir` | escribe en la libreta, y se deshace | va sola |
 | `pedir` | **no se puede deshacer** | **se para y te pregunta** |
 
-Hoy son nueve herramientas: `buscar`, `agenda`, `pendientes`, `proyectos`,
-`abrir`, `apuntar`, `recordar`, `quitar_pendiente` y `borrar_proyecto`. Las dos
-últimas son las de nivel `pedir`.
+Hoy son trece: `buscar`, `agenda`, `pendientes`, `proyectos`, `ver_pantalla` y
+`tiempo` y `wikipedia` en `mirar`; `abrir` y `mandar` en `abrir`; `apuntar` y
+`recordar` en `escribir`; y `quitar_pendiente` y `borrar_proyecto` en `pedir`.
+
+**Bloquear la sesión no se le da al modelo**, aunque ALPHA sepa hacerlo. Eso
+interrumpe lo que estés haciendo, y lo decide una frase tuya, no un modelo que
+ha entendido algo a medias. Hay una prueba que falla si aparece en el catálogo.
+
+**Las dos que salen a internet** (`tiempo`, `wikipedia`) solo están en el
+catálogo si tú has encendido el interruptor. Ver `docs/INTERNET.md`.
 
 ## Lo que un modelo de 8B no puede hacer
 
@@ -83,6 +90,22 @@ redibujar.
 resultado se iba con él: dabas a «Hazlo» y la caja desaparecía sin decir nada.
 Aprobar algo irreversible y que no pase nada visible es el peor final posible.
 Ahora lo hecho queda en pantalla.
+
+## Un paso que falla lo ves tú, no solo el modelo
+
+Al probarlo salió esto: una herramienta falló y el modelo contestó **«Hecho. Lo
+he mirado y ya está»**. Contarle el fallo solo al modelo le deja mentir sin
+querer, y con un 8B eso pasa.
+
+Ahora el fallo va **delante** de lo que el modelo diga, con sus palabras: «No he
+podido: esto solo funciona en Windows.» Y su respuesta se queda detrás, no se
+tapa. Lo que el modelo cree que pasó no manda sobre lo que pasó.
+
+## Lo que esto desbloquea
+
+«Mira la pantalla y apunta el error» son **dos pasos que nadie pidió uno a uno**:
+mirar y escribir. Comprobado en el navegador, con el apunte guardado y su texto
+sacado de la pantalla.
 
 ## Lo que falta
 
