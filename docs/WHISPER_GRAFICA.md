@@ -85,6 +85,27 @@ Tres intentos, y el fallo nunca estuvo en la gráfica:
 El equipo: i5-12400F, RTX 3060 12 GB, `ctranslate2 4.9.4` con `nvidia-cudnn-cu12 9.29` y
 `nvidia-cublas-cu12 12.9`.
 
+## El resultado, medido en MOONBIM
+
+| | antes | ahora |
+|---|---|---|
+| Transcribir lo dictado | 3,1 s | **1,4 s** |
+| Responder hablando | — | **687 ms** |
+| Responder por escrito | 97 s | **1,5 s** |
+
+Un turno hablado completo —desde que callas hasta que ALPHA empieza a hablar— queda en
+unos **2,1 s**. Eso es conversación, no espera.
+
+Los 97 s de la respuesta escrita no eran lentitud del modelo: era Ollama descargándolo de
+memoria a los dos minutos, así que cada pregunta pagaba la carga entera otra vez.
+
+## Lo que queda por ahí
+
+Cada transcripción lanza un proceso nuevo que vuelve a cargar Whisper en la tarjeta. Es
+deliberado —así la memoria se libera siempre y un fallo no se lleva nada por delante—,
+pero significa que parte de esos 1,4 s es carga, no trabajo. Cuánto, no lo sabemos: haría
+falta medir las etapas del proceso por separado, como se hizo con Ollama.
+
 ## Lo que no sé
 
 No tengo una NVIDIA donde probarlo, así que no sé si esas dos bibliotecas bastan en
