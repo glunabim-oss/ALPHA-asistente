@@ -92,6 +92,12 @@ lo que la querrías, y mejor saberlo antes de darle más vueltas.
 **11 · Encadenar.** **«Mira la pantalla y apunta el error»**, primero escrito y
 luego dicho. Tiene que mirar, apuntar lo que vea, y decírtelo: dos pasos que no
 pediste uno a uno.
+**13 · Redactar.** En **Redactar**, un correo a un proveedor de verdad sobre algo
+que ALPHA tenga apuntado. Léelo entero.
+→ Lo que quiero saber no es si la tubería funciona —eso está probado— sino si
+**Qwen escribe un correo que mandarías**. Si la prosa es mala, dímelo con el
+texto: el tono se arregla en el prompt, pero necesito ver qué sale de verdad.
+
 **12 · El oído vivo.** Dicta tres cosas seguidas y mira **Equipo · Medir**.
 → La primera frase paga la carga; de la segunda en adelante, no. Si la mediana
 de «Transcribir lo dictado» no baja de 1,4 s a algo cerca de 0,4 s, dímelo: es

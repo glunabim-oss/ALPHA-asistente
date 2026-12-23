@@ -69,6 +69,13 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "save": Tool(pid + (("revision", int), ("source", str), ("minutes", str), ("notes", str)),
                      lambda d, _: projects.save(d)),
         "word": Tool(pid + (("which", int),), lambda d, _: app.export(d["id"], d["which"])),
+        "letter": Tool(pid + (("model", str), ("kind", str), ("about", str),
+                              ("to", str)),
+                       lambda d, _: app.write_letter(d), heavy=True),
+        "last_letter": Tool((), lambda d, _: app.last_letter()),
+        "keep_letter": Tool((("draft", str),), lambda d, _: app.keep_letter(d["draft"])),
+        "letter_word": Tool(pid + (("kind", str), ("draft", str)),
+                            lambda d, _: app.letter_word(d)),
         # Guardar la reunión abierta y volver a abrir una guardada: antes empezar otra
         # borraba la anterior, y lo que no se hubiera descargado se perdía.
         "keep": Tool(pid + (("title", str), ("which", int)),

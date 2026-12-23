@@ -17,6 +17,7 @@
   <nav>
     <button data-page="chat" class="on"><i>◉</i>Asistente</button>
     <button data-page="meeting"><i>≋</i>Reuniones</button>
+    <button data-page="write"><i>✎</i>Redactar</button>
     <button data-page="memory"><i>▤</i>Memoria</button>
   </nav>
   <div class="bottom">
@@ -74,6 +75,32 @@
       <div class="toolbar"><button id="keep" class="primary">Apuntar lo marcado</button>
         <button id="dropProposal">Descartar</button></div></div>
     <p class="muted">Revisa las cifras y los acuerdos antes de guardar. Las reuniones guardadas se quedan en Memoria y se pueden buscar.</p>
+  </section>
+  <section id="write" class="panel">
+    <h2>Redactar</h2>
+    <p class="muted">ALPHA lo escribe con lo que sabe de tus proyectos. <strong>No lo
+      manda</strong>: lo lees, lo corriges y lo mandas tú.</p>
+    <div class="card">
+      <div class="row">
+        <select id="letterKind" aria-label="Qué escribir">
+          <option value="correo">Un correo</option>
+          <option value="carta">Una carta</option>
+          <option value="nota">Una nota interna</option>
+        </select>
+        <input id="letterTo" placeholder="¿A quién? (Bovone, Hidrotec…)" maxlength="120">
+      </div>
+      <textarea id="letterAbout" rows="3" maxlength="600"
+        placeholder="¿Qué quieres decirle? Por ejemplo: pedir la fecha de entrega de los filtros F7"></textarea>
+      <div class="toolbar"><button id="writeLetter" class="primary">Redactar</button>
+        <span id="letterState" class="muted" aria-live="polite"></span></div>
+    </div>
+    <div class="card" id="letterCard" hidden>
+      <h3 id="letterTitle">Borrador</h3>
+      <textarea id="letterDraft" rows="14" aria-label="El borrador"></textarea>
+      <div class="toolbar"><button id="copyLetter">Copiar</button>
+        <button id="letterDocx">Descargar en Word</button></div>
+      <div id="letterLeaned"></div>
+    </div>
   </section>
   <section id="memory" class="panel">
     <h1>Memoria del proyecto</h1><p>ALPHA incluye los últimos 1.350 caracteres de estas notas en cada consulta al modelo local.</p>

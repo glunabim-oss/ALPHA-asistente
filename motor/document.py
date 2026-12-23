@@ -14,11 +14,11 @@ def paragraph(text, size=23, color="18314B", bold=False, space=100):
             f'<w:sz w:val="{size}"/></w:rPr><w:t xml:space="preserve">{text}</w:t></w:r></w:p>')
 
 
-def word(project, body):
+def word(project, body, title="Acta de coordinación", note="Borrador para revisión"):
     parts = [paragraph("ALPHA     /     GELA Engineering Lab", 20, "126B85", True, 360),
-             paragraph("Acta de coordinación", 40, bold=True),
+             paragraph(title, 40, bold=True),
              paragraph(project, 28, "1460A0", True, 120),
-             paragraph("Borrador para revisión     •     Generado el " + date.today().strftime("%d/%m/%Y"),
+             paragraph(note + "     •     Generado el " + date.today().strftime("%d/%m/%Y"),
                        19, "556E84", False, 320)]
     for line in body.splitlines():
         heading = line.lower().strip(" :#*") in ("acuerdos", "pendientes", "propuestas", "antecedentes") or line.startswith("TRAMO ")

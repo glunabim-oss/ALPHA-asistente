@@ -12,6 +12,10 @@
 - La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
   reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
   misma voz que la conversación.
+- Redactar: correos, cartas y notas internas con lo que ALPHA sabe de tus
+  proyectos, citando en qué se apoyó. No los manda: los lees, los corriges y los
+  mandas tú. Lo corregido se guarda, y el Word lleva ese texto. El bucle también
+  puede redactar, hablando.
 - El oído, vivo: Whisper se queda cargado entre frases, en vez de arrancar de
   cero en cada una. Medido en MOONBIM, tres cuartas partes del tiempo era
   preparación. Se retira solo tras cinco minutos sin usarse, se puede apagar en

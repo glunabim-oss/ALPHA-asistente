@@ -33,7 +33,7 @@ async function api(route,body={}){
     problem.code=data.code||'';
     throw problem;
   }
-  if(route==='word'||route==='backup')return r.blob();
+  if(route==='word'||route==='backup'||route==='letter_word')return r.blob();
   // «say» vuelve en audio cuando hay voz natural, y en JSON cuando no la hay.
   if(route==='say')return (r.headers.get('Content-Type')||'').startsWith('audio/')?r.blob():r.json();
   return r.json();
@@ -301,6 +301,60 @@ function folderView(folder){
   const name=$('projectName').textContent;
   if(name)$('folderExample').textContent=name;
 }
+
+// ───── Redactar ─────────────────────
+// ALPHA escribe; tú mandas. No hay nada conectado con que mandarlo, y eso es a
+// propósito: una carta mandada no se deshace.
+let drafted=null;
+function showDraft(out){
+  drafted=out;
+  $('letterTitle').textContent=out.title||'Borrador';
+  $('letterDraft').value=out.draft||'';
+  $('letterCard').hidden=!(out.draft||'').trim();
+  // El mismo desplegable que lleva una respuesta del asistente: tener dos
+  // maneras de enseñar lo mismo es tener dos cosas que arreglar.
+  const box=$('letterLeaned');
+  box.textContent='';
+  const hits=out.leaned_on||[];
+  if(hits.length)box.append(sources(hits));
+}
+// Hablando, ALPHA también redacta y dice «te lo he dejado en Redactar». Esta
+// pantalla tiene que tenerlo de verdad, no estar vacía.
+async function loadLastLetter(){
+  try{showDraft(await api('last_letter',{}));}catch(e){}
+}
+$('writeLetter').onclick=async()=>{
+  const about=$('letterAbout').value.trim();
+  if(!about){notice('Dime qué quieres que escriba.',true);return}
+  $('letterState').textContent='Redactando…';
+  try{
+    const out=await api('letter',{id:current.id,model:$('model').value,
+      kind:$('letterKind').value,about,to:$('letterTo').value.trim()});
+    showDraft(out);
+    $('letterState').textContent=seconds(out.elapsed)+'.';
+  }catch(e){$('letterState').textContent='';notice(e.message,true);}
+};
+let draftTimer=null;
+$('letterDraft').oninput=()=>{
+  // Lo que escribes AQUÍ es el borrador bueno. Sin esto, recargar la ventana
+  // devolvía el del modelo y se perdían tus correcciones.
+  clearTimeout(draftTimer);
+  draftTimer=setTimeout(async()=>{
+    try{await api('keep_letter',{draft:$('letterDraft').value});}catch(e){}
+  },800);
+};
+$('copyLetter').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('letterDraft').value);notice('Copiado.');}
+  catch(e){notice('Este navegador no deja copiar. Selecciona y copia a mano.',true);}
+};
+$('letterDocx').onclick=async()=>{
+  try{
+    // El texto es el que tienes delante, ya corregido: no el que salió del modelo.
+    const blob=await api('letter_word',{id:current.id,
+      kind:drafted?drafted.kind:'correo',draft:$('letterDraft').value});
+    saveBlob(blob,filename(drafted?drafted.title.replace(/ /g,'_'):'Borrador','docx'));
+  }catch(e){notice(e.message,true);}
+};
 
 // ───── El oído, vivo ────────────────
 function earWords(out){
@@ -1441,7 +1495,8 @@ async function start(){
     if(me.name)$('ownerState').textContent='ALPHA ya sabe quién eres.';
     // Los ajustes se leen a la vez: son lecturas sueltas y encadenarlas solo
     // hace que ALPHA tarde más en abrir.
-    await Promise.all([loadOutside(),loadVoiceTools(),loadLivingEar()]);
+    await Promise.all([loadOutside(),loadVoiceTools(),loadLivingEar(),
+                       loadLastLetter()]);
     await refresh();busy(false);
     const today=(await api('agenda',{scope:'today'})).agenda;
     greet(me.name,today);

@@ -71,7 +71,7 @@ class HelpTests(unittest.TestCase):
                            ("la pantalla", "pantalla"), ("internet", "wikipedia"),
                            ("pendientes", "pendientes"), ("apuntes", "apunto"),
                            ("buscar", "busco"), ("proyectos", "proyecto"),
-                           ("repetir", "repito")):
+                           ("repetir", "repito"), ("redactar", "redacto")):
             self.assertIn(word, said, "no dice nada de " + what)
 
     def test_it_still_fits_in_a_spoken_answer(self):

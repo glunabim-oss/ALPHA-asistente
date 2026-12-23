@@ -13,6 +13,8 @@ from .contracts import File, Problem
 from .conversation import SPOKEN
 from .document import word
 from .launch import open_thing, resolve
+from .letters import (DRAFT_LIMIT, DRAFT_TOKENS, KINDS, LEANED_KEPT,
+                      ask, tidy)
 from .memory import Memory, flatten, grounding, relevant
 from .pending import TEXT_LIMIT as PENDING_LIMIT, due, key_words, spoken
 from .projects import Projects
@@ -56,7 +58,8 @@ class Assistant:
         # Lo que el modelo puede pedir, con su nivel. Se arma una vez: el
         # catalogo es cerrado y no cambia durante la sesion.
         self.skills = catalogue(projects, self.memory,
-                                {"resolve": resolve, "open": open_thing})
+                                {"resolve": resolve, "open": open_thing},
+                                write=self.write_letter)
 
     def export(self, pid, which=0):
         """El Word de la reunión abierta, o el de una guardada."""
@@ -243,6 +246,59 @@ class Assistant:
                 "looked": [{"project": hit["project"], "where": hit["where"],
                             "stamp": hit["stamp"], "text": hit["text"]} for hit in looked],
                 "steps": steps, "asks": asks}
+
+    def write_letter(self, d):
+        """Un correo, una carta o una nota. ALPHA lo redacta; tú lo mandas.
+
+        Los datos salen de lo tuyo: se busca primero en lo guardado y se le dan
+        los pasajes que el encargo toca, con su origen. Debajo del borrador se
+        ven tal cual están, porque con un modelo pequeño es la única forma de
+        saber si el texto sale de ahí o se lo inventó.
+        """
+        kind = str(d.get("kind", "correo"))
+        about = d.get("about", "")
+        passages = relevant(self.memory, " ".join([str(about), str(d.get("to", ""))]))
+        system, request = ask(kind, about, d.get("to", ""),
+                              self.projects.owner().get("name", ""), passages)
+        text, elapsed = self.engines.complete(d["model"], system, request,
+                                             DRAFT_TOKENS)
+        out = {"kind": kind, "title": KINDS[kind]["title"], "draft": tidy(text),
+               "leaned_on": passages, "elapsed": elapsed}
+        # Se guarda porque el bucle también redacta: hablando, ALPHA dice «te lo
+        # he dejado en Redactar» y esa pantalla tiene que tenerlo de verdad,
+        # también después de cambiar de pantalla o recargar.
+        self.projects.save_setting("last_letter", json.dumps(
+            {**out, "leaned_on": passages[:LEANED_KEPT]}, ensure_ascii=False))
+        return out
+
+    def keep_letter(self, draft):
+        """Lo que has corregido tú. Recargar no se puede llevar tu trabajo."""
+        kept = self.last_letter()
+        kept["draft"] = str(draft or "")[:DRAFT_LIMIT]
+        self.projects.save_setting("last_letter",
+                                   json.dumps(kept, ensure_ascii=False))
+        return {"kept": True}
+
+    def last_letter(self):
+        """El último borrador, para que la pantalla Redactar lo encuentre."""
+        kept = self.projects.setting("last_letter")
+        if not kept:
+            return {"draft": ""}
+        try:
+            return json.loads(kept)
+        except ValueError:
+            return {"draft": ""}
+
+    def letter_word(self, d):
+        """El borrador en Word. El texto es el que tienes delante, ya corregido."""
+        kind = str(d.get("kind", "correo"))
+        if kind not in KINDS:
+            raise Problem("No sé escribir eso.", "LETTER_KIND", 400)
+        body = str(d.get("draft", "")).strip()
+        if not body:
+            raise Problem("No hay nada escrito que descargar.", "LETTER_EMPTY", 400)
+        return File(word(self.projects.open(d["id"])["project"]["name"], body,
+                         title=KINDS[kind]["title"], note="Borrador"), DOCX)
 
     def set_living_ear(self, on: bool) -> dict:
         """Si quieres el oído vivo. Se guarda y se aplica ahora mismo.

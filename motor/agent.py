@@ -62,7 +62,7 @@ ORDERS_SAID = {"volumen_arriba": "Subo el volumen.", "volumen_abajo": "Bajo el v
                "parar": "Parado."}
 
 
-def catalogue(projects, memory, launch):
+def catalogue(projects, memory, launch, write=None):
     """Lo que ALPHA sabe hacer, con su nivel. Cerrado a proposito."""
     word = {"type": "string"}
     return {
@@ -80,6 +80,22 @@ def catalogue(projects, memory, launch):
         "pendientes": Skill(
             "mirar", "Lo que queda por hacer en el proyecto abierto, con o sin fecha.",
             {}, (), lambda m, pid, a: projects.pending(pid)),
+        "redactar": Skill(
+            # Redactar no manda nada: deja un borrador en pantalla para que lo
+            # leas. Por eso es de mirar y no de pedir permiso. Lo que no se
+            # puede deshacer es mandarlo, y eso lo haces tu, fuera de ALPHA.
+            "mirar", "Redacta un correo, una carta o una nota interna con lo que "
+            "hay guardado. Lo deja escrito en la pantalla Redactar; NO lo manda. "
+            "clase: correo, carta o nota.",
+            {"clase": {"type": "string", "enum": ["correo", "carta", "nota"]},
+             "sobre": {"type": "string",
+                       "description": "Que hay que decir, en una frase."},
+             "para": {"type": "string", "description": "A quien va dirigido."}},
+            ("sobre",),
+            lambda m, pid, a: write(
+                {"id": pid, "model": m, "kind": a.get("clase") or "correo",
+                 "about": a["sobre"], "to": a.get("para", "")})
+            if write else {"escrito": "No puedo redactar ahora mismo."}),
         "proyectos": Skill(
             "mirar", "Los proyectos del usuario y cual tiene abierto.",
             {}, (), lambda m, pid, a: {"proyectos": projects.open(pid)["projects"]}),

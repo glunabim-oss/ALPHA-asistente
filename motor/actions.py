@@ -25,11 +25,14 @@ EMPTY = {"today": "Para hoy no tienes nada.",
 HITS_ALOUD = 3
 # Se lee en voz alta, así que va por grupos y no por lista. Más de medio minuto
 # hablando es un discurso, y nadie espera a oírlo entero.
-HELP = ("Apunto notas y busco en lo guardado. Llevo tus pendientes: lo de hoy, el "
-        "aviso a su hora y darlos por hechos. Abro programas, carpetas y páginas. "
-        "Mando en el equipo: volumen, música, bloquear. Miro tu pantalla. Te cambio "
-        "de proyecto y repito lo último. Si lo enciendes en Equipo, el tiempo y "
-        "Wikipedia. Borrar y cerrar no los hago dictados.")
+# Esta lista esta LLENA: cabe en una respuesta hablada de unos 23 segundos y ya
+# los ocupa. La siguiente capacidad no entra quitando palabras a las de antes;
+# habra que decir las cuatro grandes y ofrecer el detalle, no recitarlo todo.
+HELP = ("Apunto notas y busco en lo guardado. Llevo tus pendientes: lo de hoy y el "
+        "aviso a su hora. Redacto correos, cartas y notas. Abro programas, "
+        "carpetas y páginas. Mando en el equipo: volumen, música, bloquear. Miro "
+        "tu pantalla. Te cambio de proyecto y repito lo último. En Equipo, el "
+        "tiempo y Wikipedia. Borrar y cerrar no los hago dictados.")
 
 
 def _late(rows) -> list[str]:
