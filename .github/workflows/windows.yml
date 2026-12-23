@@ -22,6 +22,14 @@ on:
 permissions:
   contents: read
 
+# Un push nuevo cancela el anterior. Sin esto se amontonaron seis ejecuciones a
+# la vez compitiendo por los runners de Windows, y las primeras llevaban mas de
+# una hora cuando ya no interesaba su resultado: lo que importa es si pasa lo
+# ultimo que hay en main.
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   windows:
     runs-on: windows-latest
