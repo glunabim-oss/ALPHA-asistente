@@ -11,6 +11,7 @@ from . import VERSION
 
 GENESIS = "0" * 64
 PHASES = {"START", "RUN", "OK", "REJECT", "ERROR"}
+RECENT = 5  # Cuantas corridas cuentan como «ultimamente».
 COLUMNS = ("seq", "utc", "version", "run_id", "action", "phase", "code", "elapsed_ms")
 
 
@@ -125,17 +126,22 @@ class Audit:
             rows = con.execute(
                 "SELECT action, elapsed_ms FROM events WHERE phase='OK' AND elapsed_ms>0"
                 + (" AND action IN (%s)" % ",".join("?" * len(actions)) if actions else "")
-                + " ORDER BY action", actions or ()).fetchall()
+                + " ORDER BY seq", actions or ()).fetchall()
         buckets = {}
         for action, elapsed in rows:
             buckets.setdefault(action, []).append(elapsed)
         out = []
-        for action, times in sorted(buckets.items()):
-            times.sort()
+        for action, history in sorted(buckets.items()):
+            # En orden, para poder mirar las ultimas aparte: cuando algo cambia,
+            # la mediana de toda la historia tapa justo lo que se quiere ver.
+            recent = sorted(history[-RECENT:])
+            times = sorted(history)
             out.append({"action": action, "runs": len(times),
                         "median_ms": times[len(times) // 2],
                         "slowest_ms": times[-1],
-                        "p90_ms": times[min(len(times) - 1, int(len(times) * 0.9))]})
+                        "p90_ms": times[min(len(times) - 1, int(len(times) * 0.9))],
+                        "recent": len(recent),
+                        "recent_ms": recent[len(recent) // 2]})
         return out
 
     def report(self, exclude=None, limit=100):

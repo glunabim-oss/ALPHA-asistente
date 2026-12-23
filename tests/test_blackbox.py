@@ -530,3 +530,29 @@ class ClientTests(unittest.TestCase):
             time.sleep(0.3)
         self.assertEqual(console.getvalue(), "")
         self.ok("dictate", b"otra vez")
+
+
+class RecentTimingTests(ClientTests):
+    """Cuando algo cambia, la mediana de toda la historia tapa justo lo que se
+    quiere ver. Las últimas corridas van aparte."""
+
+    def test_the_last_runs_are_counted_apart(self):
+        log = self.server.harness.audit
+        for n, elapsed in enumerate((3200, 3100, 3300, 3200, 3150, 400, 380, 420)):
+            run = f"{n:032x}"
+            log.append(run, "dictate", "START", "OK", 0)
+            log.append(run, "dictate", "OK", "DONE", elapsed)
+        row = [r for r in log.timings() if r["action"] == "dictate"][0]
+        self.assertEqual(row["runs"], 8)
+        # La mediana de todo sigue pegada a lo viejo; las últimas ya no.
+        self.assertGreater(row["median_ms"], 1000)
+        self.assertLess(row["recent_ms"], 1000)
+        self.assertEqual(row["recent"], 5)
+
+    def test_with_few_runs_the_recent_one_is_all_of_them(self):
+        log = self.server.harness.audit
+        run = "f" * 32
+        log.append(run, "word", "START", "OK", 0)
+        log.append(run, "word", "OK", "DONE", 900)
+        row = [r for r in log.timings() if r["action"] == "word"][0]
+        self.assertEqual((row["runs"], row["recent"], row["recent_ms"]), (1, 1, 900))

@@ -125,12 +125,13 @@ function worthShowing(rows){
 }
 function timingView(rows){
   const head=document.createElement('tr');
-  for(const name of ['Operación','Veces','Mediana','9 de cada 10','La peor']){
+  for(const name of ['Operación','Veces','Últimamente','Mediana de todo','9 de cada 10','La peor']){
     const cell=document.createElement('th');cell.textContent=name;head.append(cell);
   }
   const body=rows.map(row=>{
     const tr=document.createElement('tr');
-    for(const value of [WORK[row.action]||row.action,times(row.runs),seconds(row.median_ms),
+    for(const value of [WORK[row.action]||row.action,times(row.runs),
+                        seconds(row.recent_ms),seconds(row.median_ms),
                         seconds(row.p90_ms),seconds(row.slowest_ms)]){
       const cell=document.createElement('td');cell.textContent=value;tr.append(cell);
     }
@@ -138,7 +139,9 @@ function timingView(rows){
   });
   $('timings').replaceChildren(...(rows.length?[head,...body]:[]));
   $('timingInfo').textContent=rows.length
-    ?'Usa ALPHA un rato y vuelve a medir: cuantas más veces, mejor el número.'
+    ?'«Últimamente» es la mediana de las últimas 5 veces: lo que tarda ahora. '
+     +'La mediana de todo arrastra lo de antes, así que si acabas de cambiar algo, '
+     +'mira la primera.'
     :'Todavía no hay nada que medir. Usa ALPHA y vuelve aquí.';
 }
 // Donde corre el modelo y en que se fue el tiempo de la ultima respuesta.
@@ -169,7 +172,8 @@ function measureText(rows,version){
   // Pensado para pegarlo tal cual en una conversación, no para una hoja de cálculo.
   const lines=['MEDICIÓN DE ALPHA '+version+'   ·   '+new Date().toLocaleString('es-ES'),''];
   for(const row of rows)lines.push(
-    (WORK[row.action]||row.action)+': '+times(row.runs)+' · mediana '+seconds(row.median_ms)
+    (WORK[row.action]||row.action)+': '+times(row.runs)
+    +' · últimamente '+seconds(row.recent_ms)+' · mediana de todo '+seconds(row.median_ms)
     +' · 9 de cada 10 bajo '+seconds(row.p90_ms)+' · peor '+seconds(row.slowest_ms));
   return lines.join('\n');
 }
