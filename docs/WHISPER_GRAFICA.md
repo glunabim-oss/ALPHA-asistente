@@ -55,6 +55,20 @@ La versión de cuDNN tampoco se supone: `ACTIVAR_GRAFICA.cmd` lee el ctranslate2
 tengas instalado y pide la 9 o la 8 según corresponda. Equivocarse ahí es otra descarga
 de un giga que acaba sin poder cargarse.
 
+## Si dice que usó la CPU
+
+Dos caminos, y ninguno necesita una consola.
+
+**Desde ALPHA:** Equipo → Probar Whisper. Debajo aparece por qué se replegó y un botón
+**Volver a probar la gráfica**, que olvida lo decidido. El botón sale siempre que ALPHA
+haya elegido la CPU, haya apuntado el motivo o no: quien instala las bibliotecas después
+tiene que poder reintentar.
+
+**Si hace falta más detalle:** doble clic en `DIAGNOSTICO_GRAFICA.cmd`. Lanza el motor de
+voz pidiéndole la gráfica, con un segundo de silencio, y deja todo lo que conteste —más
+la lista de bibliotecas instaladas— en `diagnostico-grafica.txt`, junto al programa. No
+cambia nada: solo mira.
+
 ## Lo que no sé
 
 No tengo una NVIDIA donde probarlo, así que no sé si esas dos bibliotecas bastan en

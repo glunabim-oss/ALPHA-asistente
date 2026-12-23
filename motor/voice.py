@@ -113,7 +113,7 @@ def probe_voice() -> dict:
     if not said.startswith("ALPHA_PROBE_OK"):
         raise Problem("El motor no confirmó la comprobación.", "VOICE_OUTPUT", 502)
     return {"ready": True, "device": said.split()[-1] if " " in said else "cpu",
-            "why": fallback_reason()}
+            "why": fallback_reason(), "remembered": chosen_device()}
 
 
 def _attempt(data: bytes, mode: str, device: str):

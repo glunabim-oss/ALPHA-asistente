@@ -45,3 +45,4 @@ __pycache__/
 *.pdf
 !docs/ALPHA_Plan_de_desarrollo_R00.pdf
 /ALPHA_Bitacora*.json
+diagnostico-grafica.txt

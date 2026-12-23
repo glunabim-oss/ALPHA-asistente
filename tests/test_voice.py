@@ -248,3 +248,12 @@ class FallbackReasonTests(unittest.TestCase):
             out = voice.probe_voice()
         self.assertEqual(out["device"], "cpu")
         self.assertIn("VOICE_MODEL", out["why"])
+
+    def test_the_probe_says_what_was_decided_before(self):
+        """Quien instala las bibliotecas después tiene que poder reintentar,
+        aunque el motivo no se apuntara."""
+        voice.remember_device("cpu")
+        with mock.patch.object(voice, "_attempt",
+                               return_value=SimpleNamespace(returncode=0, stdout=b"ALPHA_PROBE_OK cpu", stderr=b"")):
+            out = voice.probe_voice()
+        self.assertEqual((out["remembered"], out["why"]), ("cpu", None))

@@ -556,11 +556,13 @@ $('saveOwner').onclick=()=>task('Guardando…',async()=>{
 });
 // Un repliegue silencioso deja ALPHA funcionando y a nadie sabiendo por qué.
 function whyView(out){
-  const fell=out&&out.device!=='cuda'&&out.why;
-  $('gpuWhy').textContent=fell
-    ?'Probó la gráfica y no pudo: '+out.why
-    :(out&&out.device==='cuda'?'':'');
-  $('retryGpu').hidden=!fell;
+  // El botón sale siempre que ALPHA haya decidido la CPU, con motivo guardado
+  // o sin él: quien instala las bibliotecas después necesita poder reintentar.
+  const onCpu=out&&out.device!=='cuda'&&out.remembered==='cpu';
+  $('gpuWhy').textContent=!onCpu?''
+    :out.why?'Probó la gráfica y no pudo: '+out.why
+    :'Decidió usar la CPU en algún intento anterior, sin apuntar el motivo.';
+  $('retryGpu').hidden=!onCpu;
 }
 $('retryGpu').onclick=()=>task('Olvidando lo decidido…',async()=>{
   await api('retry_gpu',{});
