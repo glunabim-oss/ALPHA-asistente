@@ -206,8 +206,6 @@ El signo + crea un proyecto independiente. En Asistente, prueba:
     /notas
     /ayuda
 
-En Ductos, ingresa el caudal en m³/h y las dos medidas interiores en mm.
-El valor por defecto es un ejemplo, no un criterio de diseño.
 En Reuniones puedes redactar tu propio borrador y descargarlo en Word.
 Con una voz local de español compatible podrás escuchar la última respuesta.
 
