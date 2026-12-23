@@ -100,6 +100,27 @@ function message(speaker,body,stamp,mark){
   el.append(who,document.createTextNode(body));$('thread').append(el);$('welcome').hidden=true;
   $('chatlog').scrollTop=$('chatlog').scrollHeight;
 }
+function pendingView(rows){
+  if(!$('pendingList'))return;
+  $('pendingList').replaceChildren(...rows.map(row=>{
+    const li=document.createElement('li');
+    const what=document.createElement('span');
+    what.textContent=row.text+(row.when?'   ·   '+row.when:'');
+    if(row.late)li.className='late';
+    const ok=document.createElement('button');
+    ok.textContent='Ya está';
+    ok.onclick=()=>task('Dando por hecho…',async()=>{
+      const out=await api('finish',{id:current.id,which:row.id});
+      pendingView(out.pending);
+      return 'Hecho: '+out.finished;
+    });
+    li.append(what,ok);return li;
+  }));
+  $('pendingInfo').textContent=rows.length
+    ?(rows.length===1?'Queda uno.':'Quedan '+rows.length+'.')
+      +(rows.some(r=>r.late)?' Hay algo pasado de fecha.':'')
+    :'Nada pendiente. Dile «recuérdame llamar a Hidrotec el viernes», o escribe /pendiente.';
+}
 function unload(){
   $('player').pause();$('player').removeAttribute('src');$('player').hidden=true;
   if(activeURL)URL.revokeObjectURL(activeURL);activeURL='';
@@ -116,6 +137,7 @@ function show(data){
   for (let k of textFields)$(k).value=current[k];
   $('welcome').hidden=false;$('thread').replaceChildren();lastAnswer='';
   for(let x of data.history)message(x.speaker,x.body,x.stamp);
+  pendingView(data.pending||[]);
   $('saveState').textContent='Guardado en este PC';
 }
 $('projects').onchange=()=>{
@@ -148,9 +170,11 @@ $('composer').onsubmit=async e=>{
   await task('Procesando en este equipo…',async()=>{
     const response=await api('chat',{id:current.id,model:$('model').value,question:q});
     $('query').value='';
+    if(response.pending)pendingView(response.pending);
     if(response.kept===false){
       // Una búsqueda no se guarda, así que recargar el hilo la borraría de la vista.
-      message('Tú',q,clock());message('ALPHA',response.answer,clock(),'buscado en lo guardado');
+      message('Tú',q,clock());message('ALPHA',response.answer,clock(),
+        q.toLowerCase().startsWith('/pendientes')?'lo que queda por hacer':'buscado en lo guardado');
     }else show(await api('open',{id:current.id}));
     $('responseTime').textContent=response.elapsed?$('model').value+' · '+response.elapsed+' s':'Herramienta local';
   });
@@ -319,7 +343,7 @@ function stampText(s){return s.replace(/^\[\d\d:\d\d:\d\d\]\s*/gm,'').replace(/\
    microfono, la voz del sistema y la pantalla. Nada de esto se guarda. */
 // Lo que ALPHA hizo, para que se vea en la conversación y no solo se oiga.
 const ACTED={ACT_NOTE:'nota guardada',ACT_NOTES:'notas',ACT_PROJECT:'proyecto',
-  ACT_HELP:'qué sé hacer',ACT_REPEAT:'repetido',ACT_SEARCH:'buscado en lo guardado',ACT_REFUSED:'no lo hago dictado'};
+  ACT_HELP:'qué sé hacer',ACT_REPEAT:'repetido',ACT_REMIND:'apuntado como pendiente',ACT_PENDING:'lo que queda por hacer',ACT_DONE:'dado por hecho',ACT_SEARCH:'buscado en lo guardado',ACT_REFUSED:'no lo hago dictado'};
 const STATES={escuchando:'Te escucho…',transcribiendo:'Entendiendo lo que dijiste…',
   pensando:'ALPHA está pensando…',hablando:'ALPHA responde…',
   pausa:'En pausa · el micrófono está en silencio',reposo:''};
@@ -445,6 +469,7 @@ $('talk').onclick=async()=>{
         $('notes').value=current.notes=out.notes;current.revision=out.revision;
         saved=dirty;$('saveState').textContent='Guardado en este PC';
       }
+      if(out&&out.pending)pendingView(out.pending);
       message('ALPHA',text,clock(),ACTED[out&&out.acted]);
     },
     fail:(e,stage)=>{

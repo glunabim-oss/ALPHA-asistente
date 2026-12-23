@@ -116,6 +116,39 @@ class ClientTests(unittest.TestCase):
         self.assertIn("ACT_NOTE", [row["code"] for row in events])
         self.assertNotIn("VEX", json.dumps(events, ensure_ascii=False))
 
+    def test_a_dictated_reminder_reaches_the_list_and_can_be_finished(self):
+        """De extremo a extremo: lo digo hablando, sale en la lista y lo doy por hecho."""
+        said = {"id": 1, "session": "", "model": "qwen", "heard": "recuérdame llamar a Hidrotec"}
+        answer = self.request("converse", said)[1]
+        self.assertEqual(answer["acted"], "ACT_REMIND")
+        rows = self.ok("pending", {"id": 1})["pending"]
+        self.assertEqual([row["text"] for row in rows], ["llamar a Hidrotec"])
+        self.assertEqual(rows[0]["when"], "sin fecha")
+        done = self.ok("finish", {"id": 1, "which": rows[0]["id"]})
+        self.assertEqual(done["finished"], "llamar a Hidrotec")
+        self.assertEqual(done["pending"], [])
+        events = self.ok("audit")["events"]
+        self.assertIn("ACT_REMIND", [row["code"] for row in events])
+        self.assertNotIn("Hidrotec", json.dumps(events, ensure_ascii=False))
+
+    def test_a_pending_item_can_be_found_later(self):
+        self.request("chat", {"id": 1, "question": "/pendiente Pagar el seguro el 5 de enero",
+                              "model": "qwen"})
+        found = self.request("chat", {"id": 1, "question": "/busca seguro", "model": "qwen"})[1]
+        self.assertIn("Pagar el seguro", found["answer"])
+        self.assertIn("lo pendiente", found["answer"])
+
+    def test_finishing_someone_elses_pending_item_is_refused(self):
+        """El identificador viene del cliente: no puede cerrar lo de otro proyecto."""
+        other = self.ok("create", {"name": "Torre Norte"})["project"]["id"]
+        self.ok("pending", {"id": other})
+        self.request("chat", {"id": other, "question": "/pendiente lo de la torre",
+                              "model": "qwen"})
+        which = self.ok("pending", {"id": other})["pending"][0]["id"]
+        status, body, _ = self.request("finish", {"id": 1, "which": which})
+        self.assertEqual((status, body["code"]), (409, "PENDING_GONE"))
+        self.assertEqual(len(self.ok("pending", {"id": other})["pending"]), 1)
+
     def test_who_you_are_is_saved_and_read_back(self):
         """Dos herramientas, porque el contrato pide los campos exactos: una lee, otra guarda."""
         self.assertEqual(self.ok("owner")["owner"], {"name": "", "about": ""})

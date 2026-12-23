@@ -7,10 +7,12 @@ o cierra no se acepta dictado, por si una palabra llega mal.
 from .contracts import Problem
 from .intents import normalize, read
 from .memory import Memory
+from .pending import ALOUD, due, key_words, spoken
 
 NOTES_ALOUD = 8
 HITS_ALOUD = 3
-HELP = ("Apunto una nota, te leo las notas y busco en lo que ya tienes guardado. Te digo "
+HELP = ("Apunto una nota, te leo las notas y busco en lo que ya tienes guardado. Te "
+        "recuerdo lo que tengas pendiente y lo doy por hecho cuando me lo dices. Te digo "
         "en qué proyecto estás o te cambio a otro, y repito lo último si no me oíste. "
         "Borrar y cerrar no los hago dictados.")
 
@@ -94,11 +96,69 @@ class Actions:
             return {"answer": f"No encontré nada sobre {asked}.", "acted": "ACT_SEARCH"}
         said = [f"Encontré {len(hits)}." if len(hits) > 1 else "Encontré una."]
         for hit in hits[:HITS_ALOUD]:
-            when = f" el {hit['stamp']}" if hit["stamp"] else ""
+            # «El 23/12 03:08» se lee bien; «el el viernes 25», no: los pendientes ya
+            # traen su fecha dicha como se habla.
+            stamp = hit["stamp"]
+            when = (f" el {stamp}" if stamp[:1].isdigit() else f" {stamp}") if stamp else ""
             said.append(f"En {hit['project']}, en {hit['where']}{when}: {hit['text']}")
         if len(hits) > HITS_ALOUD:
             said.append(f"Hay {len(hits) - HITS_ALOUD} más.")
         return {"answer": " ".join(said), "acted": "ACT_SEARCH", "hits": hits}
+
+    def _remind(self, pid, intent):
+        """Apunta algo por hacer. Si no se dijo fecha, se dice que no la tiene."""
+        when, what = due(intent.text)
+        if not what:
+            return self._remind_empty(pid, intent)
+        out = self.projects.add_pending(pid, what, when.isoformat() if when else "")
+        return {"answer": f"Apuntado, {spoken(when.isoformat() if when else '')}: {what}.",
+                "acted": "ACT_REMIND", "pending": out["pending"]}
+
+    def _remind_empty(self, pid, intent):
+        return {"answer": "Dime qué te recuerdo, y cuándo si tiene fecha.",
+                "acted": "ACT_ASKED"}
+
+    def _pending(self, pid, intent):
+        rows = self.projects.pending(pid)["pending"]
+        if not rows:
+            return {"answer": "No tienes nada pendiente aquí.", "acted": "ACT_PENDING"}
+        late = sum(row["late"] for row in rows)
+        said = [f"Tienes {len(rows)} pendientes." if len(rows) > 1 else "Tienes uno."]
+        if late:
+            said.append(f"{late} ya pasó de fecha." if late == 1
+                        else f"{late} ya pasaron de fecha.")
+        for row in rows[:ALOUD]:
+            said.append(f"{row['text']}, {row['when']}.")
+        if len(rows) > ALOUD:
+            said.append(f"Y {len(rows) - ALOUD} más.")
+        return {"answer": " ".join(said), "acted": "ACT_PENDING", "pending": rows}
+
+    def _pending_which(self, pid, intent):
+        """Dijo que algo está hecho, pero no cuál. Preguntar es lo único seguro.
+
+        Dar por hecho el que no era deja la tarea de verdad sin volver a aparecer.
+        """
+        rows = self.projects.pending(pid)["pending"]
+        if not rows:
+            return {"answer": "No tienes nada pendiente aquí.", "acted": "ACT_PENDING"}
+        if len(rows) == 1:
+            said = f"¿Te refieres a {rows[0]['text']}?"
+        else:
+            names = ", ".join(row["text"] for row in rows[:ALOUD])
+            said = f"¿Cuál de los {len(rows)}? Tienes: {names}."
+        return {"answer": said, "acted": "ACT_ASKED", "pending": rows}
+
+    def _pending_done(self, pid, intent):
+        """Lo da por hecho solo si no hay duda de cuál es."""
+        rows = self.projects.pending(pid)["pending"]
+        wanted = key_words(normalize(intent.text)[0])
+        matches = [row for row in rows
+                   if wanted and all(word in normalize(row["text"])[0] for word in wanted)]
+        if len(matches) != 1:
+            return self._pending_which(pid, intent)
+        out = self.projects.finish_pending(pid, matches[0]["id"])
+        return {"answer": f"Hecho: {out['finished']}.", "acted": "ACT_DONE",
+                "pending": out["pending"]}
 
     def _guarded(self, pid, intent):
         return {"answer": "Eso no lo hago dictado. Borrar o cerrar ALPHA se hace con los "

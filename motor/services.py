@@ -6,6 +6,7 @@ from .context import facts
 from .contracts import Problem
 from .document import word
 from .memory import Memory
+from .pending import due, spoken
 from .projects import Projects
 
 
@@ -46,6 +47,8 @@ class Assistant:
             ans = ("/notas   ·   Ver memoria del proyecto\n"
                    "/nota Revisar VEX-03   ·   Agregar una nota\n"
                    "/busca VEX-03   ·   Buscar en notas, actas y lo conversado\n"
+                   "/pendiente Llamar a Hidrotec el viernes   ·   Apuntar algo por hacer\n"
+                   "/pendientes   ·   Ver lo que queda por hacer\n"
                    "Para preguntas abiertas, activa Qwen en Equipo.")
         elif cmd == "/busca":
             if not args.strip():
@@ -59,6 +62,18 @@ class Assistant:
                     when = " · " + hit["stamp"] if hit["stamp"] else ""
                     lines.append(f'[{hit["project"]} · {hit["where"]}{when}]\n{hit["text"]}')
                 ans = "\n\n".join(lines)
+        elif cmd == "/pendiente":
+            if not args.strip():
+                raise Problem("Indica qué debo recordarte después de /pendiente.")
+            when, what = due(args)
+            if not what:
+                raise Problem("Indica qué debo recordarte, no solo la fecha.")
+            self.projects.add_pending(pid, what, when.isoformat() if when else "")
+            ans = f"Pendiente en {p['name']}, {spoken(when.isoformat() if when else '')}: {what}."
+        elif cmd == "/pendientes":
+            rows = self.projects.pending(pid)["pending"]
+            ans = ("\n".join(f"[{spoken(row['due'])}]  {row['text']}" for row in rows)
+                   or "No tienes nada pendiente en " + p["name"] + ".")
         elif cmd == "/nota":
             if not args.strip():
                 raise Problem("Indica qué debo guardar después de /nota.")
@@ -76,7 +91,7 @@ class Assistant:
                 f'Proyecto: {p["name"]}\nNotas recientes: {p["notes"][-1350:]}\nHistorial: {context}\nConsulta: {q}')
         # Una búsqueda no es conversación. Si se guardara, la siguiente búsqueda
         # encontraría los resultados de la anterior y el ruido crecería solo.
-        kept = cmd != "/busca"
+        kept = cmd not in ("/busca", "/pendientes")
         if kept:
             self.projects.add_turn(pid, q, ans, args.strip() if cmd == "/nota" else None)
         return {"answer": ans, "elapsed": elapsed, "kept": kept}

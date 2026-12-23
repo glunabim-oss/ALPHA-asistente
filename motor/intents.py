@@ -16,6 +16,19 @@ SEARCH_MARKS = ("que apunte de", "que apunte sobre", "que apunte del", "que dije
                 "que dije sobre", "que tengo de", "que tengo sobre", "que se de",
                 "que sabes de", "que sabes sobre", "busca sobre", "busca de", "buscame",
                 "busca", "que hay de", "que hay sobre", "recuerdas de", "recuerdas sobre")
+REMIND_MARKS = ("recuerdame", "recuerdeme", "recordarme", "recuerda que tengo que",
+                "apunta pendiente", "anota pendiente", "nuevo pendiente", "pendiente nuevo",
+                "agrega un pendiente", "añade un pendiente", "anade un pendiente",
+                "apunta un pendiente", "tengo que acordarme de")
+PENDING_MARKS = ("que tengo pendiente", "que tengo que hacer", "que hay pendiente",
+                 "que esta pendiente", "mis pendientes", "los pendientes",
+                 "lista de pendientes", "que me falta", "que queda por hacer", "pendientes")
+# Formas de decir que algo ya está. La lista es fija a propósito: lo que no esté aquí
+# se responde hablando, que no rompe nada, en vez de adivinar con el verbo.
+FINISH_MARKS = ("ya hice", "ya esta hecho", "ya hecho", "marca como hecho", "dalo por hecho",
+                "da por hecho", "ya termine", "ya terminamos", "ya hicimos", "ya lo hice",
+                "ya la hice", "ya llame", "ya envie", "ya mande", "ya pague", "ya revise",
+                "ya hable con", "ya quedo", "ya esta listo", "ya lo termine")
 GUARDED = ("borra", "borrar", "borres", "elimina", "eliminar", "limpia", "cierra", "cerrar",
            "cierrate", "apaga", "apagate", "apagar")
 FILLER = re.compile(r"^[\s:,.-]*(?:que\b|lo siguiente\b|esto\b|esta\b)?[\s:,.-]*", re.IGNORECASE)
@@ -72,7 +85,27 @@ def read(heard: str):
         return None
     joined = " ".join(words)
 
-    # Guardar una nota va primero: «apunta que hay que borrar el filtro» es una nota.
+    # Preguntar por lo guardado va antes que todo lo demás: «recuérdame qué apunté
+    # sobre el VEX» es una búsqueda, no un pendiente nuevo.
+    if any(re.search(r"(?:^|\s)" + mark + r"(?=\s|$)", flat) for mark in SEARCH_MARKS):
+        asked = tail(heard, flat, source, SEARCH_MARKS)
+        if asked:
+            return Intent("search", text=asked)
+
+    # Lo que queda por hacer, antes de «recuérdame»: «recuérdame qué tengo pendiente»
+    # es una pregunta, no un pendiente que se llame «qué tengo pendiente».
+    if any(mark in joined for mark in PENDING_MARKS):
+        return Intent("pending")
+
+    if any(re.search(r"(?:^|\s)" + mark + r"(?=\s|$)", flat) for mark in FINISH_MARKS):
+        which = tail(heard, flat, source, FINISH_MARKS)
+        return Intent("pending_done", text=which) if which else Intent("pending_which")
+
+    if any(re.search(r"(?:^|\s)" + mark + r"(?=\s|$)", flat) for mark in REMIND_MARKS):
+        what = tail(heard, flat, source, REMIND_MARKS)
+        return Intent("remind", text=what) if what else Intent("remind_empty")
+
+    # Guardar una nota: «apunta que hay que borrar el filtro» es una nota.
     if any(re.search(r"(?:^|\s)" + mark + r"(?=\s|$)", flat) for mark in NOTE_MARKS):
         note = tail(heard, flat, source, NOTE_MARKS)
         return Intent("note", text=note) if note else Intent("note_empty")
@@ -84,13 +117,6 @@ def read(heard: str):
     if any(word in ("repite", "repitelo", "repiteme", "repitemelo") for word in words) \
             or "otra vez" in joined:
         return Intent("repeat")
-
-    # Preguntar por lo guardado va antes que leer las notas enteras: «qué apunté
-    # sobre el VEX» es una búsqueda, no un repaso.
-    if any(re.search(r"(?:^|\s)" + mark + r"(?=\s|$)", flat) for mark in SEARCH_MARKS):
-        asked = tail(heard, flat, source, SEARCH_MARKS)
-        if asked:
-            return Intent("search", text=asked)
 
     if "notas" in words and any(word in words for word in
                                 ("lee", "leeme", "leer", "dime", "dame", "cuales", "que", "mis",

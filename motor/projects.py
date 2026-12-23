@@ -1,11 +1,12 @@
 """Persistencia de proyectos. Una conexión y transacción por operación."""
 from contextlib import contextmanager, closing
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 import sqlite3
 
 from .contracts import Problem
 from .context import ABOUT_LIMIT, NAME_LIMIT
+from .pending import TEXT_LIMIT as PENDING_LIMIT, spoken
 from .memory import said
 
 
@@ -34,6 +35,12 @@ class Projects:
                 id INTEGER PRIMARY KEY, project INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
                 speaker TEXT NOT NULL, body TEXT NOT NULL, stamp TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS turns_project ON turns(project,id);
+            CREATE TABLE IF NOT EXISTS pending(
+                id INTEGER PRIMARY KEY,
+                project INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
+                text TEXT NOT NULL, due TEXT NOT NULL DEFAULT '',
+                done TEXT NOT NULL DEFAULT '', created TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS pending_project ON pending(project,done);
             CREATE TABLE IF NOT EXISTS settings(
                 key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
             INSERT OR IGNORE INTO workspaces(id, name) VALUES(1,'Personal');
@@ -56,7 +63,52 @@ class Projects:
     def _workspace(self, con, pid):
         projects = con.execute("SELECT id,name FROM workspaces ORDER BY id")
         return {"projects": [dict(row) for row in projects], "project": self._project(con, pid),
-                "history": self._history(con, pid)}
+                "history": self._history(con, pid), "pending": self._pending(con, pid)}
+
+    def add_pending(self, pid, text, when=""):
+        """Apunta algo por hacer. La fecha solo si se dijo: aquí no se adivina ninguna."""
+        text = " ".join(str(text).split())
+        if not 1 <= len(text) <= PENDING_LIMIT:
+            raise Problem(f"Un pendiente cabe en {PENDING_LIMIT} caracteres.")
+        with self.connection() as con:
+            self._project(con, pid)
+            con.execute("INSERT INTO pending(project,text,due,created) VALUES(?,?,?,?)",
+                        (pid, text, when, datetime.now().isoformat(timespec="seconds")))
+            return {"pending": self._pending(con, pid)}
+
+    def pending(self, pid):
+        with self.connection() as con:
+            return {"pending": self._pending(con, pid)}
+
+    @staticmethod
+    def _pending(con, pid):
+        """Lo que queda por hacer: primero lo que tiene fecha, y antes lo más próximo.
+
+        La fecha va dicha como se habla y marcada si ya pasó, desde aquí, para que la
+        pantalla y la voz no la interpreten cada una por su cuenta.
+        """
+        rows = con.execute(
+            "SELECT id,text,due FROM pending WHERE project=? AND done='' "
+            "ORDER BY due='' , due, id", (pid,))
+        today = date.today()
+        out = []
+        for row in rows:
+            item = dict(row)
+            item["when"] = spoken(item["due"], today)
+            item["late"] = bool(item["due"]) and item["when"].startswith("vencido")
+            out.append(item)
+        return out
+
+    def finish_pending(self, pid, which):
+        """Lo da por hecho sin borrarlo, para que se pueda ver que estuvo ahí."""
+        with self.connection() as con:
+            row = con.execute("SELECT text FROM pending WHERE id=? AND project=? AND done=''",
+                              (which, pid)).fetchone()
+            if row is None:
+                raise Problem("Ese pendiente ya no está.", "PENDING_GONE", 409)
+            con.execute("UPDATE pending SET done=? WHERE id=?",
+                        (datetime.now().isoformat(timespec="seconds"), which))
+            return {"finished": row["text"], "pending": self._pending(con, pid)}
 
     def title(self, pid):
         """El nombre del proyecto abierto, sin cargar el resto del espacio de trabajo."""

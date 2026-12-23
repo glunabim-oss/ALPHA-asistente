@@ -1,9 +1,11 @@
-"""Buscar en lo que ya tienes guardado: notas, actas y lo conversado.
+"""Buscar en lo que ya tienes guardado: notas, actas, pendientes y lo conversado.
 
 La búsqueda es determinista y local. No llama al modelo ni decide nada: encuentra
 los pasajes y dice de dónde salen, para que la respuesta se pueda contrastar.
 """
 import unicodedata
+
+from .pending import spoken
 
 HITS = 5            # cuántos pasajes se devuelven como mucho
 TURNS = 600         # cuántos turnos recientes se miran, por proyecto
@@ -86,6 +88,12 @@ class Memory:
             for project in con.execute("SELECT id,name,notes,minutes FROM workspaces ORDER BY id"):
                 for field, where in (("notes", "las notas"), ("minutes", "el acta")):
                     found += self._hits(project[field], wanted, project["name"], where, "")
+                for row in con.execute("SELECT text,due FROM pending WHERE project=? AND done=''"
+                                       " ORDER BY due='' , due, id", (project["id"],)):
+                    # La fecha se dice como se habla: un «2026-12-25» leído en voz alta
+                    # no le sirve a nadie.
+                    found += self._hits(row["text"], wanted, project["name"], "lo pendiente",
+                                        spoken(row["due"]) if row["due"] else "")
                 rows = con.execute(
                     "SELECT speaker,body,stamp FROM (SELECT id,speaker,body,stamp FROM turns "
                     "WHERE project=? ORDER BY id DESC LIMIT ?) ORDER BY id",

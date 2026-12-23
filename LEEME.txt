@@ -38,10 +38,16 @@ Hablando también puedes pedirle cosas, no solo conversar:
   "apunta que hay que revisar el VEX-03 el lunes"
   "léeme las notas"
   "qué apunté sobre el VEX-03" / "qué sé de Hidrotec"
+  "recuérdame llamar a Hidrotec el viernes"
+  "qué tengo pendiente"  ·  "ya hice lo del seguro"
   "en qué proyecto estoy" / "abre el proyecto Torre Norte"
   "repite eso"  ·  "qué puedes hacer"
 
-La nota se guarda en el proyecto abierto y la verás en Memoria.
+La nota se guarda en el proyecto abierto y la verás en Memoria, igual
+que lo que tengas pendiente, con un botón "Ya está" para cerrarlo.
+Las fechas se entienden dichas en español ("mañana", "el viernes", "el 5
+de enero", "antes del viernes"), y lo que no se entiende se guarda sin
+fecha, dicho claramente: ALPHA no se inventa un vencimiento.
 Preguntar por lo guardado busca en las notas, las actas y lo conversado
 de todos tus proyectos, y te dice de dónde sale cada cosa. Por escrito es
 /busca VEX-03. Lo que hablas no entra en esa búsqueda, porque no se guarda.

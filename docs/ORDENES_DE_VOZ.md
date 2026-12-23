@@ -10,7 +10,10 @@ que cambia es que algunas frases hacen algo en el proyecto abierto.
 | --- | --- | --- |
 | «apunta que hay que revisar el VEX-03 el lunes» | Guarda la nota en el proyecto abierto | `nota guardada` |
 | «léeme las notas» | Lee las últimas ocho en voz alta | `notas` |
-| «qué apunté sobre el VEX-03» · «qué sé de Hidrotec» | Busca en las notas, las actas y lo conversado de **todos** los proyectos, y dice de dónde sale cada pasaje | `buscado en lo guardado` |
+| «qué apunté sobre el VEX-03» · «qué sé de Hidrotec» | Busca en las notas, las actas, lo pendiente y lo conversado de **todos** los proyectos, y dice de dónde sale cada pasaje | `buscado en lo guardado` |
+| «recuérdame llamar a Hidrotec el viernes» | Apunta algo por hacer, con fecha si la dijiste | `apuntado como pendiente` |
+| «qué tengo pendiente» · «qué tengo que hacer» | Lo lee, lo vencido primero | `lo que queda por hacer` |
+| «ya hice lo del seguro» · «ya llamé a Hidrotec» | Lo da por hecho, si no hay duda de cuál es | `dado por hecho` |
 | «en qué proyecto estoy» · «abre el proyecto Torre Norte» | Lo dice · cambia | `proyecto` |
 | «repite eso» | Vuelve a decir lo último | `repetido` |
 | «qué puedes hacer» | Enumera esto mismo, hablando | `qué sé hacer` |
@@ -41,6 +44,29 @@ Dos cosas que no se buscan, y conviene saberlo:
 guarda en el proyecto, igual que la escrita, así que lo que dices en voz alta aparece
 luego en las búsquedas y en el hilo del Asistente. Lo que no se guarda son las órdenes:
 «apunta que X» ya dejó X en las notas.
+
+## Lo que queda por hacer, y sus fechas
+
+Un asistente que no sabe lo que tienes pendiente no es un asistente. `motor/pending.py`
+lee la fecha de lo que dices —«hoy», «mañana», «pasado mañana», «el viernes», «el 5 de
+enero», «en 3 días», «la semana que viene», «antes del viernes»— y guarda el pendiente en
+el proyecto abierto. Aparecen en **Memoria · Lo que queda por hacer**, con un botón «Ya
+está», y lo vencido se marca.
+
+La regla que manda, y que está probada una y otra vez: **una fecha nunca se adivina**. Si
+lo dicho no encaja con una de las formas reconocidas, el pendiente se guarda sin fecha y
+ALPHA lo dice. Inventar un vencimiento es peor que no tener ninguno, porque parece un dato.
+De ahí salen dos distinciones que costaron encontrar:
+
+- «Revisar el informe **del lunes pasado**» no vence el lunes que viene: habla del pasado,
+  y se guarda sin fecha.
+- «Enviar el acta **antes del viernes**» sí es un plazo, y «la reunión **de mañana**»
+  también. El «de» solo estorba delante de un día de la semana.
+
+Darlo por hecho tiene su propio cuidado. «Ya hice lo del seguro» encuentra «pagar el
+seguro» comparando las palabras con peso, no la frase entera, porque nadie repite el
+pendiente tal cual lo apuntó. Pero **si hay la más mínima duda, pregunta cuál**: cerrar el
+que no era deja la tarea de verdad sin volver a aparecer nunca.
 
 ## Por qué el modelo no decide esto
 

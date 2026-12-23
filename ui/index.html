@@ -67,6 +67,10 @@
   </section>
   <section id="memory" class="panel">
     <h1>Memoria del proyecto</h1><p>ALPHA incluye los últimos 1.350 caracteres de estas notas en cada consulta al modelo local.</p>
+    <div class="card"><h3>Lo que queda por hacer</h3>
+      <p id="pendingInfo" class="muted" aria-live="polite">Dile «recuérdame llamar a Hidrotec el viernes», o escribe /pendiente.</p>
+      <ul id="pendingList"></ul>
+    </div>
     <label for="notes">Notas y criterios</label>
     <textarea id="notes" maxlength="500000" placeholder="Agrega criterios de diseño, referencias de equipo o decisiones del proyecto."></textarea>
     <div class="toolbar"><button id="saveNotes" class="primary">Guardar notas</button><button id="downloadNotes">Descargar TXT</button></div>

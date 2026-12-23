@@ -66,3 +66,9 @@ dialog::backdrop{background:#030812b8}dialog h3{margin-bottom:25px}dialog .toolb
 #auditList span{color:var(--dim);font-variant-numeric:tabular-nums}
 #auditList code{color:var(--a);margin-left:auto;overflow-wrap:anywhere}
 #auditList .failed code{color:#ffc59c}
+
+#pendingList{list-style:none;margin:0;padding:0}
+#pendingList li{display:flex;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid var(--line)}
+#pendingList li:last-child{border-bottom:0}
+#pendingList li span{flex:1}
+#pendingList li.late span{color:#ffc59c}

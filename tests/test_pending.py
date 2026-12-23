@@ -1,0 +1,174 @@
+"""Lo que queda por hacer, y las fechas dichas hablando.
+
+La regla que se prueba aquí una y otra vez: una fecha nunca se adivina.
+"""
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+
+from motor.actions import Actions
+from motor.contracts import Problem
+from motor.pending import due, key_words, spoken
+from motor.projects import Projects
+
+WEDNESDAY = date(2026, 12, 23)
+
+
+class DateTests(unittest.TestCase):
+    def check(self, said, when, rest):
+        read, left = due(said, WEDNESDAY)
+        self.assertEqual((read.isoformat() if read else None, left), (when, rest), said)
+
+    def test_the_plain_ways_of_saying_a_day(self):
+        self.check("llamar a Hidrotec hoy", "2026-12-23", "llamar a Hidrotec")
+        self.check("pagar el seguro mañana", "2026-12-24", "pagar el seguro")
+        self.check("comprar filtros pasado mañana", "2026-12-25", "comprar filtros")
+
+    def test_a_weekday_means_the_next_one(self):
+        self.check("llamar el viernes", "2026-12-25", "llamar")
+        # Dicho en viernes, «el viernes» es el de dentro de siete días, no hoy.
+        again, _ = due("llamar el viernes", date(2026, 12, 25))
+        self.assertEqual(again.isoformat(), "2027-01-01")
+
+    def test_a_date_with_its_month(self):
+        self.check("pagar el seguro el 5 de enero", "2027-01-05", "pagar el seguro")
+        self.check("revisar el 30 de diciembre", "2026-12-30", "revisar")
+
+    def test_counting_days_and_weeks(self):
+        self.check("mandar los planos en 3 días", "2026-12-26", "mandar los planos")
+        self.check("revisar en 2 semanas", "2027-01-06", "revisar")
+        self.check("mirar esto la semana que viene", "2026-12-30", "mirar esto")
+
+    def test_what_is_not_understood_is_left_without_a_date(self):
+        """Inventar un vencimiento es peor que no tener ninguno: parece un dato."""
+        self.check("terminar el informe", None, "terminar el informe")
+        self.check("llamar cuando pueda", None, "llamar cuando pueda")
+        self.check("cerrar el 31 de febrero", None, "cerrar el 31 de febrero")
+
+    def test_the_past_is_not_a_deadline(self):
+        """«El informe del lunes pasado» no vence el lunes que viene."""
+        self.check("revisar el informe del lunes pasado", None,
+                   "revisar el informe del lunes pasado")
+        self.check("repasar el acta del viernes", None, "repasar el acta del viernes")
+
+    def test_a_deadline_is_a_deadline(self):
+        """Pero «antes del viernes» sí lo es, y es como se habla."""
+        self.check("enviar el acta antes del viernes", "2026-12-25", "enviar el acta")
+        self.check("entregar hasta el 5 de enero", "2027-01-05", "entregar")
+        self.check("preparar la reunión de mañana", "2026-12-24", "preparar la reunión")
+
+    def test_the_text_keeps_the_words_as_they_were_said(self):
+        """Si se recorta sobre el texto aplanado, «VEX-03» vuelve a perderse."""
+        self.check("mandar el VEX-03 a Bovone mañana", "2026-12-24",
+                   "mandar el VEX-03 a Bovone")
+
+
+class SpokenTests(unittest.TestCase):
+    def test_a_date_is_said_in_relation_to_today(self):
+        """«El 25» obliga a calcular; lo que importa es si es hoy o si ya venció."""
+        self.assertEqual(spoken("2026-12-23", WEDNESDAY), "hoy")
+        self.assertEqual(spoken("2026-12-24", WEDNESDAY), "mañana")
+        self.assertEqual(spoken("2026-12-25", WEDNESDAY), "el viernes 25 de diciembre")
+        self.assertTrue(spoken("2026-12-20", WEDNESDAY).startswith("vencido desde"))
+
+    def test_no_date_and_a_broken_date_read_the_same(self):
+        self.assertEqual(spoken("", WEDNESDAY), "sin fecha")
+        self.assertEqual(spoken("no es una fecha", WEDNESDAY), "sin fecha")
+
+    def test_the_words_that_carry_weight(self):
+        self.assertEqual(key_words("lo del seguro"), ["seguro"])
+        self.assertEqual(key_words("ya eso de la cosa"), [])
+
+
+class StoreTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.projects = Projects(Path(self.folder.name))
+
+    def test_the_dated_ones_come_first_and_the_nearest_of_those(self):
+        self.projects.add_pending(1, "sin fecha")
+        self.projects.add_pending(1, "más lejos", "2027-01-05")
+        self.projects.add_pending(1, "mañana mismo", "2026-12-24")
+        self.assertEqual([row["text"] for row in self.projects.pending(1)["pending"]],
+                         ["mañana mismo", "más lejos", "sin fecha"])
+
+    def test_what_is_done_stops_appearing_but_is_not_erased(self):
+        out = self.projects.add_pending(1, "llamar a Hidrotec")
+        which = out["pending"][0]["id"]
+        self.assertEqual(self.projects.finish_pending(1, which)["finished"], "llamar a Hidrotec")
+        self.assertEqual(self.projects.pending(1)["pending"], [])
+        with self.connection() as con:
+            self.assertEqual(con.execute("SELECT count(*) FROM pending").fetchone()[0], 1)
+
+    def connection(self):
+        return self.projects.connection()
+
+    def test_finishing_something_that_is_not_there_is_refused(self):
+        with self.assertRaises(Problem):
+            self.projects.finish_pending(1, 999)
+
+    def test_each_project_keeps_its_own(self):
+        other = self.projects.create("Torre Norte")["project"]["id"]
+        self.projects.add_pending(other, "lo de la torre")
+        self.assertEqual(self.projects.pending(1)["pending"], [])
+        self.assertEqual(len(self.projects.pending(other)["pending"]), 1)
+
+    def test_a_pending_item_has_a_limit(self):
+        with self.assertRaises(Problem):
+            self.projects.add_pending(1, "x" * 301)
+        with self.assertRaises(Problem):
+            self.projects.add_pending(1, "   ")
+
+
+class SpeakingTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.projects = Projects(Path(self.folder.name))
+        self.actions = Actions(self.projects)
+
+    def run_(self, heard):
+        return self.actions.run(1, heard)
+
+    def test_asking_with_nothing_pending(self):
+        self.assertEqual(self.run_("qué tengo pendiente")["answer"],
+                         "No tienes nada pendiente aquí.")
+
+    def test_remembering_and_then_asking(self):
+        said = self.run_("recuérdame llamar a Hidrotec mañana")
+        self.assertEqual(said["acted"], "ACT_REMIND")
+        self.assertIn("mañana", said["answer"])
+        listed = self.run_("qué tengo pendiente")
+        self.assertEqual(listed["acted"], "ACT_PENDING")
+        self.assertIn("llamar a Hidrotec", listed["answer"])
+        self.assertNotIn("\n", listed["answer"], "se lee en voz alta: una sola línea")
+
+    def test_something_overdue_is_said_first(self):
+        self.projects.add_pending(1, "pagar el seguro", "2020-01-01")
+        self.assertIn("pasó de fecha", self.run_("qué tengo pendiente")["answer"])
+
+    def test_it_is_given_as_done_by_what_you_call_it(self):
+        """Nadie repite el pendiente tal cual lo apuntó."""
+        self.run_("recuérdame pagar el seguro del coche")
+        done = self.run_("ya hice lo del seguro")
+        self.assertEqual(done["acted"], "ACT_DONE")
+        self.assertEqual(self.projects.pending(1)["pending"], [])
+
+    def test_when_there_is_any_doubt_it_asks(self):
+        """Dar por hecho el que no era deja la tarea de verdad sin aparecer nunca más."""
+        self.run_("recuérdame llamar a Hidrotec")
+        self.run_("recuérdame llamar a Bovone")
+        asked = self.run_("ya llamé")
+        self.assertEqual(asked["acted"], "ACT_ASKED")
+        self.assertEqual(len(self.projects.pending(1)["pending"]), 2)
+
+    def test_a_reminder_with_no_text_asks_for_it(self):
+        self.assertEqual(self.run_("recuérdame")["acted"], "ACT_ASKED")
+        self.assertEqual(self.run_("recuérdame mañana")["acted"], "ACT_ASKED")
+
+    def test_asking_for_what_is_pending_is_not_a_new_reminder(self):
+        """«Recuérdame qué tengo pendiente» es una pregunta, no un pendiente llamado así."""
+        self.assertEqual(self.run_("recuérdame qué tengo pendiente")["acted"], "ACT_PENDING")
+        self.assertEqual(self.projects.pending(1)["pending"], [])
