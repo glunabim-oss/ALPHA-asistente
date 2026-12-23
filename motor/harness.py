@@ -87,7 +87,9 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
 class Harness:
     def __init__(self, app: Assistant, audit: Audit):
         self.audit = audit
-        self.talk = Conversation(app.engines.complete, Actions(app.projects).run)
+        self.talk = Conversation(app.engines.complete, Actions(app.projects).run,
+                                 keep=app.projects.add_turn,
+                                 recall=app.projects.spoken_context)
         self.tools = registry(app, audit, self.talk)
         self._lock = threading.Lock()
         self._heavy = False

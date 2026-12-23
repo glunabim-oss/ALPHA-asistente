@@ -96,7 +96,10 @@ class ClientTests(unittest.TestCase):
         self.assertTrue(answer["session"])
         self.assertEqual(answer["answer"], "/nota RESPUESTA_PRIVADA")
         project = self.request("open", {"id": 1})[1]
-        self.assertEqual(project["history"], [])
+        # Lo hablado queda guardado como texto; «/nota RESPUESTA_PRIVADA» sigue sin
+        # ejecutarse, que es lo que importa: el proyecto no tiene ninguna nota.
+        self.assertEqual([row["body"] for row in project["history"]],
+                         ["hola, qué tal", "/nota RESPUESTA_PRIVADA"])
         self.assertEqual(project["project"]["notes"], "")
 
     def test_a_dictated_order_acts_and_the_audit_names_it(self):
@@ -107,11 +110,32 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(answer["acted"], "ACT_NOTE")
         self.assertIn("VEX-03", answer["answer"])
         self.assertIn("VEX-03", self.request("open", {"id": 1})[1]["project"]["notes"])
-        # Apuntar no guarda la conversación: la nota sí, lo hablado no.
+        # Una orden no se guarda como conversación: su efecto ya está en las notas.
         self.assertEqual(self.request("open", {"id": 1})[1]["history"], [])
         events = self.ok("audit")["events"]
         self.assertIn("ACT_NOTE", [row["code"] for row in events])
         self.assertNotIn("VEX", json.dumps(events, ensure_ascii=False))
+
+    def test_hanging_up_no_longer_forgets(self):
+        """Lo hablado queda en el proyecto, así que la conversación siguiente lo sabe."""
+        first = self.request("converse", {"id": 1, "session": "", "model": "qwen",
+                                          "heard": "Voy a llamar Luna a mi próxima mascota"})[1]
+        self.assertIs(first["kept"], True)
+        self.request("hush", {"session": first["session"]})
+        again = self.request("converse", {"id": 1, "session": "", "model": "qwen",
+                                          "heard": "¿Qué nombre elegí?"})[1]
+        self.assertNotEqual(again["session"], first["session"])
+        self.assertEqual(again["turn"], 1, "la sesión es nueva aunque recuerde")
+        said = [row["body"] for row in self.request("open", {"id": 1})[1]["history"]]
+        self.assertIn("Voy a llamar Luna a mi próxima mascota", said)
+
+    def test_what_you_said_out_loud_can_be_searched_later(self):
+        """Guardar lo hablado sirve justamente para poder preguntarlo después."""
+        self.request("converse", {"id": 1, "session": "", "model": "qwen",
+                                  "heard": "El VEX-03 llega el jueves por la mañana"})
+        found = self.request("chat", {"id": 1, "question": "/busca VEX-03", "model": "qwen"})[1]
+        self.assertIn("El VEX-03 llega el jueves por la mañana", found["answer"])
+        self.assertIn("lo que dijiste", found["answer"])
 
     def test_what_you_asked_for_never_reaches_the_audit(self):
         """Preguntar por lo guardado dice de qué hablas: la bitácora no puede quedárselo."""

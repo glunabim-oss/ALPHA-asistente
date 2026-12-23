@@ -25,7 +25,8 @@ Se pulsa **Conversar** una vez. ALPHA pide el micrófono, escucha, detecta el fi
 
 ## 2. Límites deliberados
 
-- **El contexto no se guarda.** Vive en memoria y muere al colgar. Una sesión nueva no recupera la anterior.
+- **Lo hablado se guarda en el proyecto** desde el 23/12/2026, por decisión del dueño. Antes el contexto vivía en memoria y moría al colgar; ahora queda en la misma tabla que la conversación escrita, aparece en el hilo del Asistente, se puede buscar con `/busca` y se borra con «Borrar historial». La sesión sigue siendo nueva cada vez —el turno vuelve a contar desde uno—, pero arranca sabiendo lo anterior de **ese** proyecto.
+- **Una orden dictada no se guarda como conversación.** Su efecto ya está en el proyecto: «apunta que X» deja X en las notas, y guardar además la frase duplicaría lo mismo con dos etiquetas.
 - **Lo que se dice no pasa por el intérprete de órdenes de texto.** La voz tiene su propia lista cerrada de órdenes, en `docs/ORDENES_DE_VOZ.md`; lo que no esté en ella se responde hablando, no se ejecuta. Y lo que el modelo conteste nunca se ejecuta.
 - **La bitácora no guarda lo hablado.** Registra `dictate`, `converse` y `hush` con fase, código y duración. Ni la transcripción ni la respuesta.
 - **Una respuesta tardía se descarta.** Si se cuelga mientras el modelo piensa, ese turno deja de valer y no reabre la sesión, ni en el servidor ni en la pantalla.

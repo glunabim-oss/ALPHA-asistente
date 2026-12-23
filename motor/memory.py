@@ -55,6 +55,23 @@ def excerpt(text: str, position: int) -> str:
     return " ".join(piece.split())
 
 
+def said(rows):
+    """Los turnos que son conversación, sin los comandos ni sus respuestas.
+
+    Un comando no es algo que dijeras: «/nota X» ya dejó X en las notas, y la
+    respuesta de «/notas» es un volcado de todas, que haría de espejo y aparecería
+    en cualquier búsqueda. Los turnos llegan en pares, tú y después ALPHA.
+    """
+    out, skip = [], False
+    for row in rows:
+        if row["speaker"] == "Tú":
+            skip = row["body"].lstrip().startswith("/")
+        if skip:
+            continue
+        out.append(row)
+    return out
+
+
 class Memory:
     def __init__(self, projects):
         self.projects = projects
@@ -73,27 +90,10 @@ class Memory:
                     "SELECT speaker,body,stamp FROM (SELECT id,speaker,body,stamp FROM turns "
                     "WHERE project=? ORDER BY id DESC LIMIT ?) ORDER BY id",
                     (project["id"], TURNS)).fetchall()
-                for row in self._said(rows):
+                for row in said(rows):
                     where = "lo que dijiste" if row["speaker"] == "Tú" else "lo que respondió ALPHA"
                     found += self._hits(row["body"], wanted, project["name"], where, row["stamp"])
         return self._once(found)[:limit]
-
-    @staticmethod
-    def _said(rows):
-        """Los turnos que son conversación, sin los comandos ni sus respuestas.
-
-        Un comando no es algo que dijeras: «/nota X» ya dejó X en las notas, y la
-        respuesta de «/notas» es un volcado de todas, que haría de espejo y aparecería
-        en cualquier búsqueda. Los turnos llegan en pares, tú y después ALPHA.
-        """
-        out, skip = [], False
-        for row in rows:
-            if row["speaker"] == "Tú":
-                skip = row["body"].lstrip().startswith("/")
-            if skip:
-                continue
-            out.append(row)
-        return out
 
     @staticmethod
     def _once(found):

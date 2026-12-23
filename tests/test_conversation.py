@@ -49,7 +49,8 @@ class ConversationTests(unittest.TestCase):
         self.assertIn("Luna", self.model.prompts[-1])
         self.assertIn("¿Qué nombre elegí?", self.model.prompts[-1])
 
-    def test_a_new_session_does_not_recover_the_previous_one(self):
+    def test_without_a_project_nothing_is_remembered(self):
+        """Sin proyecto donde guardar, colgar sigue olvidándolo todo."""
         first = turn(self.talk, "Voy a llamar Luna a mi próxima mascota")
         self.talk.stop(first["session"])
         self.assertFalse(self.talk.active)
@@ -146,3 +147,70 @@ class ConversationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RememberingTests(unittest.TestCase):
+    """Lo hablado se guarda en el proyecto, así que la siguiente conversación lo sabe."""
+
+    def setUp(self):
+        self.model = Model()
+        self.saved = []
+        self.talk = Conversation(self.model, act=self.act,
+                                 keep=lambda pid, heard, answer: self.saved.append(
+                                     (pid, heard, answer)),
+                                 recall=lambda pid: [(who, text) for p, who, text in self.stored
+                                                     if p == pid])
+        self.stored = []
+        self.acts = {}
+
+    def act(self, pid, heard, last=""):
+        return self.acts.get(heard)
+
+    def speak(self, heard, session="", pid=1):
+        return self.talk.speak({"id": pid, "session": session, "model": "qwen", "heard": heard})
+
+    def test_what_was_said_is_saved_in_the_project(self):
+        self.speak("¿Cuánto pesa el VEX-03?")
+        self.assertEqual(self.saved, [(1, "¿Cuánto pesa el VEX-03?", "Claro.")])
+
+    def test_an_order_is_not_saved_as_conversation(self):
+        """Su efecto ya está en el proyecto: guardarla otra vez es el ruido de siempre."""
+        self.acts["apunta que falta el filtro"] = {"answer": "Apuntado.", "acted": "ACT_NOTE"}
+        done = self.speak("apunta que falta el filtro")
+        self.assertEqual(self.saved, [])
+        self.assertIs(done["kept"], False)
+
+    def test_a_new_conversation_starts_knowing_the_last_one(self):
+        """La prueba de «Luna», pero colgando en medio: es lo que se pidió recordar."""
+        self.stored = [(1, "Tú", "Voy a llamar Luna a mi próxima mascota"),
+                       (1, "ALPHA", "Buen nombre.")]
+        self.speak("¿Qué nombre elegí?")
+        self.assertIn("Luna", self.model.prompts[-1])
+
+    def test_each_project_remembers_its_own(self):
+        """Abrir otro proyecto no puede arrastrar la conversación del anterior."""
+        self.stored = [(1, "Tú", "Voy a llamar Luna a mi próxima mascota")]
+        self.speak("¿Qué nombre elegí?", pid=2)
+        self.assertNotIn("Luna", self.model.prompts[-1])
+
+    def test_a_turn_of_an_ended_session_is_not_saved(self):
+        """Si la sesión terminó mientras el modelo pensaba, ese turno no vale ni se guarda."""
+        session = self.talk.start(1)
+        self.model.release = threading.Event()
+        self.model.entered.clear()
+        outcome = []
+
+        def ask():
+            try:
+                outcome.append(self.speak("¿Y el caudal?", session))
+            except Problem as exc:
+                outcome.append(exc.code)
+
+        thread = threading.Thread(target=ask)
+        thread.start()
+        self.assertTrue(self.model.entered.wait(5))
+        self.talk.stop(session)
+        self.model.release.set()
+        thread.join(5)
+        self.assertEqual(outcome, ["VOICE_STALE"])
+        self.assertEqual(self.saved, [])

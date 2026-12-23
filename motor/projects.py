@@ -5,6 +5,7 @@ from pathlib import Path
 import sqlite3
 
 from .contracts import Problem
+from .memory import said
 
 
 class Projects:
@@ -53,6 +54,19 @@ class Projects:
         projects = con.execute("SELECT id,name FROM workspaces ORDER BY id")
         return {"projects": [dict(row) for row in projects], "project": self._project(con, pid),
                 "history": self._history(con, pid)}
+
+    def spoken_context(self, pid, pairs=12):
+        """Lo último que se habló o escribió en el proyecto, para que ALPHA lo recuerde.
+
+        Van los dos lados de la conversación, en orden, sin los comandos: «/notas»
+        volcaría todas las notas dentro del contexto y desplazaría lo que sí importa.
+        """
+        with self.connection() as con:
+            rows = con.execute(
+                "SELECT speaker,body FROM (SELECT id,speaker,body FROM turns "
+                "WHERE project=? ORDER BY id DESC LIMIT ?) ORDER BY id",
+                (pid, 2 * pairs + 4)).fetchall()
+        return [(row["speaker"], row["body"]) for row in said(rows)][-2 * pairs:]
 
     def open(self, pid):
         with self.connection() as con:

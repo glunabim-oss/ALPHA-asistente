@@ -44,9 +44,15 @@ Borrar y cerrar no se hacen dictados, a propósito: para eso están los
 botones, y así una palabra mal oída no se lleva nada por delante.
 
 Necesita el reconocimiento de voz preparado en Equipo y una voz en
-español instalada en Windows. Lo que hablas no se guarda en el proyecto
-ni se ejecuta como orden, y la bitácora anota el turno pero no su texto.
-Para dejar un texto por escrito en el proyecto, usa Dictar y Enviar.
+español instalada en Windows.
+
+Lo que hablas SE GUARDA en el proyecto, en tu PC: aparece en el hilo del
+Asistente, lo encuentra /busca y colgar ya no lo olvida, así que una
+conversación nueva arranca sabiendo la anterior. Para borrarlo, usa
+Borrar historial en el Asistente. Las órdenes dictadas no se guardan como
+conversación, porque su efecto ya queda en las notas. La bitácora sigue
+sin anotar una palabra de lo que dices: solo el turno y cómo acabó.
+Para dejar un texto por escrito sin conversar, usa Dictar y Enviar.
 
 ACCESO DIRECTO Y ARRANQUE SIN CONSOLA
 

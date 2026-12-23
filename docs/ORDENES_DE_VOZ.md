@@ -37,9 +37,10 @@ Dos cosas que no se buscan, y conviene saberlo:
   encontraría los resultados de la anterior y el ruido crecería solo. Por eso la
   respuesta a `/busca` se ve en pantalla pero no sobrevive a una recarga.
 
-**Lo hablado por voz tampoco se busca**, porque no se guarda: la conversación por voz
-vive en memoria y muere al colgar. Si quieres que ALPHA recuerde lo que le dices
-hablando, esa es una decisión aparte, y cambia qué queda escrito en tu disco.
+**Lo hablado por voz también se busca.** Desde el 23/12/2026 la conversación por voz se
+guarda en el proyecto, igual que la escrita, así que lo que dices en voz alta aparece
+luego en las búsquedas y en el hilo del Asistente. Lo que no se guarda son las órdenes:
+«apunta que X» ya dejó X en las notas.
 
 ## Por qué el modelo no decide esto
 
