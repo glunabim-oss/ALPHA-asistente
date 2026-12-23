@@ -520,7 +520,9 @@ $('saveVoiceTools').onclick=async()=>{
 // ───── Que ALPHA vea la pantalla ────
 const EYES='qwen2.5vl:7b';
 function eyesState(){
-  const ready=!!info?.models.includes(EYES);
+  // `info.models` son los modelos de CONVERSAR, y el de vista no conversa: no
+  // sale ahí nunca. Preguntarle a esa lista daba «no instalado» para siempre.
+  const ready=!!info?.eyes;
   $('pullEyes').hidden=!info?.online||ready;
   $('eyesInfo').textContent=!info?'Pulsa Actualizar para comprobarlo.'
     :ready?'Instalado. Ya puedes decirle que mire la pantalla.'
@@ -552,7 +554,7 @@ function downloading(model,where,done){
   },PULL_EVERY);
 }
 $('pullEyes').onclick=async()=>{
-  if(!info?.online||info.models.includes(EYES))return;
+  if(!info?.online||info.eyes)return;
   if(!confirm('¿Descargar '+EYES+'? Son unos 6 GB y tarda un rato.'))return;
   $('pullEyes').disabled=true;
   try{
@@ -563,8 +565,12 @@ $('pullEyes').onclick=async()=>{
       await refresh();
       // Descargado pero sin aparecer en Ollama: decirlo, porque «no está
       // instalado» después de bajar seis gigas no explica nada.
-      if(ok&&!info?.models?.includes(EYES))
-        $('eyesInfo').textContent='Se ha descargado, pero Ollama no lo lista. Pulsa Actualizar.';
+      // Si aun asi no aparece, decir QUE lista Ollama: «no lo lista» a secas
+      // deja al usuario sin nada que mirar.
+      if(ok&&!info?.eyes)
+        $('eyesInfo').textContent='Se ha descargado, pero Ollama no lista '+EYES+'. '
+          +(info?.others?.length?'Lo que sí lista: '+info.others.join(', ')+'.'
+                                :'Pulsa Actualizar.');
     });
   }catch(e){$('pullEyes').disabled=false;notice(e.message,true);}
 };

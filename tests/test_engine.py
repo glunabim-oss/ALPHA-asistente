@@ -1,6 +1,7 @@
 """El motor local: una vuelta del bucle de agente."""
 
 import unittest
+from unittest import mock
 
 
 
@@ -185,3 +186,53 @@ class ReleaseTests(unittest.TestCase):
         out = self.local.release_models()
         self.assertEqual(out["freed"], [])
         self.assertTrue(out["why"])
+
+
+class EyesInstalledTests(unittest.TestCase):
+    """El modelo que mira la pantalla no salía nunca como instalado.
+
+    `available()` filtra por MODELS, que son los que sirven para conversar, y
+    el de vista no está ahí a propósito: no conversa. Preguntarle a esa lista
+    si está el de vista daba «no» siempre, así que la descarga terminaba bien
+    y la vista no funcionaba nunca. Ni una vez.
+    """
+
+    def _tags(self, *names):
+        from motor import local
+        return mock.patch.object(
+            local, "ask_server",
+            lambda ruta, *a, **k: {"models": [{"name": n} for n in names]})
+
+    def test_the_vision_model_counts_as_installed(self):
+        from motor import local
+        with self._tags("qwen3:8b", local.EYES):
+            self.assertTrue(local.eyes_here())
+
+    def test_without_it_it_is_not_installed(self):
+        from motor import local
+        with self._tags("qwen3:8b"):
+            self.assertFalse(local.eyes_here())
+
+    def test_it_is_not_offered_as_a_model_to_talk_to(self):
+        # Sale de la lista de conversar a propósito: no sirve para eso.
+        from motor import local
+        with self._tags("qwen3:8b", local.EYES):
+            self.assertNotIn(local.EYES, local.available())
+
+    def test_a_model_on_another_machine_does_not_count(self):
+        from motor import local
+        with mock.patch.object(local, "ask_server", lambda *a, **k: {
+                "models": [{"name": local.EYES, "remote_host": "otro"}]}):
+            self.assertFalse(local.eyes_here())
+
+    def test_the_card_can_say_what_ollama_does_list(self):
+        from motor import local
+        with self._tags("llava:7b", "qwen3:8b"):
+            self.assertEqual(local.unknown_models(), ["llava:7b"])
+
+    def test_looking_at_the_screen_works_once_it_is_installed(self):
+        # La prueba que faltaba: que look() deje de decir EYES_MISSING.
+        from motor import local
+        with self._tags("qwen3:8b", local.EYES):
+            self.assertTrue(local.eyes_here(),
+                            "con el modelo puesto, mirar la pantalla no puede negarse")

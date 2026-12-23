@@ -12,6 +12,9 @@
 - La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
   reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
   misma voz que la conversación.
+- El modelo que mira la pantalla no salía nunca como instalado: se preguntaba
+  por la lista de modelos de conversar, donde no está a propósito. La vista no
+  había funcionado ni una vez.
 - Equipo dice si la voz natural va en la gráfica o en el procesador. En el
   procesador cada frase tarda bastante, que no es lo mismo que «funciona».
 - Equipo dice quién ocupa la gráfica y tiene un botón para soltarla. Son 12 GB

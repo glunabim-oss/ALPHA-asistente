@@ -41,23 +41,49 @@ def ask_server(path, body=None, timeout=4):
         cl.close()
 
 
-def available():
+def _tags():
+    """Los nombres que Ollama tiene aqui, sin los que viven en otra maquina."""
     items = ask_server("tags").get("models")
     if not isinstance(items, list) or any(
             not isinstance(item, dict) or not isinstance(item.get("name"), str) for item in items):
         raise Problem("Ollama devolvió una lista de modelos ilegible.", "MODEL_LIST", 502)
-    return [m for m in MODELS if any(x.get("name") == m and not x.get("remote_host")
-                                    and not x.get("remote_model") for x in items)]
+    return [x["name"] for x in items
+            if not x.get("remote_host") and not x.get("remote_model")]
+
+
+def available():
+    """Los que sirven para conversar. El de vista NO entra: no conversa."""
+    here = _tags()
+    return [m for m in MODELS if m in here]
+
+
+def eyes_here():
+    """Si el modelo que mira la pantalla esta instalado.
+
+    Iba por available(), que filtra por MODELS, y el de vista no esta en MODELS
+    porque no sirve para conversar. Asi que daba «no instalado» siempre: la
+    descarga terminaba bien y la vista no funcionaba nunca. Hay que preguntar
+    por los nombres de Ollama, no por la lista de conversar.
+    """
+    return EYES in _tags()
+
+
+def unknown_models():
+    """Lo que Ollama lista y ALPHA no reconoce. Para poder decir que hay."""
+    return [n for n in _tags() if n not in MODELS and n != EYES]
 
 
 def diagnostics():
-    result = dict(host=HOST, audio=False, online=False, models=[], path=str(ROOT))
+    result = dict(host=HOST, audio=False, online=False, models=[], eyes=False,
+                  others=[], path=str(ROOT))
     try:
         result["audio"] = audio_ready()
     except OSError:
         result["audio"] = None
     try:
         result["models"] = available()
+        result["eyes"] = eyes_here()
+        result["others"] = unknown_models()
         result["online"] = True
     except Problem as exc:
         result["model_error"] = exc.code
@@ -172,7 +198,7 @@ def look_at(image: bytes, asked: str, tokens=500):
     La imagen no sale de aqui: va a Ollama, en 127.0.0.1. Ni se guarda mas alla
     de la captura, que ya esta en tu disco porque tu la pediste.
     """
-    if EYES not in available():
+    if not eyes_here():
         raise Problem(
             "Para que ALPHA vea la pantalla hace falta el modelo " + EYES
             + ". Puedes descargarlo en Equipo.", "EYES_MISSING", 409)
