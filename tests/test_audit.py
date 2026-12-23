@@ -56,6 +56,24 @@ class AuditTests(unittest.TestCase):
             list(pool.map(finish, range(12)))
         self.assertEqual(self.log.report()["count"], 13)
 
+    def test_audit_failure_while_closing_keeps_the_application_usable(self):
+        """Si falla el registro del cierre, ALPHA debe seguir aceptando trabajo."""
+        class FailsOnce(Audit):
+            """Primera escritura de la etapa RUN imposible, por ejemplo sin espacio."""
+            broken = True
+
+            def append(inner, run_id, action, phase, code, elapsed_ms):
+                if phase == "RUN" and inner.broken:
+                    inner.broken = False
+                    raise AuditError()
+                return super().append(run_id, action, phase, code, elapsed_ms)
+
+        harness = Harness(Assistant(Projects(self.root), Engines(*[None] * 5)), FailsOnce(self.root))
+        with self.assertRaises(Problem) as raised:
+            harness.run(uuid.uuid4().hex, "quit", 2, lambda n: b"{}")
+        self.assertEqual(raised.exception.code, "AUDIT_UNAVAILABLE")
+        self.assertEqual(harness.run(uuid.uuid4().hex, "quit", 2, lambda n: b"{}"), {"done": True})
+
     def test_no_execution_without_audit(self):
         projects = Projects(self.root)
         harness = Harness(Assistant(projects, Engines(None, None, None, None, None)), self.log)

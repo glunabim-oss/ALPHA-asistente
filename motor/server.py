@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import secrets
+import sys
 import threading
 import uuid
 
@@ -26,6 +27,12 @@ class LocalServer(ThreadingHTTPServer):
     @property
     def link(self):
         return self.origin + "/#" + self.key
+
+    def handle_error(self, request, client_address):
+        """Una ventana cerrada a mitad de una operación no es un fallo que informar."""
+        kind = sys.exc_info()[0]
+        if kind is None or not issubclass(kind, (ConnectionError, TimeoutError)):
+            super().handle_error(request, client_address)
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -4,6 +4,12 @@
 
 Organización del repositorio, archivo del prototipo inicial en C#, plan, criterios de validación y plantillas de seguimiento.
 
+Correcciones propuestas sobre 0.1.1-rc2, aún sin número de versión propio:
+
+- Un cierre rechazado o con fallo de bitácora ya no deja ALPHA sin aceptar operaciones. Antes había que terminar el proceso desde la consola.
+- Cerrar la ventana a mitad de una operación ya no escribe un seguimiento de Python en la consola.
+- El navegador que no admite grabación muestra su propio código MIC_UNSUPPORTED.
+
 ## 0.1.1-rc2 · 22 de diciembre de 2026
 
 - Se corrigió un fallo de inicio del diagnóstico de Windows al buscar nvidia-smi.exe. Faltaba importar pathlib en rc1.

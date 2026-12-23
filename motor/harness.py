@@ -96,13 +96,18 @@ class Harness:
                 self._heavy = True
             if action == "quit":
                 self._closing = True
+        done = False
         try:
             yield
+            done = True
         finally:
             with self._lock:
                 self._active -= 1
                 if tool.heavy:
                     self._heavy = False
+                # Un cierre que no llegó a completarse no puede dejar la plaza tomada.
+                if action == "quit" and not done:
+                    self._closing = False
 
     def run(self, run_id: str, route: str, size: int, read: Callable[[int], bytes]):
         started = monotonic_ns()
@@ -149,9 +154,6 @@ class Harness:
                 event("ERROR", "INTERNAL")
                 raise Problem("La operación falló. Consulta la bitácora en Equipo.", "INTERNAL", 500) from None
         except AuditError:
-            if action == "quit" and executing:
-                with self._lock:
-                    self._closing = False
             message = ("No pude registrar el resultado. Revisa los cambios antes de repetir la operación."
                        if executing else "No pude verificar la bitácora. Se detuvo la operación.")
             raise Problem(message, "AUDIT_UNAVAILABLE", 503) from None
