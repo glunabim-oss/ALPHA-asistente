@@ -168,6 +168,40 @@ def tail(heard: str, flat: str, source: list[int], marks: tuple) -> str:
     return FILLER.sub("", rest, count=1).strip(" ,.:;-")
 
 
+# Los grupos de la ayuda, y las palabras que despiertan cada uno. Viven aqui
+# porque reconocerlos es cosa de esta capa; los textos que se contestan estan en
+# actions.py, que importa de aqui. Al reves seria un ciclo de importaciones.
+#
+# Una prueba exige que los nombres de aqui y las respuestas de alli sean los
+# mismos: si no, una frase podria entrar como ayuda y luego no tener que
+# contestar.
+HELP_GROUPS = (
+    ("notas", ("nota", "notas", "apunte", "apuntes", "buscar", "busca",
+               "reunion", "reuniones", "acta", "actas")),
+    ("pendientes", ("pendiente", "pendientes", "recordar", "recuerdame",
+                    "agenda", "aviso", "avisos", "fecha", "fechas")),
+    ("escribir", ("escribir", "escribe", "redactar", "redacta", "correo",
+                  "correos", "carta", "cartas")),
+    ("equipo", ("equipo", "pc", "ordenador", "abrir", "abre", "programa",
+                "programas", "volumen", "musica", "pantalla", "bloquear")),
+    ("fuera", ("fuera", "internet", "tiempo", "wikipedia")),
+)
+
+
+def help_topic(said: str):
+    """El grupo de la ayuda que nombra la frase, o None.
+
+    Lo usan `read` -para decidir si una pregunta va sobre ALPHA- y `_help`
+    -para contestarla-. Un solo criterio: con dos, una frase podria entrar como
+    ayuda y luego no encontrar su grupo.
+    """
+    padded = " " + (said or "") + " "
+    for name, marks in HELP_GROUPS:
+        if any(" " + mark + " " in padded for mark in marks):
+            return name
+    return None
+
+
 def read(heard: str):
     """La orden que se reconoce, o None si esto es conversación y no una orden."""
     flat, source = normalize(heard)
@@ -215,7 +249,20 @@ def read(heard: str):
 
     if any(mark in joined for mark in ("que puedes hacer", "que sabes hacer", "que ordenes",
                                        "que te puedo pedir", "para que sirves", "ayuda")):
-        return Intent("help")
+        return Intent("help", text=joined)
+
+    # «Cuentame de los pendientes», «que haces con los correos»: el detalle de
+    # un grupo de la ayuda.
+    #
+    # Hace falta la apertura Y que nombre un grupo. Con la apertura sola,
+    # «explicame que es un VEX» se convertia en una pregunta sobre ALPHA en vez
+    # de una explicacion: justo el bot basico que esto venia a quitar. Y
+    # «explicame» se cayo de la lista: es la apertura mas normal del mundo para
+    # preguntar por cualquier otra cosa.
+    if any(joined.startswith(mark) for mark in
+           ("cuentame de", "cuentame lo de", "hablame de", "que haces con",
+            "que haces en", "detalle de")) and help_topic(joined):
+        return Intent("help", text=joined)
 
     if any(word in ("repite", "repitelo", "repiteme", "repitemelo") for word in words) \
             or "otra vez" in joined:

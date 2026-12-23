@@ -30,10 +30,22 @@ class ActionTests(unittest.TestCase):
         self.assertIn("pedir cotización a Hidrotec", answer)
 
     def test_alpha_can_say_what_it_understands(self):
-        """Con una lista cerrada de órdenes, poder preguntarla no es un adorno."""
+        """Con una lista cerrada de órdenes, poder preguntarla no es un adorno.
+
+        Antes esta prueba exigía que la respuesta recitara «busco», «repito» y
+        «proyecto». Eso llenó la frase: 338 caracteres, 23 segundos hablados.
+        Ahora dice los grupos y el detalle se pide, así que lo que se comprueba
+        es que los nombre y que ofrezca contarlos.
+        """
         answer = self.actions.run(self.pid, "qué puedes hacer")["answer"].lower()
-        for word in ("nota", "notas", "busco", "proyecto", "repito"):
-            self.assertIn(word, answer)
+        for group in ("notas", "pendientes", "escribir", "pc", "fuera"):
+            self.assertIn(group, answer, "no nombra " + group)
+        self.assertIn("pregúntame", answer, "no ofrece contar el detalle")
+
+    def test_asking_for_one_group_gives_its_detail(self):
+        answer = self.actions.run(self.pid, "qué haces con las notas")["answer"].lower()
+        self.assertIn("acta", answer)
+        self.assertNotIn("cinco cosas", answer, "volvió a dar los grupos")
 
     def test_repeating_says_the_last_answer_again(self):
         done = self.actions.run(self.pid, "repite", last="Estás en Torre Norte.")

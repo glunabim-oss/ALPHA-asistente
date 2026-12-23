@@ -7,7 +7,7 @@ o cierra no se acepta dictado, por si una palabra llega mal.
 
 from .contracts import Problem
 from .control import STEP, lock, press, screenshot
-from .intents import normalize, read
+from .intents import help_topic, normalize, read
 from .launch import open_thing, resolve
 from .memory import Memory
 from .outside import spoken_weather, weather, wiki
@@ -23,16 +23,37 @@ EMPTY = {"today": "Para hoy no tienes nada.",
          "week": "Esta semana no tienes nada.",
          "all": "No tienes nada pendiente en ningún proyecto."}
 HITS_ALOUD = 3
-# Se lee en voz alta, así que va por grupos y no por lista. Más de medio minuto
-# hablando es un discurso, y nadie espera a oírlo entero.
-# Esta lista esta LLENA: cabe en una respuesta hablada de unos 23 segundos y ya
-# los ocupa. La siguiente capacidad no entra quitando palabras a las de antes;
-# habra que decir las cuatro grandes y ofrecer el detalle, no recitarlo todo.
-HELP = ("Apunto notas y busco en lo guardado. Llevo tus pendientes: lo de hoy y el "
-        "aviso a su hora. Redacto correos, cartas y notas. Abro programas, "
-        "carpetas y páginas. Mando en el equipo: volumen, música, bloquear. Miro "
-        "tu pantalla. Te cambio de proyecto y repito lo último. En Equipo, el "
-        "tiempo y Wikipedia. Borrar y cerrar no los hago dictados.")
+# Se lee en voz alta. La versión anterior recitaba las catorce capacidades en
+# 338 caracteres —unos 23 segundos— y estaba llena: la siguiente no entraba sin
+# quitarle palabras a las de antes. Y recitar una lista es justo lo que hace
+# que ALPHA suene a máquina.
+#
+# Ahora dice los grupos y ofrece el detalle. Crece sin alargarse: una capacidad
+# nueva entra en su grupo, no en la frase hablada.
+HELP = ("Cinco cosas: tus notas, tus pendientes, escribir por ti, mandar en este "
+        "PC y mirar fuera. Pregúntame por cualquiera y te la cuento. "
+        "Borrar y cerrar no los hago dictados.")
+
+# El detalle de cada grupo, tambien hablado: cada uno corto por su cuenta. Las
+# palabras que despiertan cada grupo estan en intents.HELP_GROUPS; aqui solo lo
+# que se contesta. Una prueba exige que los nombres coincidan en los dos sitios.
+HELP_MORE = {
+    "notas":
+        "Apunto lo que me dictes en el proyecto abierto, grabo una reunión y te "
+        "hago el acta, y busco en todo lo guardado: apuntes, actas y pendientes.",
+    "pendientes":
+        "Llevo lo que tienes pendiente, con fecha o sin ella. Te digo lo de hoy "
+        "o lo de esta semana, y te aviso a su hora.",
+    "escribir":
+        "Redacto un correo, una carta o una nota interna con lo que sé de tus "
+        "proyectos. Tú lo corriges y lo mandas: yo no mando nada.",
+    "equipo":
+        "Abro programas, carpetas y páginas que ya están aquí. Subo el volumen, "
+        "paso o paro la música, bloqueo la sesión y miro tu pantalla.",
+    "fuera":
+        "Lo único que sale de este PC: el tiempo que hace y una búsqueda en "
+        "Wikipedia. Todo lo demás se queda aquí.",
+}
 
 
 def _late(rows) -> list[str]:
@@ -67,7 +88,9 @@ class Actions:
             return {"answer": str(exc), "acted": "ACT_REFUSED"}
 
     def _help(self, pid, intent):
-        return {"answer": HELP, "acted": "ACT_HELP"}
+        # Si nombra un grupo, el detalle de ese grupo. Si no, los grupos.
+        group = help_topic(getattr(intent, "text", "") or "")
+        return {"answer": HELP_MORE.get(group) or HELP, "acted": "ACT_HELP"}
 
     def _repeat(self, pid, intent):
         if not self.last:
