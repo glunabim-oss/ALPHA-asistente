@@ -296,6 +296,27 @@ function folderView(folder){
   if(name)$('folderExample').textContent=name;
 }
 
+// ───── Que ALPHA vea la pantalla ────
+const EYES='qwen2.5vl:7b';
+function eyesState(){
+  const ready=!!info?.models.includes(EYES);
+  $('pullEyes').hidden=!info?.online||ready;
+  $('eyesInfo').textContent=!info?'Pulsa Actualizar para comprobarlo.'
+    :ready?'Instalado. Ya puedes decirle que mire la pantalla.'
+    :!info.online?'Ollama no responde: ábrelo y pulsa Actualizar.'
+    :'No está instalado. ALPHA todavía no puede ver.';
+}
+$('pullEyes').onclick=()=>{
+  if(!info?.online||info.models.includes(EYES))return;
+  if(confirm('¿Descargar '+EYES+'? Son unos 6 GB y tarda un rato.')){
+    task('Descargando '+EYES+'. Puede tardar varios minutos…',async()=>{
+      await api('pull',{model:EYES});await refresh();
+      return info.models.includes(EYES)?'ALPHA ya puede ver tu pantalla.'
+                                       :'Comprueba el modelo en Ollama y actualiza.';
+    });
+  }
+};
+
 // ───── Salir a internet ─────────────
 // El unico interruptor de ALPHA que cambia lo que sale de este PC, asi que se
 // lee de la base y nunca se da por supuesto.
@@ -617,6 +638,7 @@ function engineState(){
   $('pull').hidden=!info?.online||installed;
   $('modelStatus').textContent=installed?$('model').selectedOptions[0].text+' local':
     info?.online?'Configurar IA':'IA sin verificar';
+  eyesState();
   $('greeting').textContent=installed?'Escríbeme una pregunta o usa una herramienta del proyecto.':
     'Las herramientas locales están disponibles. Revisa la conversación en Equipo.';
   $('engineInfo').textContent=!info?'Pulsa Actualizar para comprobar los modelos instalados.':
@@ -811,7 +833,7 @@ const ACTED={ACT_NOTE:'nota guardada',ACT_NOTES:'notas',ACT_PROJECT:'proyecto',
   ACT_OPEN:'abierto',ACT_PC:'mandado al equipo',ACT_PC_LOCK:'sesión bloqueada',
   ACT_SHOT:'captura hecha',ACT_CONFIRMED:'hecho con tu permiso',
   ACT_ASKED:'te he preguntado',ACT_WEATHER:'el tiempo, de internet',
-  ACT_WIKI:'Wikipedia'};
+  ACT_WIKI:'Wikipedia',ACT_SEE:'he mirado tu pantalla'};
 const STATES={escuchando:'Te escucho…',transcribiendo:'Entendiendo lo que dijiste…',
   pensando:'ALPHA está pensando…',hablando:'ALPHA responde…',
   pausa:'En pausa · el micrófono está en silencio',reposo:''};

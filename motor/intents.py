@@ -61,6 +61,15 @@ BIG_ORDERS = (
     ("bloquea el pc", "lock"), ("bloquea el ordenador", "lock"),
     ("bloquea la sesion", "lock"), ("bloquea el equipo", "lock"),
 )
+# Lo que se le pregunta a la pantalla cuando no dices que mirar.
+SCREEN_ASK = ("Describe en español, en pocas frases, qué se ve en esta captura "
+              "de pantalla: qué programa está abierto y qué hay en él. No "
+              "inventes nada que no se vea.")
+SCREEN_MARKS = ("que hay en mi pantalla", "que ves en mi pantalla",
+                "que hay en la pantalla", "que ves en la pantalla",
+                "mira mi pantalla", "mira la pantalla", "que estoy viendo",
+                "que ves", "mira esto")
+
 SHOT_MARKS = ("haz una captura", "captura de pantalla", "haz una foto de la pantalla",
               "pantallazo", "captura la pantalla")
 # Lo que puede ir detras de una orden del PC sin cambiarla. Sin esto, «sube el
@@ -242,6 +251,11 @@ def read(heard: str):
         return Intent("pc_big", text=big)
     if whole_order(joined, [(mark, "shot") for mark in SHOT_MARKS]):
         return Intent("shot")
+    # Mirar la pantalla admite cola, porque la cola es la pregunta:
+    # «mira la pantalla y dime qué error pone».
+    for mark in SCREEN_MARKS:
+        if joined == mark or joined.startswith(mark + " "):
+            return Intent("see", text=tail(heard, flat, source, SCREEN_MARKS))
 
     if "proyecto" in words:
         if any(word in words for word in ("abre", "abreme", "cambia", "pasa", "abrir", "cambiar")):

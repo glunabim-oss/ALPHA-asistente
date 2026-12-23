@@ -190,3 +190,64 @@ class ShapeTests(unittest.TestCase):
         named = set(re.findall(r"(ACT_[A-Z_]+):", window))
         missing = sorted(codes - named)
         self.assertEqual(missing, [], "la ventana no sabe cómo llamar a: %s" % missing)
+
+
+class SeeTests(unittest.TestCase):
+    """Ver la pantalla: la captura y la mirada, encadenadas.
+
+    Lo que se vigila: que la imagen no salga del PC, que la captura se quede
+    aunque el modelo falle, y que la pregunta que llega al modelo sea limpia.
+    """
+
+    def setUp(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        self.projects = Projects(root)
+        self.root = root
+        self.actions = Actions(self.projects)
+        self.asked = []
+        import motor.actions as module
+        self.module = module
+        shot = root / "pantalla.png"
+        shot.write_bytes(b"\x89PNG finge que esto es una captura")
+        module.screenshot = lambda folder: {"shot": str(shot)}
+        module.look_at = lambda image, question: (
+            self.asked.append((image, question)), ("Veo Revit abierto.", 1.2))[1]
+        self.addCleanup(setattr, module, "screenshot", control.screenshot)
+
+    def test_it_answers_with_what_the_model_saw(self):
+        out = self.actions.run(1, "qué hay en mi pantalla")
+        self.assertEqual(out["answer"], "Veo Revit abierto.")
+        self.assertEqual(out["acted"], "ACT_SEE")
+
+    def test_the_image_bytes_reach_the_model(self):
+        self.actions.run(1, "mira la pantalla")
+        self.assertTrue(self.asked[0][0].startswith(b"\x89PNG"))
+
+    def test_without_a_question_it_asks_for_a_description(self):
+        self.actions.run(1, "qué ves")
+        self.assertIn("qué se ve en esta captura", self.asked[0][1])
+
+    def test_a_leading_and_is_dropped_from_the_question(self):
+        # «Mira la pantalla Y dime qué error pone»: la «y» sobra.
+        self.actions.run(1, "mira la pantalla y dime qué error pone")
+        self.assertIn("dime qué error pone", self.asked[0][1])
+        self.assertNotIn(": y dime", self.asked[0][1])
+
+    def test_a_question_of_yours_still_demands_spanish(self):
+        self.actions.run(1, "mira la pantalla y dime qué error pone")
+        self.assertIn("en español", self.asked[0][1])
+        self.assertIn("sin inventar", self.asked[0][1])
+
+    def test_the_screenshot_stays_when_the_model_fails(self):
+        self.module.look_at = lambda image, question: (_ for _ in ()).throw(
+            Problem("No está el modelo.", "EYES_MISSING", 409))
+        out = self.actions.run(1, "qué hay en mi pantalla")
+        self.assertIn("modelo", out["answer"])
+        self.assertTrue((self.root / "pantalla.png").is_file(),
+                        "la captura se perdió porque el modelo falló")
+
+    def test_looking_is_not_the_same_as_capturing(self):
+        from motor.intents import read
+        self.assertEqual(read("haz una captura").kind, "shot")
+        self.assertEqual(read("qué hay en mi pantalla").kind, "see")

@@ -7,9 +7,10 @@ o cierra no se acepta dictado, por si una palabra llega mal.
 from pathlib import Path
 
 from .contracts import Problem
-from .intents import normalize, read
+from .intents import SCREEN_ASK, normalize, read
 from .control import STEP, lock, press, screenshot
 from .launch import open_thing, resolve
+from .local import look_at
 from .memory import Memory
 from .outside import spoken_weather, weather, wiki
 from .pending import ALOUD, due, key_words, spoken
@@ -121,13 +122,15 @@ class Actions:
         return {"answer": "Bloqueo la sesión. Hasta ahora.",
                 "acted": "ACT_PC_LOCK", "kept": False}
 
-    def _shot(self, pid, intent):
-        """Una captura, guardada en la carpeta del proyecto si tiene, y si no
-        en la de ALPHA. Donde quedo se dice: una captura perdida no sirve."""
+    def _shots_go(self, pid):
+        """Donde van las capturas: con la obra si el proyecto tiene carpeta."""
         folder = (self.projects.open(pid)["project"].get("folder") or "").strip()
-        where = (Path(folder) / "Capturas ALPHA" if folder
-                 else self.projects.path.parent / "capturas")
-        out = screenshot(where)
+        return (Path(folder) / "Capturas ALPHA" if folder
+                else self.projects.path.parent / "capturas")
+
+    def _shot(self, pid, intent):
+        """Una captura. Donde quedó se dice: una captura perdida no sirve."""
+        out = screenshot(self._shots_go(pid))
         return {"answer": "Captura guardada en " + out["shot"],
                 "acted": "ACT_SHOT", "kept": False}
 
@@ -156,6 +159,32 @@ class Actions:
         out = wiki(intent.text)
         return {"answer": out["title"] + ". " + out["text"] + "\n\n" + out["link"],
                 "acted": "ACT_WIKI", "kept": False}
+
+    def _see(self, pid, intent):
+        """Lo que hay en la pantalla: la captura y la mirada, encadenadas.
+
+        Nada sale del PC. La imagen va a Ollama, en 127.0.0.1, igual que todo
+        lo demás que ALPHA le pregunta.
+        """
+        out = screenshot(self._shots_go(pid))
+        shot = Path(out["shot"])
+        # «Mira la pantalla Y dime qué error pone»: la «y» sobra en la pregunta.
+        asked = (intent.text or "").strip()
+        for start in ("y ", "e ", "a ver "):
+            if asked.lower().startswith(start):
+                asked = asked[len(start):].strip()
+        # Aunque la pregunta sea suya, el modelo contesta en español y sin
+        # inventar: un modelo de vista rellena huecos con lo que parece.
+        asked = (SCREEN_ASK if not asked else
+                 "Mira esta captura de pantalla y responde en español, sin "
+                 "inventar nada que no se vea: " + asked)
+        try:
+            seen, _ = look_at(shot.read_bytes(), asked)
+        except Problem:
+            # La captura se queda: tú la pediste, y vale aunque el modelo falle.
+            raise
+        return {"answer": seen, "acted": "ACT_SEE", "kept": False,
+                "shot": str(shot)}
 
     def _open(self, pid, intent):
         """Abrir algo del PC. Lo que se abre sale de lo que hay instalado y de

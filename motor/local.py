@@ -1,4 +1,5 @@
 """Adaptadores para diagnóstico de Windows y conversación con Ollama local."""
+import base64
 import http.client
 import json
 import socket
@@ -9,6 +10,9 @@ from .hardware import inspect_hardware
 from .voice import ROOT, audio_ready, last_voice
 
 MODELS = ("qwen3:8b", "qwen3:4b")
+# El que mira la pantalla. Va aparte porque no sirve para conversar y porque es
+# una descarga mas, que solo tiene sentido si quieres que ALPHA vea.
+EYES = "qwen2.5vl:7b"
 HOST = socket.gethostname()
 
 
@@ -157,8 +161,35 @@ def run_model(model, system, prompt, tokens=950):
     return ans, round(time.monotonic() - start, 1)
 
 
+def look_at(image: bytes, asked: str, tokens=500):
+    """Lo que hay en una imagen, mirado por un modelo de este PC.
+
+    La imagen no sale de aqui: va a Ollama, en 127.0.0.1. Ni se guarda mas alla
+    de la captura, que ya esta en tu disco porque tu la pediste.
+    """
+    if EYES not in available():
+        raise Problem(
+            "Para que ALPHA vea la pantalla hace falta el modelo " + EYES
+            + ". Puedes descargarlo en Equipo.", "EYES_MISSING", 409)
+    start = time.monotonic()
+    res = ask_server("chat", {
+        "model": EYES, "stream": False, "think": False, "keep_alive": "10m",
+        "options": {"num_ctx": 8192, "num_predict": tokens, "temperature": 0.1},
+        "messages": [{"role": "user", "content": asked,
+                      "images": [base64.b64encode(image).decode("ascii")]}],
+    }, timeout=240)
+    LAST.clear()
+    LAST.update(_breakdown(res), model=EYES)
+    seen = res.get("message", {}).get("content", "").strip()
+    if not seen:
+        raise Problem("El modelo no ha dicho nada de la imagen.", "EYES_EMPTY", 502)
+    return seen, round(time.monotonic() - start, 1)
+
+
 def pull_model(model):
-    if model not in MODELS:
+    # El de la vista tambien se descarga desde aqui, pero no entra en MODELS:
+    # no sirve para conversar, y ofrecerlo para eso seria confundir.
+    if model not in MODELS and model != EYES:
         raise Problem("Modelo no admitido.", "MODEL_DENIED")
     response = ask_server("pull", {"model": model, "stream": False}, timeout=3600)
     if response.get("status") != "success":

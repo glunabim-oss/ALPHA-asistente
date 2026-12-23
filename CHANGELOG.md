@@ -12,6 +12,9 @@
 - La ventana ya habla con la voz de ALPHA: `say` sirve el WAV y la ventana lo
   reproduce, cayendo a la del navegador si no está. «Leer respuesta» usa la
   misma voz que la conversación.
+- Ver la pantalla: «mira la pantalla y dime qué error pone». La captura y un
+  segundo modelo local, encadenados. La imagen no sale del PC. Necesita
+  `qwen2.5vl:7b`, que se descarga en Equipo. Ver `docs/VER.md`.
 - Salir a internet (`motor/outside.py`), lo único de ALPHA que lo hace: el
   tiempo y Wikipedia. Apagado de fábrica, con interruptor en Equipo. Lo único
   que sale es el sitio o el término. Ver `docs/INTERNET.md`.
