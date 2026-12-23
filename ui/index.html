@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/ui.css">
 <script defer src="/voice.js"></script>
 <script defer src="/talk.js"></script>
+<script defer src="/meeting.js"></script>
 <script defer src="/alpha.js"></script>
 </head>
 <body>
@@ -17,7 +18,6 @@
     <button data-page="chat" class="on"><i>◉</i>Asistente</button>
     <button data-page="meeting"><i>≋</i>Reuniones</button>
     <button data-page="memory"><i>▤</i>Memoria</button>
-    <button data-page="hvac"><i>⌗</i>Ductos</button>
   </nav>
   <div class="bottom">
     <button data-page="device"><i>⚙</i>Equipo</button>
@@ -35,7 +35,7 @@
         <canvas id="core" width="740" height="440" aria-hidden="true"></canvas>
         <h1>¿En qué trabajamos?</h1>
         <p id="greeting">Asistente local de ingeniería</p>
-        <div class="prompts"><button id="example">Calcular velocidad</button><button data-page="meeting">Preparar un acta</button><button id="noteBtn">Guardar una nota</button></div>
+        <div class="prompts"><button data-page="meeting">Preparar un acta</button><button id="noteBtn">Guardar una nota</button></div>
       </div>
       <div id="thread" role="log"></div>
     </div>
@@ -54,7 +54,11 @@
     </div>
   </section>
   <section id="meeting" class="panel">
-    <h1>Reuniones</h1><p>Importa un audio autorizado o pega la transcripción. Puedes editar ambos textos antes de exportar.</p>
+    <h1>Reuniones</h1><p>Graba la reunión, importa un audio autorizado o pega la transcripción. Puedes editar ambos textos antes de exportar.</p>
+    <div class="toolbar"><button id="meetRec" class="primary">Grabar la reunión</button>
+      <span id="meetState" class="muted"></span></div>
+    <p class="muted">Se graba en este PC y se va transcribiendo por tramos mientras hablan. Avisa a los presentes
+      antes de empezar.</p>
     <div class="toolbar"><button id="fileBtn">Abrir audio</button><input hidden type="file" id="file" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.flac">
       <button id="toText">Transcribir</button><span id="fileName"></span></div>
     <audio id="player" controls hidden></audio>
@@ -63,27 +67,52 @@
       <div><label for="minutes">Borrador del acta</label>
         <textarea id="minutes" maxlength="500000" placeholder="Acuerdos, responsables y pendientes"></textarea></div></div>
     <div class="toolbar"><button id="make" class="primary">Generar acta</button><button id="export">Descargar Word</button>
-    <button id="clearMeeting">Nueva reunión</button></div>
-    <p class="muted">Un borrador por proyecto. Revisa las cifras y los acuerdos, y descarga el Word antes de empezar otra reunión.</p>
+    <button id="propose">Sacar los pendientes</button><button id="clearMeeting">Guardar y empezar otra</button></div>
+    <div id="proposed" hidden><p class="muted">Lo que ALPHA ha leído en el acta. <b>Nada se apunta hasta que lo marques.</b>
+      Solo propone lo que está escrito: si falta algo, apúntalo tú.</p>
+      <ul id="proposedList"></ul>
+      <div class="toolbar"><button id="keep" class="primary">Apuntar lo marcado</button>
+        <button id="dropProposal">Descartar</button></div></div>
+    <p class="muted">Revisa las cifras y los acuerdos antes de guardar. Las reuniones guardadas se quedan en Memoria y se pueden buscar.</p>
   </section>
   <section id="memory" class="panel">
     <h1>Memoria del proyecto</h1><p>ALPHA incluye los últimos 1.350 caracteres de estas notas en cada consulta al modelo local.</p>
+    <div class="card"><h3>Apuntes</h3>
+      <p class="muted">Lo que vas apuntando, con su día. Cada uno es suyo y se puede quitar.</p>
+      <p class="muted" id="entryInfo"></p>
+      <ul id="entryList" class="rows"></ul></div>
+    <div class="card"><h3>Buscar en todo</h3>
+      <p class="muted">En notas, actas, reuniones guardadas, documentos, pendientes y lo conversado,
+        de todos los proyectos.</p>
+      <form id="findForm" class="toolbar"><input id="findWords" maxlength="120" placeholder="Por ejemplo, VEX-03"
+        autocomplete="off"><button class="primary">Buscar</button></form>
+      <p class="muted" id="findInfo"></p>
+      <ul id="findList" class="rows"></ul></div>
+    <div class="card"><h3>Documentos del proyecto</h3>
+      <p class="muted">Arrastra aquí un archivo de texto o un Word (.docx) y ALPHA lo tendrá en cuenta al
+        responder y al buscar. No sale de este PC. Todavía no lee PDF.</p>
+      <div id="drop" class="drop"><input id="paperFile" type="file" accept=".txt,.md,.csv,.log,.docx"
+        multiple><label for="paperFile">Elegir archivos</label><span>o suéltalos aquí</span></div>
+      <p class="muted" id="paperInfo"></p>
+      <ul id="paperList" class="rows"></ul></div>
+    <div class="card"><h3>Copia de seguridad</h3>
+      <p class="muted">Todo lo que ALPHA guarda, de todos los proyectos, en un zip: la base de datos y un
+        texto que se lee sin ALPHA. Guárdala fuera de este PC.</p>
+      <div class="toolbar"><button id="backup">Descargar una copia</button></div></div>
+    <div class="card"><h3>Este proyecto</h3>
+      <p class="muted">Se llama <b id="thisProject"></b>.</p>
+      <div class="toolbar"><button id="renameProject">Cambiar el nombre</button>
+        <button id="removeProject">Borrar el proyecto</button></div></div>
+    <div class="card"><h3>Reuniones guardadas</h3>
+      <p id="meetingsInfo" class="muted"></p>
+      <ul id="meetingsList"></ul></div>
+    <div class="card"><h3>Lo que queda por hacer</h3>
+      <p id="pendingInfo" class="muted" aria-live="polite">Dile «recuérdame llamar a Hidrotec el viernes», o escribe /pendiente.</p>
+      <ul id="pendingList"></ul>
+    </div>
     <label for="notes">Notas y criterios</label>
-    <textarea id="notes" maxlength="500000" placeholder="Agrega criterios de diseño, referencias de equipo o decisiones del proyecto."></textarea>
+    <textarea id="notes" maxlength="500000" placeholder="Criterios de diseño, referencias de equipo o decisiones del proyecto."></textarea>
     <div class="toolbar"><button id="saveNotes" class="primary">Guardar notas</button><button id="downloadNotes">Descargar TXT</button></div>
-  </section>
-  <section id="hvac" class="panel">
-    <h1>Velocidad en ductos</h1><p>Sección rectangular libre. Usa las dimensiones interiores y el caudal de diseño.</p>
-    <form id="duct">
-      <div class="inputs">
-        <label>Caudal · m³/h<input required id="flow" value="1395" inputmode="decimal"></label>
-        <label>Ancho · mm<input required id="width" value="300" inputmode="decimal"></label>
-        <label>Alto · mm<input required id="height" value="300" inputmode="decimal"></label>
-      </div>
-      <button class="primary">Calcular velocidad</button>
-    </form>
-    <div id="result" hidden><small>VELOCIDAD MEDIA</small><h2 id="speed"></h2><p id="area"></p>
-      <button id="addResult">Guardar en memoria</button></div>
   </section>
   <section id="device" class="panel">
     <h1>Equipo</h1>
@@ -91,10 +120,26 @@
     <div class="card"><div class="row"><h3 id="host">Equipo local</h3><span class="spacer"></span><button id="refresh">Actualizar</button></div>
       <dl id="specs"></dl><p id="hardwareStatus" aria-live="polite" hidden></p>
       <button id="report" disabled>Descargar diagnóstico</button></div>
+    <div class="card"><h3>Sobre ti</h3>
+      <p class="muted">ALPHA sabe en qué día vive. Si le dices quién eres, deja de responder como a un desconocido. Se guarda en este PC y no sale de aquí.</p>
+      <label for="ownerName">Cómo te llamas</label>
+      <input id="ownerName" maxlength="40" autocomplete="off" placeholder="Gabriel">
+      <label for="ownerAbout">Una línea sobre ti</label>
+      <input id="ownerAbout" maxlength="200" autocomplete="off" placeholder="Ingeniero de climatización en GELA, trabajo con Revit">
+      <div class="toolbar"><button id="saveOwner" class="primary">Guardar</button>
+        <span id="ownerState" class="muted" aria-live="polite"></span></div>
+    </div>
     <div class="card"><h3>Entrada y salida de voz</h3><p id="audioInfo"></p>
       <button id="probeVoice">Probar Whisper</button>
       <p id="probeResult" aria-live="polite"></p>
       <p id="voiceInfo" class="muted"></p></div>
+    <div class="card"><h3>Qué tarda ALPHA en este PC</h3>
+      <p class="muted">Medido por ALPHA en esta máquina, sobre lo que ya has usado. No es una prueba
+        sintética: son los tiempos reales de este equipo.</p>
+      <div class="toolbar"><button id="measure" class="primary">Medir</button>
+        <button id="copyMeasure" disabled>Copiar la medición</button></div>
+      <table id="timings" class="grid"></table>
+      <p class="muted" id="timingInfo"></p></div>
     <div class="card"><h3>Caja negra</h3>
       <p id="auditInfo" aria-live="polite">Verifica los registros de ALPHA y revisa las últimas operaciones. La bitácora excluye mensajes, archivos y audios.</p>
       <div class="toolbar"><button id="verifyAudit" class="primary">Verificar bitácora</button>

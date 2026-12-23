@@ -9,11 +9,16 @@ from typing import Callable
 
 from .audit import Audit, AuditError
 from .contracts import Problem
+from .actions import Actions
+from .context import facts
+from .memory import grounding, relevant
+from . import papers
+from . import VERSION
 from .conversation import OUTCOMES, Conversation
-from .ducts import velocity
 from .services import Assistant
 
 MIB = 1024 ** 2
+FOUND = 24      # cuántos pasajes devuelve el buscador de la pantalla
 
 
 @dataclass(frozen=True)
@@ -60,11 +65,60 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "clear": Tool(pid, lambda d, _: projects.clear(d["id"])),
         "save": Tool(pid + (("revision", int), ("source", str), ("minutes", str), ("notes", str)),
                      lambda d, _: projects.save(d)),
-        "word": Tool(pid, lambda d, _: app.export(d["id"])),
+        "word": Tool(pid + (("which", int),), lambda d, _: app.export(d["id"], d["which"])),
+        # Guardar la reunión abierta y volver a abrir una guardada: antes empezar otra
+        # borraba la anterior, y lo que no se hubiera descargado se perdía.
+        "keep": Tool(pid + (("title", str), ("which", int)),
+                     lambda d, _: projects.keep_meeting(d["id"], d["title"], d["which"])),
+        "meeting": Tool(pid + (("which", int),),
+                        lambda d, _: projects.meeting(d["id"], d["which"])),
+        "pending": Tool(pid, lambda d, _: projects.pending(d["id"])),
+        "agenda": Tool((("scope", str),), lambda d, _: projects.agenda(d["scope"])),
+        # Proponer y apuntar son dos herramientas a propósito: lo que el modelo saca
+        # del acta no se guarda hasta que alguien lo marca.
+        "propose": Tool(model + (("source", str),),
+                        lambda d, _: app.propose(d["model"], d["source"]), heavy=True),
+        "remind": Tool(pid + (("text", str), ("due", str)),
+                       lambda d, _: projects.add_pending(d["id"], d["text"], d["due"])),
+        # Corregir y quitar: hasta ahora todo se podia crear y nada deshacer, y un
+        # pendiente mal dictado solo salia dandolo por hecho sin estarlo.
+        "fix": Tool(pid + (("which", int), ("said", str)),
+                    lambda d, _: projects.fix_pending(d["id"], d["which"], d["said"])),
+        "forget": Tool(pid + (("which", int),),
+                       lambda d, _: projects.drop_pending(d["id"], d["which"])),
+        "discard": Tool(pid + (("which", int),),
+                        lambda d, _: projects.drop_meeting(d["id"], d["which"])),
+        "rename": Tool(pid + (("name", str),),
+                       lambda d, _: projects.rename(d["id"], d["name"])),
+        "remove": Tool(pid, lambda d, _: projects.remove(d["id"])),
+        "backup": Tool((), lambda d, _: app.backup(), heavy=True),
+        # El aviso de lo que vence: lo pregunta la ventana cada poco.
+        # Un documento entra en dos pasos: leerlo (bytes, sin nombre) y guardarlo
+        # (nombre y texto ya leído). Así el binario viaja por la puerta que ya existe.
+        # Buscar tenía que escribirse en el chat. Aquí tiene puerta propia.
+        # Lo que tarda ALPHA en esta máquina, medido por ella misma.
+        "timings": Tool((), lambda d, _: {"timings": audit.timings(), "version": VERSION}),
+        "unnote": Tool(pid + (("which", int),),
+                       lambda d, _: projects.drop_note(d["id"], d["which"])),
+        "find": Tool((("words", str),),
+                     lambda d, _: {"found": app.memory.search(d["words"], limit=FOUND),
+                                   "limit": FOUND}),
+        "read": Tool((), lambda data, _: {"text": papers.read(data)},
+                     binary=True, limit=16 * MIB),
+        "paper": Tool(pid + (("name", str), ("text", str)),
+                      lambda d, _: projects.add_paper(d["id"], d["name"], d["text"])),
+        "unpaper": Tool(pid + (("which", int),),
+                        lambda d, _: projects.drop_paper(d["id"], d["which"])),
+        "ring": Tool((), lambda d, _: {"ringing": projects.ringing()}),
+        "rung": Tool((("which", int),), lambda d, _: projects.rung(d["which"])),
+        "finish": Tool(pid + (("which", int),),
+                       lambda d, _: projects.finish_pending(d["id"], d["which"])),
+        "owner": Tool((), lambda d, _: {"owner": projects.owner()}),
+        "remember": Tool((("name", str), ("about", str)),
+                         lambda d, _: projects.save_owner(d["name"], d["about"])),
         "diagnostic": Tool((), lambda d, _: engines.diagnose()),
         "probe": Tool((), lambda d, _: engines.probe_voice(), heavy=True),
         "audit": Tool((), lambda d, run: audit.report(exclude=run), heavy=True),
-        "speed": Tool((("values", list),), lambda d, _: velocity(d["values"])),
         "chat": Tool(pid + model + (("question", str),), lambda d, _: app.chat(d), heavy=True),
         "minutes": Tool(model + (("source", str),),
                         lambda d, _: {"text": app.draft(d["model"], d["source"])}, heavy=True),
@@ -74,7 +128,7 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "dictate": Tool((), lambda data, _: {"text": engines.transcribe(data, dictate=True)},
                         heavy=True, binary=True, limit=8 * MIB),
         # La voz no pasa por el intérprete de órdenes ni toca los proyectos.
-        "converse": Tool((("session", str), ("model", str), ("heard", str)),
+        "converse": Tool((("id", int), ("session", str), ("model", str), ("heard", str)),
                          lambda d, _: talk.speak(d), heavy=True),
         # Colgar nunca es una tarea pesada: debe funcionar con un turno en vuelo.
         "hush": Tool((("session", str),), lambda d, _: talk.stop(d["session"])),
@@ -88,7 +142,12 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
 class Harness:
     def __init__(self, app: Assistant, audit: Audit):
         self.audit = audit
-        self.talk = Conversation(app.engines.complete)
+        self.talk = Conversation(app.engines.complete, Actions(app.projects).run,
+                                 keep=app.projects.add_turn,
+                                 recall=app.projects.spoken_context,
+                                 facts=lambda pid: facts(app.projects.owner(),
+                                                         app.projects.title(pid)),
+                                 ground=lambda heard: grounding(relevant(app.memory, heard)))
         self.tools = registry(app, audit, self.talk)
         self._lock = threading.Lock()
         self._heavy = False
@@ -158,12 +217,14 @@ class Harness:
                     if action == "chat":
                         # Clasificar solo los comandos conocidos, jamás registrar el texto.
                         command = data["question"].strip().partition(" ")[0].lower()
-                        action = {"/nota": "note_add", "/notas": "notes_read", "/ducto": "duct_calc",
+                        action = {"/nota": "note_add", "/notas": "notes_read",
                                   "/ayuda": "help"}.get(command, "chat")
                     event("RUN", "VALIDATED")
                     executing = True
                     result = tool.execute(data, run_id)
-                    event("OK", "DONE")
+                    # Si la voz ejecutó una orden, la bitácora dice cuál; nunca el texto.
+                    acted = result.get("acted") if isinstance(result, dict) else None
+                    event("OK", acted if isinstance(acted, str) else "DONE")
                     return result
             except Problem as exc:
                 event("ERROR" if executing else "REJECT", exc.code)

@@ -1,5 +1,17 @@
-"""Errores públicos. Los códigos son estables, los textos se pueden traducir."""
+"""Errores públicos y lo que viaja como archivo. Los códigos son estables."""
 import re
+from typing import NamedTuple
+
+
+class File(NamedTuple):
+    """Una descarga: los bytes y qué son.
+
+    El servidor mandaba cualquier resultado en bytes como si fuera un Word, porque
+    hasta ahora solo había uno. Decirlo aquí evita que el segundo llegue mal.
+    """
+
+    data: bytes
+    mime: str
 
 
 class Problem(Exception):

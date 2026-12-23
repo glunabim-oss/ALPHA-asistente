@@ -7,13 +7,14 @@ import sys
 import threading
 import uuid
 
-from .contracts import Problem
+from .contracts import File, Problem
 from .harness import Harness
 
 WEB = Path(__file__).resolve().parent.parent / "ui"
 FILES = {"/": ("index.html", "text/html"), "/ui.css": ("ui.css", "text/css"),
          "/alpha.js": ("alpha.js", "text/javascript"), "/voice.js": ("voice.js", "text/javascript"),
          "/talk.js": ("talk.js", "text/javascript"),
+         "/meeting.js": ("meeting.js", "text/javascript"),
          "/icono.svg": ("icono.svg", "image/svg+xml")}
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
@@ -94,8 +95,8 @@ class Handler(BaseHTTPRequestHandler):
                        exc.status, run_id=run_id)
         else:
             try:
-                if isinstance(result, bytes):
-                    self.reply(result, mime=DOCX, run_id=run_id)
+                if isinstance(result, File):
+                    self.reply(result.data, mime=result.mime, run_id=run_id)
                 else:
                     self.reply(result, run_id=run_id)
             finally:

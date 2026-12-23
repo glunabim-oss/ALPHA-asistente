@@ -1,0 +1,150 @@
+"""Qué pidió la persona. Reglas cerradas y deterministas: aquí no entra el modelo.
+
+Una frase mal oída no debe poder ejecutar nada raro, así que la decisión de qué
+hacer no se delega en el modelo. Esta lista es fija, se lee entera y se prueba.
+"""
+from dataclasses import dataclass
+import re
+import unicodedata
+
+NOTE_MARKS = ("guarda una nota", "agrega una nota", "nueva nota", "toma nota", "apunta", "anota")
+PROJECT_MARKS = ("abre el proyecto", "abreme el proyecto", "cambia al proyecto",
+                 "pasa al proyecto", "abrir el proyecto", "cambiar al proyecto",
+                 "abre proyecto", "cambia a", "abre")
+# Órdenes que no se aceptan dictadas: una palabra mal oída no puede borrar ni cerrar.
+SEARCH_MARKS = ("que apunte de", "que apunte sobre", "que apunte del", "que dije de",
+                "que dije sobre", "que tengo de", "que tengo sobre", "que se de",
+                "que sabes de", "que sabes sobre", "busca sobre", "busca de", "buscame",
+                "busca", "que hay de", "que hay sobre", "recuerdas de", "recuerdas sobre")
+REMIND_MARKS = ("recuerdame", "recuerdeme", "recordarme", "recuerda que tengo que",
+                "apunta pendiente", "anota pendiente", "nuevo pendiente", "pendiente nuevo",
+                "agrega un pendiente", "añade un pendiente", "anade un pendiente",
+                "apunta un pendiente", "tengo que acordarme de")
+# Lo pendiente de todos los proyectos. Va antes que PENDING_MARKS, porque «todo lo que
+# tengo pendiente» contiene «que tengo pendiente» y si no se miraría solo este proyecto.
+AGENDA_MARKS = (("today", ("que tengo para hoy", "que hay para hoy", "que tengo hoy",
+                           "que hay hoy", "que toca hoy", "para hoy", "agenda de hoy",
+                           "que tengo que hacer hoy")),
+                ("week", ("que tengo esta semana", "que hay esta semana", "para esta semana",
+                          "que queda esta semana", "esta semana que tengo")),
+                ("all", ("todo lo que tengo pendiente", "todos los pendientes",
+                         "todos mis pendientes", "en todos los proyectos",
+                         "de todos los proyectos", "pendientes de todo")))
+PENDING_MARKS = ("que tengo pendiente", "que tengo que hacer", "que hay pendiente",
+                 "que esta pendiente", "mis pendientes", "los pendientes",
+                 "lista de pendientes", "que me falta", "que queda por hacer", "pendientes")
+# Formas de decir que algo ya está. La lista es fija a propósito: lo que no esté aquí
+# se responde hablando, que no rompe nada, en vez de adivinar con el verbo.
+FINISH_MARKS = ("ya hice", "ya esta hecho", "ya hecho", "marca como hecho", "dalo por hecho",
+                "da por hecho", "ya termine", "ya terminamos", "ya hicimos", "ya lo hice",
+                "ya la hice", "ya llame", "ya envie", "ya mande", "ya pague", "ya revise",
+                "ya hable con", "ya quedo", "ya esta listo", "ya lo termine")
+GUARDED = ("borra", "borrar", "borres", "elimina", "eliminar", "limpia", "cierra", "cerrar",
+           "cierrate", "apaga", "apagate", "apagar")
+FILLER = re.compile(r"^[\s:,.-]*(?:que\b|lo siguiente\b|esto\b|esta\b)?[\s:,.-]*", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Intent:
+    kind: str
+    values: tuple = ()
+    text: str = ""
+
+
+def normalize(heard: str):
+    """Texto sin tildes ni signos, y de dónde salió cada letra del original.
+
+    El mapa permite recortar la nota sobre el texto tal cual se dijo, de modo que
+    «VEX-03» siga siendo «VEX-03» y no «vex 03».
+    """
+    flat, source = [], []
+    for position, letter in enumerate(heard.lower()):
+        for piece in unicodedata.normalize("NFD", letter):
+            if unicodedata.category(piece) == "Mn":
+                continue
+            flat.append(piece if (piece.isalnum() or piece in " ,.") else " ")
+            source.append(position)
+    return "".join(flat), source
+
+
+def tokens(flat: str) -> list[str]:
+    """Las palabras de la frase, sin signos. Una cifra dictada queda entera."""
+    return re.findall(r"\d+[.,]\d+|\d+|[a-zñ]+", flat)
+
+
+def tail(heard: str, flat: str, source: list[int], marks: tuple) -> str:
+    """Lo dicho después de la orden, recortado del texto original y sin muletillas."""
+    best = None
+    for mark in marks:
+        found = re.search(r"(?:^|\s)" + re.escape(mark) + r"(?=\s|$)", flat)
+        # La marca más temprana, y entre las que empiezan igual, la más larga:
+        # «abre el proyecto X» no puede quedarse en «abre» y devolver el resto entero.
+        if found and (best is None or (found.start(), -found.end()) < best[0]):
+            best = ((found.start(), -found.end()), found.end())
+    if best is None or best[1] >= len(source):
+        return ""
+    rest = heard[source[best[1]]:]
+    return FILLER.sub("", rest, count=1).strip(" ,.:;-")
+
+
+def read(heard: str):
+    """La orden que se reconoce, o None si esto es conversación y no una orden."""
+    flat, source = normalize(heard)
+    words = tokens(flat)
+    if not words:
+        return None
+    joined = " ".join(words)
+
+    # Preguntar por lo guardado va antes que todo lo demás: «recuérdame qué apunté
+    # sobre el VEX» es una búsqueda, no un pendiente nuevo.
+    if any(re.search(r"(?:^|\s)" + mark + r"(?=\s|$)", flat) for mark in SEARCH_MARKS):
+        asked = tail(heard, flat, source, SEARCH_MARKS)
+        if asked:
+            return Intent("search", text=asked)
+
+    for scope, marks in AGENDA_MARKS:
+        if any(mark in joined for mark in marks):
+            return Intent("agenda", text=scope)
+
+    # Lo que queda por hacer, antes de «recuérdame»: «recuérdame qué tengo pendiente»
+    # es una pregunta, no un pendiente que se llame «qué tengo pendiente».
+    if any(mark in joined for mark in PENDING_MARKS):
+        return Intent("pending")
+
+    if any(re.search(r"(?:^|\s)" + mark + r"(?=\s|$)", flat) for mark in FINISH_MARKS):
+        which = tail(heard, flat, source, FINISH_MARKS)
+        return Intent("pending_done", text=which) if which else Intent("pending_which")
+
+    if any(re.search(r"(?:^|\s)" + mark + r"(?=\s|$)", flat) for mark in REMIND_MARKS):
+        what = tail(heard, flat, source, REMIND_MARKS)
+        return Intent("remind", text=what) if what else Intent("remind_empty")
+
+    # Guardar una nota: «apunta que hay que borrar el filtro» es una nota.
+    if any(re.search(r"(?:^|\s)" + mark + r"(?=\s|$)", flat) for mark in NOTE_MARKS):
+        note = tail(heard, flat, source, NOTE_MARKS)
+        return Intent("note", text=note) if note else Intent("note_empty")
+
+    if any(mark in joined for mark in ("que puedes hacer", "que sabes hacer", "que ordenes",
+                                       "que te puedo pedir", "para que sirves", "ayuda")):
+        return Intent("help")
+
+    if any(word in ("repite", "repitelo", "repiteme", "repitemelo") for word in words) \
+            or "otra vez" in joined:
+        return Intent("repeat")
+
+    if "notas" in words and any(word in words for word in
+                                ("lee", "leeme", "leer", "dime", "dame", "cuales", "que", "mis",
+                                 "repasa", "recuerdame")):
+        return Intent("notes")
+
+    if "proyecto" in words:
+        if any(word in words for word in ("abre", "abreme", "cambia", "pasa", "abrir", "cambiar")):
+            name = tail(heard, flat, source, PROJECT_MARKS)
+            return Intent("project_open", text=name) if name else Intent("project_which")
+        if any(word in words for word in ("cual", "cuales", "que", "donde", "estoy", "abierto")):
+            return Intent("project_which")
+
+    # Sólo si manda la frase: «borra» dentro de una nota ya quedó atrás.
+    if any(word in GUARDED for word in words[:2]):
+        return Intent("guarded")
+    return None

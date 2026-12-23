@@ -25,8 +25,10 @@ Se pulsa **Conversar** una vez. ALPHA pide el micrófono, escucha, detecta el fi
 
 ## 2. Límites deliberados
 
-- **El contexto no se guarda.** Vive en memoria y muere al colgar. Una sesión nueva no recupera la anterior.
-- **Lo que se dice no se ejecuta.** La voz no pasa por el intérprete de órdenes ni escribe en los proyectos: decir «/ducto 1395 300 300» se responde, no se calcula. Conectar la voz con las acciones de ALPHA es una decisión posterior, no un descuido.
+- **ALPHA sabe el día y con quién habla.** `motor/context.py` añade a las instrucciones la fecha y la hora de este PC, el proyecto abierto y, si se ha escrito en Equipo · Sobre ti, el nombre y una línea de contexto. Sin eso el modelo se inventa la fecha. Los dos campos se guardan en este PC, en una sola línea cada uno —un salto allí podría hacerse pasar por una instrucción más— y no entran en la bitácora. Las instrucciones le dicen además que no suponga cargo, empresa ni lugar.
+- **Lo hablado se guarda en el proyecto** desde el 23/12/2026, por decisión del dueño. Antes el contexto vivía en memoria y moría al colgar; ahora queda en la misma tabla que la conversación escrita, aparece en el hilo del Asistente, se puede buscar con `/busca` y se borra con «Borrar historial». La sesión sigue siendo nueva cada vez —el turno vuelve a contar desde uno—, pero arranca sabiendo lo anterior de **ese** proyecto.
+- **Una orden dictada no se guarda como conversación.** Su efecto ya está en el proyecto: «apunta que X» deja X en las notas, y guardar además la frase duplicaría lo mismo con dos etiquetas.
+- **Lo que se dice no pasa por el intérprete de órdenes de texto.** La voz tiene su propia lista cerrada de órdenes, en `docs/ORDENES_DE_VOZ.md`; lo que no esté en ella se responde hablando, no se ejecuta. Y lo que el modelo conteste nunca se ejecuta.
 - **La bitácora no guarda lo hablado.** Registra `dictate`, `converse` y `hush` con fase, código y duración. Ni la transcripción ni la respuesta.
 - **Una respuesta tardía se descarta.** Si se cuelga mientras el modelo piensa, ese turno deja de valer y no reabre la sesión, ni en el servidor ni en la pantalla.
 - **Mientras ALPHA habla no se graba**, de modo que no se responde a sí mismo. No hay interrupción por voz: para cortarlo se pulsa Colgar.

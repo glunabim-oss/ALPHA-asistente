@@ -24,6 +24,7 @@ function fakes(overrides={}){
       return {done:true};
     },
     model:()=>'qwen',
+    project:()=>7,
     state:name=>log.push('estado '+name),
     heard:text=>log.push('oído: '+text),
     answer:text=>log.push('respuesta: '+text),
@@ -212,6 +213,28 @@ test('Saltar corta la lectura y vuelve a escuchar en el mismo turno',async()=>{
   assert.deepEqual(orden,['graba','habla','silencia','graba']);
   assert.equal(chat.live,true,'saltar no cuelga');
   await chat.stop();
+});
+
+test('El turno dice en qué proyecto se habla y ALPHA puede actuar', async()=>{
+  // La nota se guarda en el proyecto abierto, no en el que estuviera cuando empezó.
+  let enviado=null;
+  const {env,log}=fakes({
+    record:once(),
+    api:async(route,data)=>{
+      if(route==='dictate')return {text:'apunta revisar el VEX-03'};
+      if(route==='converse'){enviado=data;return {session:'s9',turn:1,
+        answer:'Apuntado: revisar el VEX-03',acted:'ACT_NOTE',notes:'revisar el VEX-03',
+        revision:4}}
+      return {done:true};
+    },
+    answer:(text,out)=>log.push('respuesta: '+text+' ['+(out&&out.acted)+']'),
+  });
+  const chat=talk.conversation(env);
+  chat.start();
+  await new Promise(r=>setTimeout(r,20));
+  await chat.stop();
+  assert.equal(enviado.id,7);
+  assert.ok(log.includes('respuesta: Apuntado: revisar el VEX-03 [ACT_NOTE]'));
 });
 
 test('La bitácora recibe si la respuesta sonó o se cortó',async()=>{

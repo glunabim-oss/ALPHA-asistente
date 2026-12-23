@@ -4,7 +4,7 @@ const secret=location.hash.slice(1)||sessionStorage.getItem('alpha-key')||'';
 sessionStorage.setItem('alpha-key',secret);
 history.replaceState(null,'','/');
 let current=null, info=null, dirty=0, saved=0, writing=null, timer;
-let blocked=false, record=null, lastAnswer='', voice=null, activeURL='', lastCalc;
+let blocked=false, record=null, lastAnswer='', voice=null, activeURL='';
 let talking=null, mic=null, meter=null, talkStage='reposo', cutting=false;
 let statusTimer;
 function notice(msg='',error=false,delay=6000){
@@ -17,7 +17,7 @@ function notice(msg='',error=false,delay=6000){
 function failure(e){notice(e.message||String(e),true,0)}
 async function api(route,body={}){
   let r;
-  const sound=route==='audio'||route==='dictate';
+  const sound=route==='audio'||route==='dictate'||route==='read';
   try{
     r=await fetch('/api/'+route,{method:'POST',headers:{'X-Alpha':secret,
       'Content-Type':sound?'application/octet-stream':'application/json'},body:sound?body:JSON.stringify(body)});
@@ -30,7 +30,7 @@ async function api(route,body={}){
     problem.code=data.code||'';
     throw problem;
   }
-  return route==='word'?r.blob():r.json();
+  return route==='word'||route==='backup'?r.blob():r.json();
 }
 const textFields=['notes','source','minutes'];
 function edit(){
@@ -56,9 +56,13 @@ function busy(on,msg=''){
   blocked=on;
   if(!$('projects'))return;                     // al cerrar ALPHA la pagina ya se vacio
   for (let id of ['projects','create','clear','send','query','make','model','fileBtn','clearMeeting','pull','refresh',
-    'probeVoice','verifyAudit','addResult','export','mic','talk','read','toText','quit','saveNotes','example','noteBtn'])$(id).disabled=on;
+    'probeVoice','verifyAudit','export','mic','talk','read','toText','quit','saveNotes','noteBtn',
+    'saveOwner','propose','keep','dropProposal','renameProject','removeProject',
+    'backup'])$(id).disabled=on;
   for(let id of textFields)$(id).readOnly=on;
   $('mic').disabled=on && !record;
+  // Una reunión dura una hora: ni la bloquea el trabajo de fondo ni ella bloquea esto.
+  $('meetRec').disabled=on && !meeting?.live;
   // Conversar y Cerrar ALPHA siguen pulsables mientras se conversa.
   $('talk').disabled=on && !talking?.live;
   $('quit').disabled=on && !talking?.live;
@@ -90,12 +94,295 @@ function saveBlob(blob,name){
 function filename(type,ext){
   return type+'_'+current.name.replace(/[^a-zA-Z0-9_-]/g,'_')+'_'+new Date().toISOString().replace(/\D/g,'').slice(0,14)+'.'+ext;
 }
-function message(speaker,body,stamp){
+function message(speaker,body,stamp,mark,looked){
   const el=document.createElement('article');
   if(speaker==='Tú')el.className='user';else lastAnswer=body;
-  const who=document.createElement('small');who.textContent=speaker+'   ·   '+stamp;
-  el.append(who,document.createTextNode(body));$('thread').append(el);$('welcome').hidden=true;
+  if(mark)el.className='acted';
+  const who=document.createElement('small');
+  who.textContent=speaker+'   ·   '+stamp+(mark?'   ·   '+mark:'');
+  el.append(who,document.createTextNode(body));
+  if(looked&&looked.length)el.append(sources(looked));
+  $('thread').append(el);$('welcome').hidden=true;
   $('chatlog').scrollTop=$('chatlog').scrollHeight;
+}
+// ───── Qué tarda ALPHA en este PC ─────────────────────────────────────────────
+// Los nombres de dentro no le dicen nada a nadie: aquí se dicen en cristiano.
+const WORK={audio:'Transcribir una reunión (por tramo)',dictate:'Transcribir lo dictado',
+  converse:'Responder hablando',chat:'Responder por escrito',propose:'Sacar pendientes de un acta',
+  word:'Generar el Word',backup:'Hacer la copia de seguridad',find:'Buscar en todo',
+  probe:'Probar Whisper',diagnose:'Mirar el equipo'};
+let measured=null;
+function seconds(ms){
+  // Por debajo del segundo, «0,0 s» no dice nada: se dicen milisegundos.
+  return ms<1000?ms+' ms':(ms/1000).toFixed(ms<10000?1:0).replace('.',',')+' s';
+}
+function times(n){return n+(n===1?' vez':' veces')}
+function worthShowing(rows){
+  // Las operaciones que importan, con su nombre. Las demás son apuntes locales
+  // instantáneos y solo estorban... salvo que alguna tarde de verdad.
+  return rows.filter(row=>WORK[row.action]||row.median_ms>=1000);
+}
+function timingView(rows){
+  const head=document.createElement('tr');
+  for(const name of ['Operación','Veces','Mediana','9 de cada 10','La peor']){
+    const cell=document.createElement('th');cell.textContent=name;head.append(cell);
+  }
+  const body=rows.map(row=>{
+    const tr=document.createElement('tr');
+    for(const value of [WORK[row.action]||row.action,times(row.runs),seconds(row.median_ms),
+                        seconds(row.p90_ms),seconds(row.slowest_ms)]){
+      const cell=document.createElement('td');cell.textContent=value;tr.append(cell);
+    }
+    return tr;
+  });
+  $('timings').replaceChildren(...(rows.length?[head,...body]:[]));
+  $('timingInfo').textContent=rows.length
+    ?'Usa ALPHA un rato y vuelve a medir: cuantas más veces, mejor el número.'
+    :'Todavía no hay nada que medir. Usa ALPHA y vuelve aquí.';
+}
+function measureText(rows,version){
+  // Pensado para pegarlo tal cual en una conversación, no para una hoja de cálculo.
+  const lines=['MEDICIÓN DE ALPHA '+version+'   ·   '+new Date().toLocaleString('es-ES'),''];
+  for(const row of rows)lines.push(
+    (WORK[row.action]||row.action)+': '+times(row.runs)+' · mediana '+seconds(row.median_ms)
+    +' · 9 de cada 10 bajo '+seconds(row.p90_ms)+' · peor '+seconds(row.slowest_ms));
+  return lines.join('\n');
+}
+
+// ───── Apuntes del proyecto ───────────────────────────────────────────────────
+function entryView(rows){
+  if(!$('entryList'))return;
+  $('entryList').replaceChildren(...rows.map(row=>{
+    const li=document.createElement('li');
+    const what=document.createElement('span');
+    what.textContent=row.text;
+    const when=document.createElement('small');
+    when.textContent=row.day;
+    const out=document.createElement('button');
+    out.textContent='Quitar';
+    out.onclick=()=>{
+      if(!confirm(`Se quitará «${row.text}».`))return;
+      task('Quitando…',async()=>{
+        entryView((await api('unnote',{id:current.id,which:row.id})).entries);
+        return 'Apunte quitado.';
+      });
+    };
+    li.append(what,when,out);return li;
+  }));
+  $('entryInfo').textContent=rows.length
+    ?(rows.length===1?'Un apunte.':rows.length+' apuntes.')
+    :'Todavía no has apuntado nada aquí. Dile «apunta que…», o escribe /nota.';
+}
+
+// ───── Buscar en todo ─────────────────────────────────────────────────────────
+function flatten(text){
+  // Igual que en el servidor: sin tildes y en minúsculas, para marcar lo encontrado
+  // donde de verdad está. «vex 03» tiene que iluminar «VEX-03».
+  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+}
+function highlighted(text,words){
+  // Se arma con nodos, nunca con HTML: lo encontrado es texto tuyo, no marcas.
+  const out=document.createDocumentFragment();
+  const flat=flatten(text), wanted=flatten(words).split(/\s+/).filter(w=>w.length>1);
+  const spots=[];
+  for(const word of wanted){
+    let from=0,at;
+    while((at=flat.indexOf(word,from))>=0){spots.push([at,at+word.length]);from=at+1}
+  }
+  spots.sort((a,b)=>a[0]-b[0]);
+  let at=0;
+  for(const [from,to] of spots){
+    if(from<at)continue;                       // solapes: el primero manda
+    out.append(document.createTextNode(text.slice(at,from)));
+    const hit=document.createElement('mark');
+    hit.textContent=text.slice(from,to);
+    out.append(hit);at=to;
+  }
+  out.append(document.createTextNode(text.slice(at)));
+  return out;
+}
+function findView(found,words,limit){
+  $('findList').replaceChildren(...found.map(hit=>{
+    const li=document.createElement('li');
+    li.className='hit';
+    const from=document.createElement('small');
+    from.textContent=hit.project+'   ·   '+hit.where+(hit.stamp?'   ·   '+hit.stamp:'');
+    const what=document.createElement('p');
+    what.append(highlighted(hit.text,words));
+    li.append(from,what);
+    // Un pasaje de otro proyecto no sirve de nada si no puedes ir a él.
+    if(hit.project!==current.name){
+      const go=document.createElement('button');
+      go.textContent='Ir a '+hit.project;
+      go.onclick=()=>{
+        const to=[...$('projects').options].find(o=>o.textContent===hit.project);
+        if(to){$('projects').value=to.value;$('projects').onchange()}
+      };
+      li.append(go);
+    }
+    return li;
+  }));
+  $('findInfo').textContent=found.length
+    ?(found.length===1?'Un pasaje.':found.length+' pasajes.')
+      +(found.length>=limit?' Hay más: afina la búsqueda.':'')
+    :'Nada que contenga eso.';
+}
+
+// ───── Documentos del proyecto ────────────────────────────────────────────────
+const PAPER_MAX=16*1024*1024;
+function size(n){
+  // «0 mil caracteres» no es un tamaño: por debajo de mil se dicen tal cual.
+  return n<1000?n+' caracteres'
+    :(n/1000).toFixed(n<10000?1:0).replace('.',',')+' mil caracteres';
+}
+function paperView(rows){
+  if(!$('paperList'))return;
+  $('paperList').replaceChildren(...rows.map(row=>{
+    const li=document.createElement('li');
+    const what=document.createElement('span');
+    what.textContent=row.name;
+    const when=document.createElement('small');
+    when.textContent=row.day+'   ·   '+size(row.size);
+    const out=document.createElement('button');
+    out.textContent='Quitar';
+    out.onclick=()=>{
+      if(!confirm(`Se quitará «${row.name}». El archivo original no se toca.`))return;
+      task('Quitando…',async()=>{
+        show(await api('unpaper',{id:current.id,which:row.id}));
+        return 'Documento quitado.';
+      });
+    };
+    li.append(what,when,out);return li;
+  }));
+  $('paperInfo').textContent=rows.length
+    ?(rows.length===1?'Un documento guardado en '+current.name+'.'
+      :rows.length+' documentos guardados en '+current.name+'.')
+    :'';
+}
+async function takePapers(files){
+  // Uno a uno: si el tercero falla, los dos primeros ya están dentro.
+  // Lo que falla se dice SIEMPRE: un documento que se rechaza en silencio se da
+  // por guardado, y se cuenta con él para responder.
+  const done=[],failed=[];
+  for(const file of files){
+    if(file.size>PAPER_MAX){failed.push(`«${file.name}»: pesa demasiado.`);continue}
+    try{
+      const text=(await api('read',await file.arrayBuffer())).text;
+      show(await api('paper',{id:current.id,name:file.name,text}));
+      done.push(file.name);
+    }catch(e){failed.push(`«${file.name}»: `+e.message)}
+  }
+  const good=done.length===1?`«${done[0]}» leído y guardado en ${current.name}.`
+    :done.length?`${done.length} documentos leídos y guardados en ${current.name}.`:'';
+  if(failed.length&&!done.length)throw Error(failed.join(' '));
+  return [good,...failed].join('   ·   ');
+}
+function sources(looked){
+  // Una respuesta apoyada en lo tuyo solo vale si puedes ver en qué se apoyó.
+  const box=document.createElement('details');
+  box.className='looked';
+  const head=document.createElement('summary');
+  head.textContent=looked.length===1?'Miré una cosa que tenías guardada'
+    :'Miré '+looked.length+' cosas que tenías guardadas';
+  box.append(head);
+  for(const hit of looked){
+    const one=document.createElement('p');
+    const from=document.createElement('small');
+    from.textContent=hit.project+'   ·   '+hit.where+(hit.stamp?'   ·   '+hit.stamp:'');
+    one.append(from,document.createTextNode(hit.text));
+    box.append(one);
+  }
+  return box;
+}
+function greet(name,rows){
+  // Al abrir, lo primero es lo de hoy. Si no hay nada, ALPHA no dice nada.
+  if(!rows.length)return;
+  const late=rows.filter(r=>r.late).length;
+  const what=rows.length===1?'una cosa':rows.length+' cosas';
+  notice((name?name+', t':'T')+'ienes '+what+' para hoy'
+    +(late?(late===1?', y una pasada de fecha':', y '+late+' pasadas de fecha'):'')
+    +'.   Las ves en Memoria.',false,0);
+}
+function meetingsView(rows){
+  $('meetingsInfo').textContent=rows.length
+    ?(rows.length===1?'Una reunión guardada en este proyecto.':rows.length+' reuniones guardadas en este proyecto.')
+    :'Todavía no has guardado ninguna reunión en este proyecto.';
+  $('meetingsList').replaceChildren(...rows.map(row=>{
+    const li=document.createElement('li');
+    const what=document.createElement('span');
+    what.textContent=row.title;
+    const when=document.createElement('time');
+    when.textContent=row.day;
+    const open=document.createElement('button');
+    open.textContent='Ver';
+    open.onclick=()=>task('Abriendo la reunión…',async()=>{
+      const kept=(await api('meeting',{id:current.id,which:row.id})).meeting;
+      page('meeting');
+      $('source').value=kept.source;$('minutes').value=kept.minutes;edit();
+      proposalView([]);openMeeting=kept.id;openMeetingTitle=kept.title;
+      return `«${kept.title}», de ${kept.day}. Si la cambias, «Guardar» la actualiza.`;
+    });
+    const docx=document.createElement('button');
+    docx.textContent='Word';
+    docx.onclick=()=>task('Preparando Word…',async()=>{
+      saveBlob(await api('word',{id:current.id,which:row.id}),filename('Acta','docx'));
+    });
+    const out=document.createElement('button');
+    out.textContent='Quitar';
+    out.onclick=()=>{
+      if(!confirm(`Se borrará «${row.title}», con su acta y su transcripción. No se puede deshacer.`))return;
+      task('Quitando la reunión…',async()=>{
+        const left=await api('discard',{id:current.id,which:row.id});
+        if(openMeeting===row.id){openMeeting=0;openMeetingTitle=''}
+        show(left);return 'Reunión borrada.';
+      });
+    };
+    li.append(what,when,open,docx,out);
+    return li;
+  }));
+}
+function pendingView(rows){
+  if(!$('pendingList'))return;
+  $('pendingList').replaceChildren(...rows.map(row=>{
+    const li=document.createElement('li');
+    const what=document.createElement('span');
+    what.textContent=row.text+(row.when?'   ·   '+row.when:'');
+    if(row.late)li.className='late';
+    const fix=document.createElement('button');
+    fix.textContent='Cambiar';
+    fix.onclick=()=>{
+      // Se escribe entero, con la fecha en palabras: la lee la misma regla que al dictarlo.
+      const said=prompt('¿Qué queda por hacer? Puedes poner la fecha: «llamar a Hidrotec el viernes».',
+        row.text);
+      if(said===null||!said.trim())return;
+      task('Cambiando…',async()=>{
+        pendingView((await api('fix',{id:current.id,which:row.id,said})).pending);
+        return 'Cambiado.';
+      });
+    };
+    const drop=document.createElement('button');
+    drop.textContent='Quitar';
+    drop.onclick=()=>{
+      // Quitar no es dar por hecho: lo dado por hecho se queda guardado.
+      if(!confirm(`Se quitará «${row.text}» sin darlo por hecho. ¿Seguro?`))return;
+      task('Quitando…',async()=>{
+        pendingView((await api('forget',{id:current.id,which:row.id})).pending);
+        return 'Quitado.';
+      });
+    };
+    const ok=document.createElement('button');
+    ok.textContent='Ya está';
+    ok.onclick=()=>task('Dando por hecho…',async()=>{
+      const out=await api('finish',{id:current.id,which:row.id});
+      pendingView(out.pending);
+      return 'Hecho: '+out.finished;
+    });
+    li.append(what,fix,drop,ok);return li;
+  }));
+  $('pendingInfo').textContent=rows.length
+    ?(rows.length===1?'Queda uno.':'Quedan '+rows.length+'.')
+      +(rows.some(r=>r.late)?' Hay algo pasado de fecha.':'')
+    :'Nada pendiente. Dile «recuérdame llamar a Hidrotec el viernes», o escribe /pendiente.';
 }
 function unload(){
   $('player').pause();$('player').removeAttribute('src');$('player').hidden=true;
@@ -104,15 +391,21 @@ function unload(){
 }
 function show(data){
   if(current && current.id!==data.project.id){
-    unload();$('query').value='';$('responseTime').textContent='';$('result').hidden=true;
+    unload();$('query').value='';$('responseTime').textContent='';
     window.speechSynthesis?.cancel();
   }
+  if(current && current.id!==data.project.id){openMeeting=0;openMeetingTitle=''}
   current=data.project;dirty=saved=0;
   $('projects').replaceChildren(...data.projects.map(p=>new Option(p.name,p.id)));
   $('projects').value=current.id;$('projectName').textContent=current.name;
   for (let k of textFields)$(k).value=current[k];
   $('welcome').hidden=false;$('thread').replaceChildren();lastAnswer='';
   for(let x of data.history)message(x.speaker,x.body,x.stamp);
+  pendingView(data.pending||[]);
+  meetingsView(data.meetings||[]);
+  paperView(data.papers||[]);
+  entryView(data.entries||[]);
+  if($('thisProject'))$('thisProject').textContent=current.name;
   $('saveState').textContent='Guardado en este PC';
 }
 $('projects').onchange=()=>{
@@ -130,7 +423,6 @@ $('clear').onclick=()=>{
   if(confirm('¿Borrar el historial de conversación de este proyecto? Se conservan tus notas y el acta.'))
     task('Borrando historial…',async()=>{show(await api('clear',{id:current.id}));$('responseTime').textContent=''});
 };
-$('example').onclick=()=>{$('query').value='/ducto 1395 300 300';$('query').focus()};
 $('noteBtn').onclick=()=>{$('query').value='/nota ';$('query').focus()};
 $('query').onkeydown=e=>{
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('composer').requestSubmit()}
@@ -143,9 +435,24 @@ $('composer').onsubmit=async e=>{
   if(!q.startsWith('/')&&!info?.models.includes($('model').value)){
     page('device');notice('Para conversar, activa el modelo local. Tu mensaje queda en el Asistente.',true);return;
   }
+  const cmd=q.split(' ')[0].toLowerCase();
   await task('Procesando en este equipo…',async()=>{
     const response=await api('chat',{id:current.id,model:$('model').value,question:q});
-    $('query').value='';show(await api('open',{id:current.id}));
+    $('query').value='';
+    if(response.pending)pendingView(response.pending);
+    if(response.kept===false){
+      // Una búsqueda no se guarda, así que recargar el hilo la borraría de la vista.
+      message('Tú',q,clock());message('ALPHA',response.answer,clock(),MARKS[cmd]||'consultado');
+    }else{
+      show(await api('open',{id:current.id}));
+      // El hilo se recarga del servidor, que no guarda en qué se apoyó: se pone aquí,
+      // sobre la última respuesta, que es la que acaba de llegar.
+      if(response.looked&&response.looked.length){
+        const last=$('thread').lastElementChild;
+        if(last)last.append(sources(response.looked));
+        $('chatlog').scrollTop=$('chatlog').scrollHeight;
+      }
+    }
     $('responseTime').textContent=response.elapsed?$('model').value+' · '+response.elapsed+' s':'Herramienta local';
   });
   $('query').focus();
@@ -216,6 +523,12 @@ $('pull').onclick=()=>{
   }
 };
 
+$('saveOwner').onclick=()=>task('Guardando…',async()=>{
+  const out=await api('remember',{name:$('ownerName').value,about:$('ownerAbout').value});
+  $('ownerName').value=out.owner.name;$('ownerAbout').value=out.owner.about;
+  $('ownerState').textContent=out.owner.name?'ALPHA ya sabe quién eres.':'Guardado. ALPHA no sabe tu nombre.';
+  return 'Guardado en este PC';
+});
 $('probeVoice').onclick=()=>task('Comprobando Whisper con una señal sintética…',async()=>{
   $('probeResult').textContent='Cargando el modelo local…';
   try{
@@ -242,9 +555,8 @@ $('verifyAudit').onclick=()=>task('Verificando la bitácora local…',async()=>{
     const rows=report.events.filter(e=>['OK','ERROR','REJECT'].includes(e.phase)
       && e.action!=='audit').reverse().slice(0,8);
     const labels={chat:'Consulta',dictate:'Dictado',audio:'Reunión',open:'Abrir proyecto',
-      diagnostic:'Equipo',probe:'Prueba de voz',clear:'Borrar conversación',save:'Guardar',word:'Word',speed:'Velocidad',
-      create:'Nuevo proyecto',minutes:'Acta',pull:'Descarga',note_add:'Nota',help:'Ayuda',
-      notes_read:'Lectura de notas',duct_calc:'Ductos',quit:'Cierre',unknown:'No admitida'};
+      diagnostic:'Equipo',probe:'Prueba de voz',clear:'Borrar conversación',save:'Guardar',word:'Word',      create:'Nuevo proyecto',minutes:'Acta',pull:'Descarga',note_add:'Nota',help:'Ayuda',
+      notes_read:'Lectura de notas',quit:'Cierre',unknown:'No admitida'};
     for(const e of rows){
       const row=document.createElement('li');
       if(e.phase!=='OK')row.className='failed';
@@ -306,6 +618,12 @@ function stampText(s){return s.replace(/^\[\d\d:\d\d:\d\d\]\s*/gm,'').replace(/\
 
 /* Conversacion por voz. El turno de palabra vive en talk.js; aqui estan el
    microfono, la voz del sistema y la pantalla. Nada de esto se guarda. */
+// Lo que ALPHA hizo, para que se vea en la conversación y no solo se oiga.
+// Qué se escribe junto a una respuesta que ALPHA no guarda: dice de dónde salió.
+const MARKS={'/busca':'buscado en lo guardado','/pendientes':'lo que queda por hacer',
+  '/hoy':'lo de hoy','/semana':'esta semana'};
+const ACTED={ACT_NOTE:'nota guardada',ACT_NOTES:'notas',ACT_PROJECT:'proyecto',
+  ACT_HELP:'qué sé hacer',ACT_REPEAT:'repetido',ACT_REMIND:'apuntado como pendiente',ACT_PENDING:'lo que queda por hacer',ACT_AGENDA:'lo de hoy',ACT_DONE:'dado por hecho',ACT_SEARCH:'buscado en lo guardado',ACT_REFUSED:'no lo hago dictado'};
 const STATES={escuchando:'Te escucho…',transcribiendo:'Entendiendo lo que dijiste…',
   pensando:'ALPHA está pensando…',hablando:'ALPHA responde…',
   pausa:'En pausa · el micrófono está en silencio',reposo:''};
@@ -358,6 +676,173 @@ function recordPhrase(alive){
     };
     rec.start();
   });
+}
+/* Los pendientes que el acta deja escritos. ALPHA los propone; apuntarlos es
+   un clic de quien revisa, no del modelo. */
+function proposalView(rows){
+  $('proposed').hidden=!rows.length;
+  $('proposedList').replaceChildren(...rows.map((row,i)=>{
+    const li=document.createElement('li');
+    const box=document.createElement('input');
+    box.type='checkbox';box.checked=true;box.id='prop'+i;
+    const label=document.createElement('label');
+    label.htmlFor=box.id;label.className='';
+    const what=document.createElement('span');
+    what.textContent=row.text;
+    const when=document.createElement('time');
+    when.textContent=row.when;
+    li.append(box,what,when);
+    li.dataset.text=row.text;li.dataset.due=row.due;
+    return li;
+  }));
+  // Las propuestas nacen debajo de los dos cuadros de texto: sin esto el aviso dice
+  // que hay tres y no se ve ninguna.
+  if(rows.length)$('proposed').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function marked(){
+  return [...$('proposedList').children]
+    .filter(li=>li.querySelector('input').checked)
+    .map(li=>({text:li.dataset.text,due:li.dataset.due}));
+}
+$('propose').onclick=()=>task('Leyendo el acta en este equipo…',async()=>{
+  const out=await api('propose',{model:$('model').value,source:$('minutes').value||$('source').value});
+  proposalView(out.proposed);
+  return out.proposed.length
+    ?`${out.proposed.length} pendiente${out.proposed.length===1?'':'s'} en el acta. Marca los que quieras apuntar.`
+    :'No he leído nada pendiente en el acta.';
+});
+$('dropProposal').onclick=()=>{proposalView([])};
+$('keep').onclick=()=>task('Apuntando…',async()=>{
+  const chosen=marked();
+  if(!chosen.length){proposalView([]);return 'No había nada marcado.'}
+  let last;
+  for(const one of chosen)last=await api('remind',{id:current.id,text:one.text,due:one.due});
+  proposalView([]);
+  if(last)pendingView(last.pending);
+  return `Apuntado${chosen.length>1?'s':''} ${chosen.length} en Memoria.`;
+});
+
+/* Grabar una reunion. El reparto en tramos vive en meeting.js; aqui estan el
+   microfono y la pantalla. El audio no sale de este PC. */
+let meeting=null, meetMic=null, carry=null, flight=null, meetClock=null;
+let openMeeting=0, openMeetingTitle='';   // la reunión guardada abierta en el panel, si la hay
+
+async function openMeetingMic(){
+  if(!audioReady())throw Error('Falta preparar el reconocimiento de voz en Equipo. [VOICE_SETUP]');
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)
+    throw Error('Este navegador no permite grabar. Prueba con Edge. [MIC_UNSUPPORTED]');
+  try{
+    meetMic=await navigator.mediaDevices.getUserMedia(
+      {audio:{channelCount:1,echoCancellation:false,noiseSuppression:false}});
+  }catch(e){throw Error(micFailure(e))}
+}
+// Un tramo. Antes de parar el grabador se arranca el siguiente, así que dos tramos
+// seguidos se solapan: una palabra puede salir dos veces, pero ninguna se pierde.
+function newSegment(){
+  let rec;
+  try{rec=new MediaRecorder(meetMic)}
+  catch(e){throw Error('No se pudo grabar en este navegador. [MIC_RECORD]')}
+  const chunks=[];
+  const piece={rec,chunks,ready:new Promise((resolve,reject)=>{
+    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    rec.onerror=()=>reject(Error('El navegador interrumpió la grabación. [MIC_RECORD]'));
+    rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType}));
+  })};
+  rec.start();
+  return piece;
+}
+function recordSegment(alive,segment,overlap){
+  const piece=carry||newSegment();
+  carry=null;flight=piece;
+  setTimeout(()=>{
+    if(alive()&&!carry){try{carry=newSegment()}catch(e){/* lo dirá el tramo siguiente */}}
+    setTimeout(()=>{if(piece.rec.state==='recording')piece.rec.stop()},overlap);
+  },Math.max(0,segment-overlap));
+  return piece.ready;
+}
+function releaseMeetingMic(){
+  // Parar el tramo en curso es lo que lo cierra: ahí está lo último que se dijo.
+  for(const piece of [flight,carry])
+    if(piece&&piece.rec.state==='recording')piece.rec.stop();
+  carry=null;flight=null;
+  meetMic?.getTracks().forEach(t=>t.stop());
+  meetMic=null;
+}
+function meetFace(state){
+  // El tiempo grabado no avanza solo: sin este latido el reloj se queda en 0:00.
+  if(state?.live&&!meetClock)meetClock=setInterval(()=>meeting?.refresh(),1000);
+  if(!state?.live&&meetClock){clearInterval(meetClock);meetClock=null}
+  const on=!!state?.live;
+  $('meetRec').textContent=on?'Parar y cerrar la transcripción':'Grabar la reunión';
+  const mins=Math.floor((state?.recorded||0)/60000), secs=Math.floor((state?.recorded||0)/1000)%60;
+  const waiting=state?.pending?`  ·  ${state.pending} tramo${state.pending>1?'s':''} por transcribir`:'';
+  $('meetState').textContent=!state?'':on
+    ?`Grabando  ·  ${mins}:${String(secs).padStart(2,'0')}${waiting}`
+    :(state.pending?`Terminando${waiting}`:'');
+  // El micrófono y el reconocimiento de voz son los mismos: o se graba o se conversa.
+  for(const id of ['talk','mic','toText','make','export','fileBtn','clearMeeting','propose'])
+    $(id).disabled=on||blocked;
+  $('meetState').classList.toggle('error',!!state?.slow);
+  if(state?.slow)notice('Este PC transcribe más despacio de lo que dura la reunión. '
+    +'Se graba igual y se irá poniendo al día al parar.',false,9000);
+}
+function meetingAppend(line){
+  const box=$('source');
+  box.value=(box.value?box.value.replace(/\s*$/,'\n'):'')+line+'\n';
+  edit();
+}
+$('meetRec').onclick=async()=>{
+  if(meeting?.live){
+    $('meetRec').disabled=true;
+    try{
+      const out=await meeting.stop();
+      notice(out.lost?`Transcritos ${out.done} de ${out.pieces} tramos. Revisa la transcripción.`
+                     :`Reunión transcrita en ${out.pieces} tramo${out.pieces===1?'':'s'}. Revisa antes de generar el acta.`,
+             !!out.lost,0);
+    }finally{
+      releaseMeetingMic();meeting=null;$('meetRec').disabled=false;meetFace(null);
+    }
+    return;
+  }
+  if(blocked)return;
+  meeting=AlphaMeeting.recording({
+    open:openMeetingMic,
+    record:recordSegment,
+    close:releaseMeetingMic,
+    transcribe:async clip=>(await api('audio',await AlphaVoice.prepare(clip))).text||'',
+    write:meetingAppend,
+    state:meetFace,
+    fail:(e,mark)=>notice(`${mark} no se pudo transcribir: ${e.message}`,true,0),
+    now:()=>performance.now(),
+    wait:(go,ms)=>setTimeout(go,ms)
+  });
+  try{await meeting.start()}
+  catch(e){releaseMeetingMic();meeting=null;meetFace(null);failure(e)}
+};
+// ───── Avisos de lo que vence ─────────────────────────────────────────────────
+// Un pendiente con hora no sirve si hay que abrir ALPHA y mirarlo. Cada medio
+// minuto se pregunta qué venció, y se avisa una sola vez por pendiente.
+const RING_EVERY=30000;
+let ringing=null;
+async function ring(){
+  // Mientras se graba una reunión no se interrumpe: lo vencido sigue vencido y se
+  // avisa al parar. Cortar una reunión por un recordatorio es peor que llegar tarde.
+  if(meeting||!current)return;
+  let due;
+  try{due=(await api('ring',{})).ringing}catch(e){return}   // sin red, se reintenta solo
+  if(!due.length)return;
+  for(const row of due){
+    notice(`${row.text}   ·   ${row.when}   ·   ${row.project}`,true);
+    try{await api('rung',{which:row.id})}catch(e){}
+    // Hablando, se dice: ALPHA ya tiene la palabra. Callado, no habla solo.
+    if(talking?.live&&voice)await speak(`Te recuerdo: ${row.text}.`);
+  }
+  if($('pendingList'))show(await api('open',{id:current.id}));
+}
+function startRinging(every=RING_EVERY){
+  if(ringing)clearInterval(ringing);
+  ringing=setInterval(ring,every);
+  return ringing;
 }
 function speak(text){
   return new Promise(resolve=>{
@@ -413,6 +898,7 @@ $('talk').onclick=async()=>{
     hush:releaseMic,
     api,
     model:()=>$('model').value,
+    project:()=>current.id,
     state:name=>{
       talkStage=name;
       talkFace();
@@ -421,7 +907,16 @@ $('talk').onclick=async()=>{
       if(name!=='pausa'||!$('notice').classList.contains('error'))notice(STATES[name]||'',false,0);
     },
     heard:text=>message('Tú',text,clock()),
-    answer:text=>message('ALPHA',text,clock()),
+    answer:async(text,out)=>{
+      // Cambiar de proyecto se aplica antes de escribir, para no borrar la respuesta.
+      if(out&&out.project)show(await api('open',{id:out.project}));
+      // Un apunte dictado ya no toca las notas del proyecto, así que lo que estés
+      // escribiendo en ellas no se pisa ni cambia de revisión. Solo se pone al día
+      // la lista de apuntes.
+      if(out&&out.entries)entryView(out.entries);
+      if(out&&out.pending)pendingView(out.pending);
+      message('ALPHA',text,clock(),ACTED[out&&out.acted]);
+    },
     fail:(e,stage)=>{
       if(stage){
         // La sesión sigue abierta: se dice dónde falló y se espera a la persona.
@@ -522,26 +1017,87 @@ $('make').onclick=()=>{
     $('minutes').value=out.text;edit();await flush();return 'Borrador guardado. Comprueba el texto con el audio.';
   });
 };
+$('measure').onclick=()=>task('Midiendo…',async()=>{
+  const out=await api('timings',{});
+  const rows=worthShowing(out.timings);
+  measured=measureText(rows,out.version);
+  timingView(rows);
+  $('copyMeasure').disabled=!rows.length;
+  return rows.length?null:'Todavía no hay nada que medir. Usa ALPHA un rato y vuelve.';
+});
+$('copyMeasure').onclick=async()=>{
+  // Si el portapapeles no está disponible, el texto tiene que poder copiarse a mano.
+  try{await navigator.clipboard.writeText(measured);notice('Medición copiada.')}
+  catch(e){
+    const box=document.createElement('textarea');
+    box.value=measured;box.className='fallback';
+    $('timings').after(box);box.select();
+    notice('Copia el texto de abajo a mano.',true);
+  }
+};
+$('findForm').onsubmit=e=>{
+  e.preventDefault();
+  const words=$('findWords').value.trim();
+  if(words.length<3){notice('Escribe al menos tres letras.',true);return}
+  task('Buscando en lo guardado…',async()=>{
+    const out=await api('find',{words});
+    findView(out.found,words,out.limit);
+    return null;
+  });
+};
+$('paperFile').onchange=async e=>{
+  const files=[...e.target.files];e.target.value='';
+  if(files.length)await task('Leyendo…',()=>takePapers(files));
+};
+$('drop').ondragenter=$('drop').ondragover=e=>{
+  e.preventDefault();$('drop').classList.add('over');
+};
+$('drop').ondragleave=e=>{e.preventDefault();$('drop').classList.remove('over')};
+$('drop').ondrop=async e=>{
+  e.preventDefault();$('drop').classList.remove('over');
+  const files=[...(e.dataTransfer?.files||[])];
+  if(files.length)await task('Leyendo…',()=>takePapers(files));
+};
+$('backup').onclick=()=>task('Preparando la copia…',async()=>{
+  await flush();
+  saveBlob(await api('backup',{}),
+    'ALPHA_copia_'+new Date().toISOString().replace(/\D/g,'').slice(0,8)+'.zip');
+  return 'Copia descargada. Guárdala fuera de este PC.';
+});
+$('renameProject').onclick=()=>{
+  const name=prompt('¿Cómo quieres que se llame este proyecto?',current.name);
+  if(name===null||!name.trim())return;
+  task('Cambiando el nombre…',async()=>{
+    await flush();show(await api('rename',{id:current.id,name}));
+    return 'Ahora se llama '+current.name+'.';
+  });
+};
+$('removeProject').onclick=()=>{
+  // Se lleva por delante las notas, las reuniones, los pendientes y lo hablado.
+  if(!confirm(`Se borrará el proyecto «${current.name}» con TODO lo suyo: notas, reuniones `
+    +'guardadas, pendientes y lo conversado. No se puede deshacer.'))return;
+  if(!confirm('Última vez: ¿seguro que quieres borrar «'+current.name+'»?'))return;
+  const gone=current.name;
+  task('Borrando el proyecto…',async()=>{
+    unload();show(await api('remove',{id:current.id}));proposalView([]);
+    return `«${gone}» ya no está. Estás en ${current.name}.`;
+  });
+};
 $('clearMeeting').onclick=()=>{
-  if(!confirm('Se borrarán el acta y la transcripción de este proyecto. ¿Ya descargaste lo que necesitas?'))return;
-  task('Preparando reunión…',async()=>{unload();$('source').value='';$('minutes').value='';edit();await flush()});
+  if(!$('source').value.trim()&&!$('minutes').value.trim()){notice('No hay ninguna reunión abierta.');return}
+  const title=prompt('¿Cómo se llama esta reunión? Déjalo vacío y se llamará por su primera línea.',
+    openMeeting?openMeetingTitle:'');
+  if(title===null)return;
+  const which=openMeeting;
+  task(which?'Guardando los cambios…':'Guardando la reunión…',async()=>{
+    await flush();
+    const out=await api('keep',{id:current.id,title,which});
+    openMeeting=0;openMeetingTitle='';unload();show(out);proposalView([]);
+    return which?'Actualizada en Memoria.':'Guardada en Memoria. Puedes empezar otra.';
+  });
 };
 $('export').onclick=()=>task('Preparando Word…',async()=>{
-  saveBlob(await api('word',{id:current.id}),filename('Acta','docx'));
-});
-$('duct').oninput=()=>{$('result').hidden=true};
-$('duct').onsubmit=async e=>{
-  e.preventDefault();
-  try{
-    const values=['flow','width','height'].map(k=>$(k).value);
-    lastCalc=await api('speed',{values});
-    $('speed').textContent=lastCalc.value.toLocaleString('es-CL',{minimumFractionDigits:2,maximumFractionDigits:2})+' m/s';
-    $('area').textContent='Área libre de '+lastCalc.area.toLocaleString('es-CL',{maximumFractionDigits:6})+' m²   ·   v = (Q / 3600) / A';
-    $('result').hidden=false;
-  }catch(e){failure(e)}
-};
-$('addResult').onclick=()=>task('Actualizando memoria…',async()=>{
-  $('notes').value=($('notes').value+'\n\n'+lastCalc.text).trim();edit();await flush();return 'Cálculo guardado en '+current.name;
+  saveBlob(await api('word',{id:current.id,which:0}),filename('Acta','docx'));
 });
 // Colgar deja el turno deshaciendose unos instantes: cerrar espera a que acabe.
 async function quitWhenFree(patience=40000){
@@ -557,6 +1113,11 @@ async function quitWhenFree(patience=40000){
 }
 $('quit').onclick=async()=>{
   if(talking?.live){await talking.stop();busy(false)}
+  if(meeting?.live){
+    // Lo grabado y sin transcribir se perdería: se cierra la reunión primero.
+    notice('Cerrando la transcripción de la reunión antes de salir…',false,0);
+    try{await meeting.stop()}finally{releaseMeetingMic();meeting=null;meetFace(null)}
+  }
   task('Cerrando…',async()=>{
     window.speechSynthesis?.cancel();await quitWhenFree();
     document.body.replaceChildren();const h=document.createElement('h3');
@@ -570,7 +1131,15 @@ async function start(){
   if(!secret){notice('Abre INICIAR_ALPHA.cmd y usa la ventana que aparece.',true,0);return}
   busy(true,'Abriendo tus proyectos…');
   try{
-    show(await api('open',{id:1}));await refresh();busy(false);
+    show(await api('open',{id:1}));
+    const me=(await api('owner')).owner;
+    $('ownerName').value=me.name;$('ownerAbout').value=me.about;
+    if(me.name)$('ownerState').textContent='ALPHA ya sabe quién eres.';
+    await refresh();busy(false);
+    greet(me.name,(await api('agenda',{scope:'today'})).agenda);
+    // Lo que venció mientras ALPHA estaba cerrado se avisa al abrir, no se pierde.
+    await ring();
+    startRinging();
   }catch(e){busy(false);failure(e)}
 }
 start();

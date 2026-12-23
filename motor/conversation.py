@@ -1,6 +1,12 @@
-"""Conversación por voz. El contexto vive en memoria y muere con la sesión."""
+"""Conversación por voz.
+
+Lo hablado se guarda en el proyecto, así que una conversación nueva arranca
+sabiendo lo anterior. Las órdenes reconocidas no se guardan como conversación:
+ya dejaron su efecto, y repetirlas sería ruido.
+"""
 import secrets
 import threading
+from time import monotonic
 
 from .contracts import Problem
 
@@ -19,14 +25,20 @@ OUTCOMES = {"fin": "spoken_done", "corte": "spoken_cut", "fallo": "spoken_failed
 
 
 class Conversation:
-    """Una sola sesión activa, un solo turno válido. Nada toca el disco.
+    """Una sola sesión activa, un solo turno válido.
 
-    No se llama al intérprete de órdenes ni a los proyectos: lo que la persona dice
-    se responde, no se ejecuta.
+    Lo que se dice se responde. Si además es una de las órdenes reconocidas, la
+    ejecuta `actions`, con reglas fijas y sin preguntarle al modelo qué hacer.
     """
 
-    def __init__(self, complete, turns: int = TURNS):
+    def __init__(self, complete, act=None, keep=None, recall=None, facts=None,
+                 ground=None, turns: int = TURNS):
         self._complete = complete
+        self._act = act
+        self._keep = keep
+        self._recall = recall
+        self._facts = facts
+        self._ground = ground
         self._turns = turns
         self._lock = threading.Lock()
         self._token = ""
@@ -39,11 +51,13 @@ class Conversation:
         with self._lock:
             return bool(self._token)
 
-    def start(self) -> str:
-        """Abre una sesión y descarta lo que recordara la anterior."""
+    def start(self, pid: int = 0) -> str:
+        """Abre una sesión, partiendo de lo que ya se habló en el proyecto."""
+        # Fuera del cerrojo: leer el proyecto toca el disco.
+        remembered = list(self._recall(pid)) if self._recall and pid else []
         with self._lock:
             self._token = secrets.token_hex(8)
-            self._history = []
+            self._history = remembered[-2 * self._turns:]
             self._turn = 0
             return self._token
 
@@ -51,22 +65,40 @@ class Conversation:
         heard = d["heard"].strip()
         if not 0 < len(heard) <= HEARD_LIMIT:
             raise Problem("No entendí nada. Vuelve a hablar.", "VOICE_EMPTY")
-        token = d["session"] or self.start()
+        pid = d.get("id", 0)
+        token = d["session"] or self.start(pid)
         with self._lock:
             self._guard(token)
             turn = self._turn + 1
             context = self._context(heard)
-        answer, elapsed = self._complete(d["model"], INSTRUCTIONS, context, TOKENS)
+            # Para «repite»: lo último que dijo ALPHA, que solo vive aquí.
+            last = next((text for who, text in reversed(self._history) if who == "ALPHA"), "")
+        # Una orden reconocida se ejecuta tal cual: el modelo no decide qué se hace.
+        started = monotonic()
+        done = self._act(pid, heard, last) if self._act else None
+        if done:
+            answer, elapsed = done["answer"], int((monotonic() - started) * 1000)
+        else:
+            # La fecha y con quién habla van en las instrucciones, no en la conversación:
+            # cambian en cada turno y no son algo que haya dicho nadie.
+            system = (INSTRUCTIONS + (self._facts(pid) if self._facts and pid else "")
+                      + (self._ground(heard) if self._ground else ""))
+            answer, elapsed = self._complete(d["model"], system, context, TOKENS)
         with self._lock:
             # La sesión pudo terminar mientras el modelo pensaba: ese turno ya no vale.
             self._guard(token)
             self._turn = turn
             self._history += [("Tú", heard), ("ALPHA", answer)]
             del self._history[:-2 * self._turns]
-        return {"session": token, "turn": turn, "answer": answer, "elapsed": elapsed}
+        # Ya pasado el guardia: un turno de una sesión que terminó no se guarda. Una
+        # orden tampoco, porque su efecto ya está en el proyecto.
+        if self._keep and pid and not done:
+            self._keep(pid, heard, answer)
+        return {**(done or {}), "session": token, "turn": turn, "answer": answer,
+                "elapsed": elapsed, "kept": bool(self._keep and pid and not done)}
 
     def stop(self, token: str) -> dict:
-        """Termina la sesión y olvida el contexto. Un turno en vuelo deja de valer."""
+        """Termina la sesión. Lo hablado queda en el proyecto; el hilo en vuelo, no."""
         with self._lock:
             ended = bool(token) and token == self._token
             if ended:

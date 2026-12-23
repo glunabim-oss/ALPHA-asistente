@@ -31,7 +31,7 @@ const AlphaTalk=(()=>{
   const STAGE={transcribiendo:'al transcribir lo que dijiste',
                pensando:'al pedir la respuesta',hablando:'al leer la respuesta'};
 
-  // env: open, record, say, silence, hush, api, model, state, heard, answer, fail.
+  // env: open, record, say, silence, hush, api, model, project, state, heard, answer, fail.
   function conversation(env){
     let token='', live=false, turn=0, paused=false, wake=null;
     const valid=n=>live&&n===turn;
@@ -69,10 +69,12 @@ const AlphaTalk=(()=>{
           env.heard(heard);
           stage='pensando';
           env.state('pensando');
-          const out=await env.api('converse',{session:token,model:env.model(),heard});
+          const out=await env.api('converse',
+            {id:env.project(),session:token,model:env.model(),heard});
           if(!valid(n))return;                   // colgaron mientras pensaba
           token=out.session;
-          env.answer(out.answer);
+          await env.answer(out.answer,out);      // puede cambiar de proyecto o guardar la nota
+          if(!valid(n))return;
           stage='hablando';
           env.state('hablando');
           // No se graba mientras ALPHA habla, asi que no se responde a si mismo.

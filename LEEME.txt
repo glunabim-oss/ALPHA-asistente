@@ -28,10 +28,103 @@ lectura y vuelve a escucharte enseguida. Si algo falla a mitad, ALPHA
 dice en qué etapa fue y se queda en pausa: pulsa Reanudar para seguir.
 Cerrar ALPHA funciona en plena conversación; espera al turno en curso.
 
+ALPHA sabe en qué día vive: la fecha y la hora de este PC van en cada
+consulta, así que no se las inventa. En Equipo, "Sobre ti", puedes
+escribir tu nombre y una línea sobre ti para que deje de responderte
+como a un desconocido. Se guarda en este PC y no entra en la bitácora.
+
+Hablando también puedes pedirle cosas, no solo conversar:
+
+  "apunta que hay que revisar el VEX-03 el lunes"
+  "léeme las notas"
+  "qué apunté sobre el VEX-03" / "qué sé de Hidrotec"
+  "recuérdame llamar a Hidrotec el viernes"
+  "qué tengo pendiente"  ·  "ya hice lo del seguro"
+  "qué tengo para hoy"  ·  "qué tengo esta semana"
+  "en qué proyecto estoy" / "abre el proyecto Torre Norte"
+  "repite eso"  ·  "qué puedes hacer"
+
+En Equipo, "Que tarda ALPHA en este PC" mide, sobre lo que ya has
+usado, cuanto tarda cada operacion en esta maquina. "Copiar la
+medicion" deja un resumen listo para pegar.
+
+Lo que apuntas con "apunta que..." o /nota va a la lista de Apuntes, en
+Memoria, cada uno con su dia y se quita por separado. La caja de "Notas
+y criterios" sigue siendo tuya para escribir a mano: apuntar ya no la
+toca. Lo que ya tengas escrito ahi se queda donde esta.
+
+En Memoria, "Buscar en todo" busca en notas, actas, reuniones,
+documentos, pendientes y lo conversado de TODOS los proyectos. Ilumina
+lo buscado, dice de donde sale cada pasaje y te lleva al proyecto.
+
+En Memoria puedes arrastrar documentos al proyecto: texto (.txt, .md,
+.csv) o Word (.docx). ALPHA los lee y los tiene en cuenta al responder y
+al buscar, citandolos por su nombre. PDF todavia no: guardalo como texto
+o como .docx. El archivo original no se toca y nada sale de este PC.
+
+Un pendiente puede llevar hora: "recuerdame llamar a Hidrotec el viernes
+a las 10". ALPHA avisa cuando llega el momento, una sola vez, y tambien
+de lo que vencio mientras estaba cerrado. Mientras grabas una reunion no
+interrumpe: avisa al parar. Di "a las 3", con la "a": sin ella, "las 3
+valvulas" se guardaria para las tres.
+
+Cuando preguntas algo, ALPHA busca primero en lo que tiene guardado
+—notas, actas, reuniones, pendientes y lo hablado, de TODOS los
+proyectos— y le da al modelo los pasajes que tu pregunta toca. Debajo
+de la respuesta, "Mire N cosas que tenias guardadas" ensena en que se
+apoyo, para que puedas comprobarlo.
+
+En Memoria, "Descargar una copia" baja un zip con todo lo que ALPHA
+guarda: la base de datos y un texto que se lee sin ALPHA. Guardalo
+fuera de este PC. No se sube a ningun sitio.
+
+En Memoria, cada pendiente tiene "Cambiar" y "Quitar". Cambiar lo
+reescribe entero, con la fecha en palabras ("el viernes"). Quitar no es
+lo mismo que "Ya esta": lo dado por hecho se queda guardado, lo quitado
+desaparece. Tambien puedes borrar una reunion guardada, y cambiar el
+nombre de un proyecto o borrarlo con todo lo suyo. El ultimo proyecto
+no se puede borrar.
+
+"Guardar y empezar otra" archiva la reunion y deja el panel limpio. Las
+guardadas se ven en Memoria con su dia: se vuelven a abrir, se bajan en
+Word y las encuentra /busca. Volver a guardar una que has abierto la
+actualiza; no deja dos actas de la misma reunion.
+
+En Reuniones, "Sacar los pendientes" lee el acta y propone lo que queda
+por hacer. Propone, no apunta: nada se guarda hasta que lo marcas y
+pulsas "Apuntar lo marcado". Si algo no esta escrito en el acta, no
+sale; si falta algo, apuntalo tu.
+
+En Reuniones, "Grabar la reunion" graba en este PC y va escribiendo la
+transcripcion por tramos de dos minutos, con la hora de cada tramo. Los
+tramos se pisan medio segundo para no perder palabras, asi que alguna
+sale repetida en la costura. Avisa a los presentes antes de grabar.
+
+La nota se guarda en el proyecto abierto y la verás en Memoria, igual
+que lo que tengas pendiente, con un botón "Ya está" para cerrarlo.
+Las fechas se entienden dichas en español ("mañana", "el viernes", "el 5
+de enero", "antes del viernes"), y lo que no se entiende se guarda sin
+fecha, dicho claramente: ALPHA no se inventa un vencimiento.
+
+"Qué tengo pendiente" mira el proyecto abierto. "Qué tengo para hoy"
+mira todos y dice de cuál es cada cosa; por escrito son /hoy y /semana.
+Al abrir, ALPHA te dice lo que hay para hoy, y calla si no hay nada.
+Preguntar por lo guardado busca en las notas, las actas y lo conversado
+de todos tus proyectos, y te dice de dónde sale cada cosa. Por escrito es
+/busca VEX-03. Lo que hablas no entra en esa búsqueda, porque no se guarda.
+Borrar y cerrar no se hacen dictados, a propósito: para eso están los
+botones, y así una palabra mal oída no se lleva nada por delante.
+
 Necesita el reconocimiento de voz preparado en Equipo y una voz en
-español instalada en Windows. Lo que hablas no se guarda en el proyecto
-ni se ejecuta como orden, y la bitácora anota el turno pero no su texto.
-Para dejar un texto por escrito en el proyecto, usa Dictar y Enviar.
+español instalada en Windows.
+
+Lo que hablas SE GUARDA en el proyecto, en tu PC: aparece en el hilo del
+Asistente, lo encuentra /busca y colgar ya no lo olvida, así que una
+conversación nueva arranca sabiendo la anterior. Para borrarlo, usa
+Borrar historial en el Asistente. Las órdenes dictadas no se guardan como
+conversación, porque su efecto ya queda en las notas. La bitácora sigue
+sin anotar una palabra de lo que dices: solo el turno y cómo acabó.
+Para dejar un texto por escrito sin conversar, usa Dictar y Enviar.
 
 ACCESO DIRECTO Y ARRANQUE SIN CONSOLA
 
@@ -109,7 +202,6 @@ PRIMER INICIO
 SIN OLLAMA
 
 El signo + crea un proyecto independiente. En Asistente, prueba:
-    /ducto 1395 300 300
     /nota Revisar el caudal de VEX-03
     /notas
     /ayuda

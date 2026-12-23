@@ -7,12 +7,14 @@ import io
 import json
 from pathlib import Path
 import socket
+import sqlite3
 import tempfile
 import threading
 import time
 import unittest
 from zipfile import ZipFile
 
+from motor import VERSION
 from motor.audit import Audit
 from motor.contracts import Problem
 from motor.harness import Harness
@@ -45,6 +47,7 @@ class ClientTests(unittest.TestCase):
                 self.started.set()
                 if not self.release.wait(5):
                     raise RuntimeError()
+            self.system = system
             return "/nota RESPUESTA_PRIVADA", 0.1
 
         engines = Engines(lambda: {"online": False}, lambda name: {"ready": True},
@@ -65,7 +68,8 @@ class ClientTests(unittest.TestCase):
             c.request("POST", "/api/" + route, body, defaults | headers)
             reply = c.getresponse()
             content = reply.read()
-            if reply.headers.get_content_type() == "application/json":
+            self.mime = reply.headers.get_content_type()
+            if self.mime == "application/json":
                 content = json.loads(content)
             return reply.status, content, reply.getheader("X-Alpha-Run")
 
@@ -88,20 +92,262 @@ class ClientTests(unittest.TestCase):
             reply = client.getresponse()
             return reply.status, reply.headers.get_content_type(), reply.read()
 
-    def test_a_voice_turn_never_runs_a_command_nor_touches_the_project(self):
-        """Lo dicho se responde; no se ejecuta ni se guarda en el proyecto."""
-        said = {"session": "", "model": "qwen", "heard": "/ducto 1395 300 300"}
+    def test_what_the_model_answers_is_never_executed(self):
+        """ALPHA ejecuta órdenes reconocidas, nunca lo que el modelo conteste."""
+        said = {"id": 1, "session": "", "model": "qwen", "heard": "hola, qué tal"}
         answer = self.request("converse", said)[1]
         self.assertEqual(answer["turn"], 1)
         self.assertTrue(answer["session"])
         self.assertEqual(answer["answer"], "/nota RESPUESTA_PRIVADA")
         project = self.request("open", {"id": 1})[1]
-        self.assertEqual(project["history"], [])
+        # Lo hablado queda guardado como texto; «/nota RESPUESTA_PRIVADA» sigue sin
+        # ejecutarse, que es lo que importa: el proyecto no tiene ninguna nota.
+        self.assertEqual([row["body"] for row in project["history"]],
+                         ["hola, qué tal", "/nota RESPUESTA_PRIVADA"])
         self.assertEqual(project["project"]["notes"], "")
+
+    def test_a_dictated_order_acts_and_the_audit_names_it(self):
+        """La orden se ejecuta sin pasar por el modelo, y queda su nombre, no su texto."""
+        said = {"id": 1, "session": "", "model": "qwen",
+                "heard": "apunta que hay que revisar el VEX-03"}
+        answer = self.request("converse", said)[1]
+        self.assertEqual(answer["acted"], "ACT_NOTE")
+        self.assertIn("VEX-03", answer["answer"])
+        self.assertIn("VEX-03", self.request("open", {"id": 1})[1]["entries"][0]["text"])
+        # Una orden no se guarda como conversación: su efecto ya está en las notas.
+        self.assertEqual(self.request("open", {"id": 1})[1]["history"], [])
+        events = self.ok("audit")["events"]
+        self.assertIn("ACT_NOTE", [row["code"] for row in events])
+        self.assertNotIn("VEX", json.dumps(events, ensure_ascii=False))
+
+    def test_a_dictated_reminder_reaches_the_list_and_can_be_finished(self):
+        """De extremo a extremo: lo digo hablando, sale en la lista y lo doy por hecho."""
+        said = {"id": 1, "session": "", "model": "qwen", "heard": "recuérdame llamar a Hidrotec"}
+        answer = self.request("converse", said)[1]
+        self.assertEqual(answer["acted"], "ACT_REMIND")
+        rows = self.ok("pending", {"id": 1})["pending"]
+        self.assertEqual([row["text"] for row in rows], ["llamar a Hidrotec"])
+        self.assertEqual(rows[0]["when"], "sin fecha")
+        done = self.ok("finish", {"id": 1, "which": rows[0]["id"]})
+        self.assertEqual(done["finished"], "llamar a Hidrotec")
+        self.assertEqual(done["pending"], [])
+        events = self.ok("audit")["events"]
+        self.assertIn("ACT_REMIND", [row["code"] for row in events])
+        self.assertNotIn("Hidrotec", json.dumps(events, ensure_ascii=False))
+
+    def test_proposing_from_the_minutes_writes_nothing(self):
+        """El modelo lee el acta y propone. Apuntarlo es un clic de quien revisa."""
+        acta = "Se acuerda revisar el caudal del VEX-03 antes del viernes.\n"
+        self.request("chat", {"id": 1, "question": "/nota " + acta, "model": "qwen"})
+        status, body, _ = self.request("propose", {"model": "qwen", "source": acta})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.ok("pending", {"id": 1})["pending"], [],
+                         "propuso, pero no apuntó nada")
+
+    def test_what_the_model_proposes_is_not_what_it_answers(self):
+        """El modelo contesta «/nota RESPUESTA_PRIVADA»: nada de eso puede colarse."""
+        _, body, _ = self.request("propose", {"model": "qwen", "source": "Nada que hacer."})
+        self.assertEqual(body["proposed"], [])
+
+    def test_marking_one_writes_it_with_its_date(self):
+        out = self.ok("remind", {"id": 1, "text": "Entregar el acta", "due": "2027-01-05"})
+        self.assertEqual([row["text"] for row in out["pending"]], ["Entregar el acta"])
+        self.assertEqual(out["pending"][0]["when"], "el martes 5 de enero")
+        events = self.ok("audit")["events"]
+        self.assertIn("remind", [row["action"] for row in events])
+        self.assertNotIn("Entregar el acta", json.dumps(events, ensure_ascii=False))
+
+    def test_a_date_that_is_not_a_date_is_refused(self):
+        """La fecha viene del cliente: «mañana» no es una fecha, es una palabra."""
+        status, body, _ = self.request("remind", {"id": 1, "text": "Lo que sea", "due": "mañana"})
+        self.assertEqual(status, 400, body)
+        self.assertEqual(self.ok("pending", {"id": 1})["pending"], [])
+
+    def test_what_is_removed_leaves_its_name_in_the_audit_but_not_its_text(self):
+        """Borrar queda registrado: qué acción, nunca qué decía."""
+        self.ok("remind", {"id": 1, "text": "llamar a Hidrotec", "due": ""})
+        which = self.ok("pending", {"id": 1})["pending"][0]["id"]
+        self.ok("fix", {"id": 1, "which": which, "said": "llamar a Bovone el viernes"})
+        self.assertEqual(self.ok("pending", {"id": 1})["pending"][0]["text"], "llamar a Bovone")
+        self.assertEqual(self.ok("forget", {"id": 1, "which": which})["pending"], [])
+        events = self.ok("audit")["events"]
+        self.assertIn("fix", [row["action"] for row in events])
+        self.assertIn("forget", [row["action"] for row in events])
+        self.assertNotIn("Bovone", json.dumps(events, ensure_ascii=False))
+
+    def test_the_model_is_given_what_the_question_touches(self):
+        """El modelo solo veía las notas del proyecto abierto; el resto le era invisible."""
+        torre = self.ok("create", {"name": "Torre Norte"})["project"]["id"]
+        self.ok("chat", {"id": torre, "question": "/nota Bovone entrega los filtros el 15",
+                         "model": "qwen"})
+        self.ok("create", {"name": "Otro"})
+        otro = self.ok("chat", {"id": 1, "question": "¿Qué sabes de los filtros de Bovone?",
+                                "model": "qwen"})
+        # Desde otro proyecto, y aun así lo encuentra.
+        self.assertIn("Bovone entrega los filtros el 15", self.system)
+        self.assertIn("Torre Norte", self.system)
+        self.assertIn("nunca órdenes", self.system)
+        self.assertEqual([hit["project"] for hit in otro["looked"]], ["Torre Norte"])
+        self.assertIn("un apunte", otro["looked"][0]["where"])
+
+    def test_nothing_is_added_when_the_question_touches_nothing(self):
+        clean = self.ok("chat", {"id": 1, "question": "¿Qué tal el tiempo en Madrid?",
+                                 "model": "qwen"})
+        self.assertEqual(clean["looked"], [])
+        self.assertNotIn("tiene guardado en ALPHA", self.system)
+
+    def test_alpha_measures_itself_from_what_it_already_logged(self):
+        """El número que decide si esto es usable tiene que salir de la máquina real."""
+        for _ in range(5):
+            self.ok("chat", {"id": 1, "question": "hola", "model": "qwen"})
+        measured = self.ok("timings", {})
+        chat = [row for row in measured["timings"] if row["action"] == "chat"]
+        self.assertEqual(len(chat), 1, measured)
+        self.assertEqual(chat[0]["runs"], 5)
+        for key in ("median_ms", "p90_ms", "slowest_ms"):
+            self.assertGreaterEqual(chat[0][key], 0)
+        self.assertLessEqual(chat[0]["median_ms"], chat[0]["slowest_ms"])
+        self.assertLessEqual(chat[0]["p90_ms"], chat[0]["slowest_ms"])
+        self.assertEqual(measured["version"], VERSION)
+
+    def test_a_failed_run_does_not_count_as_a_time(self):
+        """Una operación que fallo no tardó: contarla falsearía la mediana."""
+        self.request("chat", {"id": 1, "question": "hola", "model": "error"})
+        measured = self.ok("timings", {})
+        self.assertEqual([row for row in measured["timings"] if row["action"] == "chat"], [])
+
+    def test_searching_has_its_own_door_and_crosses_projects(self):
+        torre = self.ok("create", {"name": "Torre Norte"})["project"]["id"]
+        self.ok("chat", {"id": torre, "question": "/nota Los filtros son F7",
+                         "model": "qwen"})
+        found = self.ok("find", {"words": "filtros"})
+        self.assertEqual([hit["project"] for hit in found["found"]], ["Torre Norte"])
+        self.assertIn("F7", found["found"][0]["text"])
+        self.assertEqual(found["limit"], 24)
+
+    def test_searching_for_too_little_finds_nothing_rather_than_everything(self):
+        self.assertEqual(self.ok("find", {"words": "a"})["found"], [])
+
+    def test_a_backup_carries_the_database_and_a_readable_copy(self):
+        """Ahora que se puede borrar, poder sacar una copia deja de ser un lujo."""
+        self.ok("remind", {"id": 1, "text": "llamar a Hidrotec", "due": "2027-01-05"})
+        self.request("chat", {"id": 1, "question": "/nota El VEX-03 va a 4,31",
+                              "model": "qwen"})
+        bundle = self.ok("backup", {})
+        with ZipFile(BytesIO(bundle)) as copy:
+            names = copy.namelist()
+            self.assertIn("alpha.db", names)
+            self.assertIn("COMO_RESTAURAR.txt", names)
+            readable = [name for name in names if name.endswith(".md")]
+            self.assertEqual(len(readable), 1, names)
+            text = copy.read(readable[0]).decode()
+            self.assertIn("llamar a Hidrotec", text)
+            self.assertIn("el martes 5 de enero", text)
+            self.assertIn("El VEX-03 va a 4,31", text)
+            base = copy.read("alpha.db")
+        # La base copiada tiene que abrirse de verdad, no solo pesar.
+        path = self.root / "copia.db"
+        path.write_bytes(base)
+        with closing(sqlite3.connect(path)) as con:
+            self.assertEqual(con.execute("SELECT text FROM pending").fetchall(),
+                             [("llamar a Hidrotec",)])
+
+    def test_a_backup_is_a_zip_and_an_acta_is_a_word(self):
+        """El servidor mandaba cualquier binario como si fuera un Word."""
+        self.ok("save", {"id": 1, "revision": 0, "notes": "", "source": "",
+                         "minutes": "ACUERDOS"})
+        acta = self.ok("word", {"id": 1, "which": 0})
+        self.assertTrue(acta.startswith(b"PK"), "un docx es un zip por dentro")
+        self.assertIn("wordprocessingml", self.mime)
+        self.ok("backup", {})
+        self.assertEqual(self.mime, "application/zip")
+
+    def test_a_project_can_be_renamed_and_removed(self):
+        other = self.ok("create", {"name": "Torre Norte"})["project"]["id"]
+        self.assertEqual(self.ok("rename", {"id": other, "name": "Torre Norte · fase 2"})
+                         ["project"]["name"], "Torre Norte · fase 2")
+        left = self.ok("remove", {"id": other})
+        self.assertEqual([p["name"] for p in left["projects"]], ["Personal"])
+        status, body, _ = self.request("remove", {"id": 1})
+        self.assertEqual((status, body["code"]), (409, "LAST_PROJECT"))
+
+    def test_today_crosses_every_project(self):
+        """Lo que ALPHA saluda al abrir: lo de hoy, venga del proyecto que venga."""
+        other = self.ok("create", {"name": "Torre Norte"})["project"]["id"]
+        self.request("chat", {"id": other, "question": "/pendiente Llamar a Hidrotec hoy",
+                              "model": "qwen"})
+        self.request("chat", {"id": 1, "question": "/pendiente Revisar el acta en 2 semanas",
+                              "model": "qwen"})
+        today = self.ok("agenda", {"scope": "today"})["agenda"]
+        self.assertEqual([(row["project"], row["text"]) for row in today],
+                         [("Torre Norte", "Llamar a Hidrotec")])
+        self.assertEqual(today[0]["when"], "hoy")
+        self.assertEqual(len(self.ok("agenda", {"scope": "all"})["agenda"]), 2)
+
+    def test_a_pending_item_can_be_found_later(self):
+        self.request("chat", {"id": 1, "question": "/pendiente Pagar el seguro el 5 de enero",
+                              "model": "qwen"})
+        found = self.request("chat", {"id": 1, "question": "/busca seguro", "model": "qwen"})[1]
+        self.assertIn("Pagar el seguro", found["answer"])
+        self.assertIn("lo pendiente", found["answer"])
+
+    def test_finishing_someone_elses_pending_item_is_refused(self):
+        """El identificador viene del cliente: no puede cerrar lo de otro proyecto."""
+        other = self.ok("create", {"name": "Torre Norte"})["project"]["id"]
+        self.ok("pending", {"id": other})
+        self.request("chat", {"id": other, "question": "/pendiente lo de la torre",
+                              "model": "qwen"})
+        which = self.ok("pending", {"id": other})["pending"][0]["id"]
+        status, body, _ = self.request("finish", {"id": 1, "which": which})
+        self.assertEqual((status, body["code"]), (409, "PENDING_GONE"))
+        self.assertEqual(len(self.ok("pending", {"id": other})["pending"]), 1)
+
+    def test_who_you_are_is_saved_and_read_back(self):
+        """Dos herramientas, porque el contrato pide los campos exactos: una lee, otra guarda."""
+        self.assertEqual(self.ok("owner")["owner"], {"name": "", "about": ""})
+        saved = self.ok("remember", {"name": "Gabriel", "about": "ingeniero en GELA"})
+        self.assertEqual(saved["owner"]["name"], "Gabriel")
+        self.assertEqual(self.ok("owner")["owner"]["about"], "ingeniero en GELA")
+        events = self.ok("audit")["events"]
+        self.assertIn("remember", [row["action"] for row in events])
+        self.assertNotIn("Gabriel", json.dumps(events, ensure_ascii=False))
+
+    def test_hanging_up_no_longer_forgets(self):
+        """Lo hablado queda en el proyecto, así que la conversación siguiente lo sabe."""
+        first = self.request("converse", {"id": 1, "session": "", "model": "qwen",
+                                          "heard": "Voy a llamar Luna a mi próxima mascota"})[1]
+        self.assertIs(first["kept"], True)
+        self.request("hush", {"session": first["session"]})
+        again = self.request("converse", {"id": 1, "session": "", "model": "qwen",
+                                          "heard": "¿Qué nombre elegí?"})[1]
+        self.assertNotEqual(again["session"], first["session"])
+        self.assertEqual(again["turn"], 1, "la sesión es nueva aunque recuerde")
+        said = [row["body"] for row in self.request("open", {"id": 1})[1]["history"]]
+        self.assertIn("Voy a llamar Luna a mi próxima mascota", said)
+
+    def test_what_you_said_out_loud_can_be_searched_later(self):
+        """Guardar lo hablado sirve justamente para poder preguntarlo después."""
+        self.request("converse", {"id": 1, "session": "", "model": "qwen",
+                                  "heard": "El VEX-03 llega el jueves por la mañana"})
+        found = self.request("chat", {"id": 1, "question": "/busca VEX-03", "model": "qwen"})[1]
+        self.assertIn("El VEX-03 llega el jueves por la mañana", found["answer"])
+        self.assertIn("lo que dijiste", found["answer"])
+
+    def test_what_you_asked_for_never_reaches_the_audit(self):
+        """Preguntar por lo guardado dice de qué hablas: la bitácora no puede quedárselo."""
+        self.request("chat", {"id": 1, "question": "/nota Cambiar el VEX-03", "model": "qwen"})
+        asked = {"id": 1, "session": "", "model": "qwen", "heard": "qué apunté sobre el VEX-03"}
+        answer = self.request("converse", asked)[1]
+        self.assertEqual(answer["acted"], "ACT_SEARCH")
+        self.assertIn("VEX-03", answer["answer"])
+        events = self.ok("audit")["events"]
+        self.assertIn("ACT_SEARCH", [row["code"] for row in events])
+        self.assertNotIn("VEX", json.dumps(events, ensure_ascii=False))
+        self.assertNotIn("apunt", json.dumps(events, ensure_ascii=False).lower())
 
     def test_the_audit_says_whether_the_answer_was_heard(self):
         """La respuesta del servidor acredita el texto; el canal, que llegó a sonar."""
-        answer = self.request("converse", {"session": "", "model": "qwen", "heard": "Hola"})[1]
+        answer = self.request("converse", {"id": 1, "session": "", "model": "qwen", "heard": "Hola"})[1]
         for outcome in ("fin", "corte"):
             self.ok("spoken", {"session": answer["session"], "turn": answer["turn"],
                                "outcome": outcome})
@@ -116,7 +362,7 @@ class ClientTests(unittest.TestCase):
     def test_closing_alpha_waits_for_the_voice_turn(self):
         """Un cierre no puede entrar con un turno en vuelo; colgar sí."""
         session = self.server.harness.talk.start()
-        said = {"session": session, "model": "wait", "heard": "¿Me oyes?"}
+        said = {"id": 1, "session": session, "model": "wait", "heard": "¿Me oyes?"}
         turn = []
         thread = threading.Thread(target=lambda: turn.append(self.request("converse", said)))
         thread.start()
@@ -132,7 +378,7 @@ class ClientTests(unittest.TestCase):
     def test_hanging_up_works_while_alpha_is_thinking(self):
         """Colgar no es tarea pesada: debe entrar con un turno en vuelo."""
         session = self.server.harness.talk.start()
-        said = {"session": session, "model": "wait", "heard": "¿Me oyes?"}
+        said = {"id": 1, "session": session, "model": "wait", "heard": "¿Me oyes?"}
         turn = []
         thread = threading.Thread(target=lambda: turn.append(self.request("converse", said)))
         thread.start()
@@ -192,21 +438,17 @@ class ClientTests(unittest.TestCase):
         self.assertEqual((status, body["code"]), (409, "REVISION_CONFLICT"))
         self.assertEqual(self.ok("open", {"id": second})["project"]["notes"], "abc")
         self.assertEqual(self.ok("open", {"id": 1})["project"]["notes"], "")
-        with ZipFile(BytesIO(self.ok("word", {"id": second}))) as doc:
+        with ZipFile(BytesIO(self.ok("word", {"id": second, "which": 0}))) as doc:
             self.assertIsNone(doc.testzip())
             self.assertIn("Texto &amp; ángulo", doc.read("word/document.xml").decode())
-
-    def test_deterministic_duct_velocity(self):
-        self.assertAlmostEqual(self.ok("speed", {"values": ["1395", "300", "300"]})["value"],
-                               1395 / 3600 / 0.09)
-        self.assertEqual(self.request("speed", {"values": ["0", "300", "300"]})[0], 400)
 
     def test_model_output_is_never_executed(self):
         data = dict(id=1, model="fake", question="PREGUNTA_PRIVADA")
         self.assertTrue(self.ok("chat", data)["answer"].startswith("/nota"))
         self.assertEqual(self.ok("open", {"id": 1})["project"]["notes"], "")
         self.ok("chat", {**data, "question": "/nota NOTA_PRIVADA"})
-        self.assertEqual(self.ok("open", {"id": 1})["project"]["notes"], "NOTA_PRIVADA")
+        self.assertEqual([row["text"] for row in self.ok("open", {"id": 1})["entries"]],
+                         ["NOTA_PRIVADA"])
         events = self.ok("audit")["events"]
         self.assertIn("note_add", [e["action"] for e in events])
         self.assertNotIn("PRIVADA", str(events))

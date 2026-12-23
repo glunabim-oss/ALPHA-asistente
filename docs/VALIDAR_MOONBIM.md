@@ -1,0 +1,83 @@
+# Validar en MOONBIM
+
+Media hora. El objetivo no es que todo salga bien: es **saber qué sale mal y cuánto
+tarda**. Un fallo encontrado aquí vale más que una función nueva.
+
+Todo lo de abajo se ha probado en Linux, con micrófono y modelos simulados. **Nada de
+esto se ha ejecutado nunca en Windows.**
+
+---
+
+## Antes de empezar: la copia
+
+Si ya usas ALPHA en MOONBIM y tienes cosas dentro, **saca una copia primero**, con la
+versión que ya tienes instalada:
+
+> Memoria → Copia de seguridad → Descargar una copia
+
+Guárdala fuera del PC. Esta versión cambia dónde se guardan los apuntes y añade una
+columna a la base: no debería tocar nada de lo tuyo, y hay pruebas de ello, pero la
+copia tarda diez segundos y la tranquilidad es gratis.
+
+Si es la primera vez que lo instalas, sáltate esto.
+
+## Instalar
+
+1. En GitHub, en la rama `claude/voz-acciones-1797991469`, botón **Code → Download ZIP**.
+2. Extrae el ZIP en una carpeta nueva, **vacía**.
+3. Dentro, ejecuta `INICIAR_ALPHA.cmd` (el de consola a la vista: si algo falla, se lee).
+
+Si algo falla aquí, **para y cuéntamelo**: lo demás no importa hasta que arranque.
+
+---
+
+## Los siete pasos
+
+Anota lo que pase, aunque sea «bien». Si algo se rompe, **sigue con el resto**: cuantos
+más puntos, mejor sé dónde está el problema.
+
+**1 · Arranca.** ¿Se abre la ventana? ¿Con el icono de ALPHA en la barra de tareas o con
+el del navegador? ¿Sale alguna pantalla de bienvenida de Edge? ¿Te saluda con lo de hoy?
+
+**2 · Equipo.** ¿Reconoce la RTX 3060? Pulsa **Probar Whisper** y di una frase.
+→ **Este es el número que más importa.** ¿Cuánto tarda?
+
+**3 · Habla.** Pulsa **Conversar**, di «voy a llamar Luna a mi próxima mascota», espera
+la respuesta, y pregunta «¿qué nombre elegí?». Tiene que responder «Luna».
+→ ¿Cuánto pasa entre que callas y empieza a hablar? ¿Se oye a sí mismo y se responde?
+
+**4 · Ordena.** Dictando, sin tocar nada: «apunta que los filtros del VEX-03 son F7»,
+«recuérdame llamar a Hidrotec dentro de dos minutos», «qué tengo pendiente».
+→ **Lo que más me interesa: ¿cuántas entiende a la primera?** Si una falla, dime la
+frase exacta que te transcribió.
+
+**5 · Espera dos minutos.** Tiene que avisarte del recordatorio, una sola vez.
+
+**6 · Una reunión.** Reuniones → **Grabar la reunión**. Habla cuatro o cinco minutos (la
+radio vale). Mira si la transcripción aparece por tramos **mientras** hablas o se queda
+atrás. Para, y pulsa **Generar borrador de acta**.
+→ ¿Se acumula la cola? ¿Cuánto tarda el acta?
+
+**7 · Un documento.** Memoria → arrastra un Word o un .txt que tengas. Luego pregúntale
+por algo que ponga dentro.
+
+---
+
+## Y al final, la medición
+
+Equipo → **Qué tarda ALPHA en este PC** → **Medir** → **Copiar la medición**, y me la
+pegas aquí. Eso me da los números de todo lo que hiciste, medidos por el propio ALPHA en
+tu máquina, sin cronómetro.
+
+Si el portapapeles no funciona, aparece el texto abajo para copiarlo a mano.
+
+---
+
+## Qué te pido que me cuentes
+
+1. La medición pegada.
+2. Qué se rompió, con lo que dijera el mensaje.
+3. De las órdenes del paso 4, cuántas entendió y qué entendió mal.
+4. Si la conversación hablada se sintió **usable** o lenta. Esa es tu respuesta, no un
+   número: si hay que esperar cuatro segundos a cada frase, el diseño del bucle de voz
+   está mal y hay que rehacerlo antes de seguir añadiendo nada.
