@@ -63,6 +63,40 @@ por algo que ponga dentro.
 
 ---
 
+## Lo nuevo de esta noche: cuatro pasos más
+
+Estos no estaban cuando escribí los siete de arriba. Ninguno se ha ejecutado
+nunca en Windows.
+
+**8 · Manda en el equipo.** Pon música y di, uno por uno: «sube el volumen»,
+«baja el volumen», «siguiente canción», «pausa».
+→ ¿Hace algo? ¿Cuánto sube cada «sube el volumen»: se nota, o hay que repetirlo?
+Y la que vigilo: di **«sube el volumen del VEX-03»**. Eso **no** debe tocar el
+sonido — en climatización el volumen es caudal de aire.
+
+**9 · Salir a internet.** Está **apagado**. Primero, con él apagado, pregunta «qué
+tiempo hace»: tiene que decir que está apagado y dónde se enciende. Luego, en
+**Equipo · Salir a internet**, enciéndelo y pon tu ciudad.
+→ «Qué tiempo hace», «va a llover mañana», «qué tiempo hace en Bilbao».
+→ Y «qué es un recuperador de calor»: **esa es la que no he podido probar**.
+Wikipedia me bloquea desde aquí por IP compartida, así que es la primera vez que
+esa llamada se ejecuta de verdad. Si falla, pégame lo que diga.
+
+**10 · Que vea la pantalla.** Esto pide una descarga de **6 GB**, así que es el
+último y es opcional. **Equipo · Que ALPHA vea tu pantalla** → Descargar.
+Luego abre Revit o lo que sea y di «mira la pantalla y dime qué hay».
+→ **¿Cuánto tarda?** Y lo que de verdad quiero saber: **¿acierta leyendo un
+diálogo de Windows en español?** Si no acierta con eso, la función no sirve para
+lo que la querrías, y mejor saberlo antes de darle más vueltas.
+
+**11 · Encadenar, escribiendo.** En el cuadro de texto, no hablando: **«mira la
+pantalla y apunta el error»**. Tiene que mirar, apuntar lo que vea, y decírtelo.
+→ Eso son dos pasos que no pediste uno a uno. Es lo más «agente» que hay hoy, y
+**escribiendo funciona, hablando todavía no** (está explicado en
+`docs/AGENTE.md`, con el motivo: el tiempo).
+
+---
+
 ## Y al final, la medición
 
 Equipo → **Qué tarda ALPHA en este PC** → **Medir** → **Copiar la medición**, y me la
@@ -74,6 +108,17 @@ Si el portapapeles no funciona, aparece el texto abajo para copiarlo a mano.
 ---
 
 ## Qué te pido que me cuentes
+
+De todo lo anterior, si solo te da tiempo a tres cosas:
+
+1. **Cuántas órdenes dictadas entiende a la primera** (pasos 4 y 8), con la frase
+   exacta que te transcribió cuando falle.
+2. **Si la conversación hablada se siente usable** (paso 3). Eso no sale de
+   ningún número y es tuyo: si hay que esperar cuatro segundos por frase, el
+   bucle de voz está mal diseñado y hay que rehacerlo antes de añadir nada más.
+3. **Si Wikipedia contesta** (paso 9). Es la única llamada del proyecto que
+   nunca se ha ejecutado.
+
 
 1. La medición pegada.
 2. Qué se rompió, con lo que dijera el mensaje.
