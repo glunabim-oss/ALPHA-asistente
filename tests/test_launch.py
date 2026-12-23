@@ -112,3 +112,30 @@ class CannotOpenTests(unittest.TestCase):
                     open_thing(Thing("Revit", "programa", "r.lnk"))
         self.assertEqual(caught.exception.code, "OPEN_FAILED")
         self.assertIn("Revit", str(caught.exception))
+
+
+class ComputeTests(unittest.TestCase):
+    """Qué formato de número admite la tarjeta. Preguntarlo en vez de
+    suponerlo: pedir float16 a una tarjeta que no lo hace revienta al
+    transcribir, no al cargar, que es donde cuesta entender por qué.
+    Idea tomada de OpenJarvis (Apache 2.0), citado en NOTICE."""
+
+    def ask(self, allowed, wanted="float16"):
+        from motor import audio
+        fake = mock.Mock(get_supported_compute_types=lambda device: allowed)
+        with mock.patch.dict("sys.modules", {"ctranslate2": fake}):
+            return audio.kind("cuda", wanted)
+
+    def test_what_the_card_admits_is_used(self):
+        self.assertEqual(self.ask({"float16", "float32"}), "float16")
+
+    def test_an_old_card_gets_what_it_can_do(self):
+        self.assertEqual(self.ask({"float32", "int8"}), "float32")
+
+    def test_without_the_library_it_keeps_what_was_asked(self):
+        from motor import audio
+        with mock.patch.dict("sys.modules", {"ctranslate2": None}):
+            self.assertEqual(audio.kind("cuda", "float16"), "float16")
+
+    def test_a_card_that_admits_nothing_known_keeps_what_was_asked(self):
+        self.assertEqual(self.ask({"raro"}), "float16")

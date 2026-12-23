@@ -1,0 +1,35 @@
+ALPHA
+Copyright 2026 GELA Engineering Lab
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+----------------------------------------------------------------------
+
+ALPHA usa, sin incluirlos, programas de terceros que se instalan en el PC
+del usuario y conservan sus propias licencias:
+
+  Ollama                https://ollama.com            MIT
+  faster-whisper        https://github.com/SYSTRAN/faster-whisper   MIT
+  CTranslate2           https://github.com/OpenNMT/CTranslate2      MIT
+  Bibliotecas CUDA de NVIDIA (cuDNN, cuBLAS, nvrtc), instaladas por
+  ACTIVAR_GRAFICA.cmd bajo los terminos de licencia de NVIDIA.
+
+La voz de lectura es la que Windows ya trae instalada. El modelo de
+lenguaje lo elige el usuario y se descarga con Ollama.
+
+----------------------------------------------------------------------
+
+ALPHA toma ideas de OpenJarvis (https://github.com/open-jarvis/OpenJarvis),
+licenciado bajo Apache License 2.0, desarrollado en Hazy Research y el
+Scaling Intelligence Lab de la Universidad de Stanford.
+
+  Copyright The OpenJarvis Authors and contributors.
+  Articulo: «OpenJarvis: Personal AI, On Personal Devices», arXiv:2605.17172.
+
+Lo tomado hasta hoy, adaptado y no copiado literalmente:
+
+  - Preguntar a ctranslate2 que formatos de numero admite el dispositivo,
+    en vez de suponer float16 (motor/audio.py, funcion kind).
+
+ALPHA es un proyecto independiente y no esta afiliado ni respaldado por los
+autores de OpenJarvis ni por la Universidad de Stanford.

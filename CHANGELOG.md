@@ -46,6 +46,8 @@ Correcciones propuestas sobre 0.1.1-rc2, aún sin número de versión propio:
 
 ## 0.1.1-rc2 · 22 de diciembre de 2026
 
+- ALPHA se publica bajo Apache 2.0, con LICENSE y NOTICE. Hasta ahora no tenía licencia declarada, así que nadie sabía qué podía hacer con él, ni ALPHA podía tomar nada prestado.
+- Whisper le pregunta a la tarjeta qué formatos de número admite en vez de suponerlo. Idea tomada de OpenJarvis, citada en NOTICE.
 - ALPHA abre cosas del PC: «abre Revit», «abre la carpeta de Torre Norte», «abre aemet.es». Es lo primero que hace fuera de su propia base de datos.
 - Cada proyecto puede tener su carpeta en el disco, comprobada al guardarla.
 - Se corrigió un fallo de inicio del diagnóstico de Windows al buscar nvidia-smi.exe. Faltaba importar pathlib en rc1.

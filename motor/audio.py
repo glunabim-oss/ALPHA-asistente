@@ -75,6 +75,28 @@ def open_cuda_libraries():
     return found
 
 
+def kind(device: str, wanted: str) -> str:
+    """Que formato de numero admite esta tarjeta.
+
+    Preguntarlo en vez de suponerlo. Una 3060 hace float16; una tarjeta vieja
+    no, y pedirselo revienta al transcribir, no al cargar el modelo, que es
+    donde cuesta entender por que. Idea tomada de OpenJarvis (Apache 2.0),
+    citado en NOTICE.
+    """
+    try:
+        import ctranslate2
+        allowed = set(ctranslate2.get_supported_compute_types(device))
+    except Exception:
+        return wanted
+    if wanted in allowed:
+        return wanted
+    for other in ("float16", "int8_float16", "float32", "int8_float32", "int8", "int16"):
+        if other in allowed:
+            print("ALPHA_COMPUTE", other, file=sys.stderr, flush=True)
+            return other
+    return wanted
+
+
 def main():
     setup = sys.argv[1:] == ["--preparar"]
     dictate = sys.argv[1:] == ["--dictar"]
@@ -116,8 +138,10 @@ def main():
         # tumbar el proceso entero, no lanzar una excepcion. Por eso lo decide
         # quien puede ver el codigo de salida.
         engine = WhisperModel(str(model), local_files_only=True,
-                              **({"device": "cuda", "compute_type": "float16"} if cuda
-                                 else {"device": "cpu", "compute_type": "int8", "cpu_threads": 4}))
+                              **({"device": "cuda", "compute_type": kind("cuda", "float16")}
+                                 if cuda else
+                                 {"device": "cpu", "compute_type": kind("cpu", "int8"),
+                                  "cpu_threads": 4}))
         if setup:
             (model / "listo").write_text("small CPU int8", encoding="utf-8")
             return 0
