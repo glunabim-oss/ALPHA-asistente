@@ -5,7 +5,7 @@ los pasajes y dice de dónde salen, para que la respuesta se pueda contrastar.
 """
 import unicodedata
 
-from .pending import spoken
+from .pending import spoken, told
 
 HITS = 5            # cuántos pasajes se devuelven como mucho
 TURNS = 600         # cuántos turnos recientes se miran, por proyecto
@@ -88,6 +88,12 @@ class Memory:
             for project in con.execute("SELECT id,name,notes,minutes FROM workspaces ORDER BY id"):
                 for field, where in (("notes", "las notas"), ("minutes", "el acta")):
                     found += self._hits(project[field], wanted, project["name"], where, "")
+                # Las reuniones guardadas también se buscan: para eso se guardan.
+                for row in con.execute("SELECT title,source,minutes,held FROM meetings "
+                                       "WHERE project=? ORDER BY id DESC", (project["id"],)):
+                    for field in ("minutes", "source"):
+                        found += self._hits(row[field], wanted, project["name"],
+                                            f"la reunión «{row['title']}»", told(row["held"]))
                 for row in con.execute("SELECT text,due FROM pending WHERE project=? AND done=''"
                                        " ORDER BY due='' , due, id", (project["id"],)):
                     # La fecha se dice como se habla: un «2026-12-25» leído en voz alta

@@ -326,7 +326,7 @@ class ClientTests(unittest.TestCase):
         self.assertEqual((status, body["code"]), (409, "REVISION_CONFLICT"))
         self.assertEqual(self.ok("open", {"id": second})["project"]["notes"], "abc")
         self.assertEqual(self.ok("open", {"id": 1})["project"]["notes"], "")
-        with ZipFile(BytesIO(self.ok("word", {"id": second}))) as doc:
+        with ZipFile(BytesIO(self.ok("word", {"id": second, "which": 0}))) as doc:
             self.assertIsNone(doc.testzip())
             self.assertIn("Texto &amp; ángulo", doc.read("word/document.xml").decode())
 

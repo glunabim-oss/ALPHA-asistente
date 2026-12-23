@@ -111,6 +111,34 @@ function greet(name,rows){
     +(late?(late===1?', y una pasada de fecha':', y '+late+' pasadas de fecha'):'')
     +'.   Las ves en Memoria.',false,0);
 }
+function meetingsView(rows){
+  $('meetingsInfo').textContent=rows.length
+    ?(rows.length===1?'Una reunión guardada en este proyecto.':rows.length+' reuniones guardadas en este proyecto.')
+    :'Todavía no has guardado ninguna reunión en este proyecto.';
+  $('meetingsList').replaceChildren(...rows.map(row=>{
+    const li=document.createElement('li');
+    const what=document.createElement('span');
+    what.textContent=row.title;
+    const when=document.createElement('time');
+    when.textContent=row.day;
+    const open=document.createElement('button');
+    open.textContent='Ver';
+    open.onclick=()=>task('Abriendo la reunión…',async()=>{
+      const kept=(await api('meeting',{id:current.id,which:row.id})).meeting;
+      page('meeting');
+      $('source').value=kept.source;$('minutes').value=kept.minutes;edit();
+      proposalView([]);openMeeting=kept.id;openMeetingTitle=kept.title;
+      return `«${kept.title}», de ${kept.day}. Si la cambias, «Guardar» la actualiza.`;
+    });
+    const docx=document.createElement('button');
+    docx.textContent='Word';
+    docx.onclick=()=>task('Preparando Word…',async()=>{
+      saveBlob(await api('word',{id:current.id,which:row.id}),filename('Acta','docx'));
+    });
+    li.append(what,when,open,docx);
+    return li;
+  }));
+}
 function pendingView(rows){
   if(!$('pendingList'))return;
   $('pendingList').replaceChildren(...rows.map(row=>{
@@ -142,6 +170,7 @@ function show(data){
     unload();$('query').value='';$('responseTime').textContent='';
     window.speechSynthesis?.cancel();
   }
+  if(current && current.id!==data.project.id){openMeeting=0;openMeetingTitle=''}
   current=data.project;dirty=saved=0;
   $('projects').replaceChildren(...data.projects.map(p=>new Option(p.name,p.id)));
   $('projects').value=current.id;$('projectName').textContent=current.name;
@@ -149,6 +178,7 @@ function show(data){
   $('welcome').hidden=false;$('thread').replaceChildren();lastAnswer='';
   for(let x of data.history)message(x.speaker,x.body,x.stamp);
   pendingView(data.pending||[]);
+  meetingsView(data.meetings||[]);
   $('saveState').textContent='Guardado en este PC';
 }
 $('projects').onchange=()=>{
@@ -459,6 +489,7 @@ $('keep').onclick=()=>task('Apuntando…',async()=>{
 /* Grabar una reunion. El reparto en tramos vive en meeting.js; aqui estan el
    microfono y la pantalla. El audio no sale de este PC. */
 let meeting=null, meetMic=null, carry=null, flight=null, meetClock=null;
+let openMeeting=0, openMeetingTitle='';   // la reunión guardada abierta en el panel, si la hay
 
 async function openMeetingMic(){
   if(!audioReady())throw Error('Falta preparar el reconocimiento de voz en Equipo. [VOICE_SETUP]');
@@ -728,12 +759,20 @@ $('make').onclick=()=>{
   });
 };
 $('clearMeeting').onclick=()=>{
-  if(!confirm('Se borrarán el acta y la transcripción de este proyecto. ¿Ya descargaste lo que necesitas?'))return;
-  task('Preparando reunión…',async()=>{unload();$('source').value='';$('minutes').value='';
-    proposalView([]);edit();await flush()});
+  if(!$('source').value.trim()&&!$('minutes').value.trim()){notice('No hay ninguna reunión abierta.');return}
+  const title=prompt('¿Cómo se llama esta reunión? Déjalo vacío y se llamará por su primera línea.',
+    openMeeting?openMeetingTitle:'');
+  if(title===null)return;
+  const which=openMeeting;
+  task(which?'Guardando los cambios…':'Guardando la reunión…',async()=>{
+    await flush();
+    const out=await api('keep',{id:current.id,title,which});
+    openMeeting=0;openMeetingTitle='';unload();show(out);proposalView([]);
+    return which?'Actualizada en Memoria.':'Guardada en Memoria. Puedes empezar otra.';
+  });
 };
 $('export').onclick=()=>task('Preparando Word…',async()=>{
-  saveBlob(await api('word',{id:current.id}),filename('Acta','docx'));
+  saveBlob(await api('word',{id:current.id,which:0}),filename('Acta','docx'));
 });
 // Colgar deja el turno deshaciendose unos instantes: cerrar espera a que acabe.
 async function quitWhenFree(patience=40000){

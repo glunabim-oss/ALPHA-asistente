@@ -61,7 +61,13 @@ def registry(app: Assistant, audit: Audit, talk: Conversation):
         "clear": Tool(pid, lambda d, _: projects.clear(d["id"])),
         "save": Tool(pid + (("revision", int), ("source", str), ("minutes", str), ("notes", str)),
                      lambda d, _: projects.save(d)),
-        "word": Tool(pid, lambda d, _: app.export(d["id"])),
+        "word": Tool(pid + (("which", int),), lambda d, _: app.export(d["id"], d["which"])),
+        # Guardar la reunión abierta y volver a abrir una guardada: antes empezar otra
+        # borraba la anterior, y lo que no se hubiera descargado se perdía.
+        "keep": Tool(pid + (("title", str), ("which", int)),
+                     lambda d, _: projects.keep_meeting(d["id"], d["title"], d["which"])),
+        "meeting": Tool(pid + (("which", int),),
+                        lambda d, _: projects.meeting(d["id"], d["which"])),
         "pending": Tool(pid, lambda d, _: projects.pending(d["id"])),
         "agenda": Tool((("scope", str),), lambda d, _: projects.agenda(d["scope"])),
         # Proponer y apuntar son dos herramientas a propósito: lo que el modelo saca

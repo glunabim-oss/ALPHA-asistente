@@ -44,6 +44,11 @@ Hablando también puedes pedirle cosas, no solo conversar:
   "en qué proyecto estoy" / "abre el proyecto Torre Norte"
   "repite eso"  ·  "qué puedes hacer"
 
+"Guardar y empezar otra" archiva la reunion y deja el panel limpio. Las
+guardadas se ven en Memoria con su dia: se vuelven a abrir, se bajan en
+Word y las encuentra /busca. Volver a guardar una que has abierto la
+actualiza; no deja dos actas de la misma reunion.
+
 En Reuniones, "Sacar los pendientes" lee el acta y propone lo que queda
 por hacer. Propone, no apunta: nada se guarda hasta que lo marcas y
 pulsas "Apuntar lo marcado". Si algo no esta escrito en el acta, no

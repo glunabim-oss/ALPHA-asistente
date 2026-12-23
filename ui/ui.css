@@ -79,3 +79,9 @@ dialog::backdrop{background:#030812b8}dialog h3{margin-bottom:25px}dialog .toolb
 #proposedList input{width:auto;margin:0}
 #proposedList span{flex:1}
 #proposedList time{color:var(--dim);font-size:13px}
+
+#meetingsList{list-style:none;margin:0;padding:0}
+#meetingsList li{display:flex;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid var(--line)}
+#meetingsList li:last-child{border-bottom:0}
+#meetingsList li span{flex:1}
+#meetingsList time{color:var(--dim);font-size:13px}

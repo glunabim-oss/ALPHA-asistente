@@ -27,7 +27,13 @@ class Assistant:
         self.engines = engines
         self.memory = Memory(projects)
 
-    def export(self, pid):
+    def export(self, pid, which=0):
+        """El Word de la reunión abierta, o el de una guardada."""
+        if which:
+            kept = self.projects.meeting(pid, which)["meeting"]
+            if not kept["minutes"].strip():
+                raise Problem("Esa reunión no tiene acta, solo transcripción.")
+            return word(kept["title"], kept["minutes"])
         project = self.projects.open(pid)["project"]
         if not project["minutes"].strip():
             raise Problem("Escribe o genera un acta primero.")

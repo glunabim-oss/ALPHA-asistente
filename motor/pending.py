@@ -127,6 +127,25 @@ def key_words(said: str) -> list[str]:
     return [word for word in said.lower().split() if word not in FILLER and len(word) > 1]
 
 
+def told(stamp: str, today: date | None = None) -> str:
+    """Un día que ya pasó, dicho como se dice: «hoy», «ayer», «el lunes 21».
+
+    spoken() es para lo que vence; esto es para lo que ocurrió, y confundirlos daba
+    «vencido desde» hablando de una reunión que ya se celebró.
+    """
+    today = today or date.today()
+    try:
+        when = date.fromisoformat(str(stamp)[:10])
+    except ValueError:
+        return ""
+    gap = (today - when).days
+    if gap == 0:
+        return "hoy"
+    if gap == 1:
+        return "ayer"
+    return f"el {DAYS[when.weekday()]} {when.day} de {MONTHS[when.month - 1]}"
+
+
 def horizon(scope: str, today: date | None = None):
     """Hasta qué día mira cada pregunta. None es «todo», sin fecha incluida.
 

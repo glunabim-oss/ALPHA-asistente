@@ -6,8 +6,10 @@ import sqlite3
 
 from .contracts import Problem
 from .context import ABOUT_LIMIT, NAME_LIMIT
-from .pending import TEXT_LIMIT as PENDING_LIMIT, horizon, spoken
+from .pending import TEXT_LIMIT as PENDING_LIMIT, horizon, spoken, told
 from .memory import said
+
+TITLE_LIMIT = 80
 
 
 class Projects:
@@ -41,6 +43,12 @@ class Projects:
                 text TEXT NOT NULL, due TEXT NOT NULL DEFAULT '',
                 done TEXT NOT NULL DEFAULT '', created TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS pending_project ON pending(project,done);
+            CREATE TABLE IF NOT EXISTS meetings(
+                id INTEGER PRIMARY KEY,
+                project INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
+                title TEXT NOT NULL, source TEXT NOT NULL DEFAULT '',
+                minutes TEXT NOT NULL DEFAULT '', held TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS meetings_project ON meetings(project,id);
             CREATE TABLE IF NOT EXISTS settings(
                 key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
             INSERT OR IGNORE INTO workspaces(id, name) VALUES(1,'Personal');
@@ -63,7 +71,8 @@ class Projects:
     def _workspace(self, con, pid):
         projects = con.execute("SELECT id,name FROM workspaces ORDER BY id")
         return {"projects": [dict(row) for row in projects], "project": self._project(con, pid),
-                "history": self._history(con, pid), "pending": self._pending(con, pid)}
+                "history": self._history(con, pid), "pending": self._pending(con, pid),
+                "meetings": self._meetings(con, pid)}
 
     def add_pending(self, pid, text, when=""):
         """Apunta algo por hacer. La fecha solo si se dijo: aquí no se adivina ninguna."""
@@ -215,6 +224,80 @@ class Projects:
                 raise Problem("Cambios en otra ventana. Copia tus textos antes de recargar.",
                               "REVISION_CONFLICT", 409)
             return {"revision": data["revision"] + 1}
+
+    def keep_meeting(self, pid, title="", which=0):
+        """Guarda la reunión abierta y deja el proyecto listo para la siguiente.
+
+        Antes, empezar otra reunión borraba la anterior tras un aviso: si no habías
+        descargado el Word, se perdía. Guardarlas es lo que convierte las reuniones en
+        memoria y no en un borrador de usar y tirar.
+        """
+        with self.connection() as con:
+            project = self._project(con, pid)
+            if not (project["source"].strip() or project["minutes"].strip()):
+                raise Problem("No hay ninguna reunión abierta que guardar.", "NO_MEETING")
+            title = " ".join(str(title).split())[:TITLE_LIMIT]
+            if which and not title:
+                # Actualizar sin escribir nombre conserva el que tenía: recalcularlo
+                # renombraba la reunión a la primera línea de su acta.
+                kept = con.execute("SELECT title FROM meetings WHERE id=? AND project=?",
+                                   (which, pid)).fetchone()
+                title = kept["title"] if kept else ""
+            title = title or self._called(project)
+            if which:
+                # Reabrir una guardada y volver a guardarla la actualiza. Dejar dos
+                # actas de la misma reunión es memoria que miente.
+                changed = con.execute(
+                    "UPDATE meetings SET title=?,source=?,minutes=? WHERE id=? AND project=?",
+                    (title, project["source"], project["minutes"], which, pid))
+                if not changed.rowcount:
+                    raise Problem("Esa reunión ya no está.", "MEETING_GONE", 409)
+            else:
+                con.execute("INSERT INTO meetings(project,title,source,minutes,held) "
+                            "VALUES(?,?,?,?,?)",
+                            (pid, title, project["source"], project["minutes"],
+                             datetime.now().isoformat(timespec="seconds")))
+            con.execute("UPDATE workspaces SET source='',minutes='',revision=revision+1 "
+                        "WHERE id=?", (pid,))
+            return self._workspace(con, pid)
+
+    @staticmethod
+    def _called(project):
+        """Sin título, la reunión se llama por su primera línea con algo que decir.
+
+        Saltándose los encabezados, que son los que primero aparecen: una reunión
+        llamada «ACUERDOS» no se distingue de la siguiente.
+        """
+        for line in (project["minutes"] or project["source"]).splitlines():
+            line = " ".join(line.split())
+            if line.startswith("[") and "]" in line:
+                line = line.split("]", 1)[1].strip()
+            if len(line) > 3 and line != line.upper():
+                return line[:TITLE_LIMIT]
+        return "Reunión sin título"
+
+    def meetings(self, pid):
+        with self.connection() as con:
+            self._project(con, pid)
+            return {"meetings": self._meetings(con, pid)}
+
+    @staticmethod
+    def _meetings(con, pid):
+        return [{"id": row["id"], "title": row["title"], "held": row["held"],
+                 "day": told(row["held"])}
+                for row in con.execute(
+                    "SELECT id,title,held FROM meetings WHERE project=? ORDER BY id DESC",
+                    (pid,))]
+
+    def meeting(self, pid, which):
+        """Devuelve una reunión guardada, para volver a verla o exportarla."""
+        with self.connection() as con:
+            self._project(con, pid)
+            row = con.execute("SELECT id,title,source,minutes,held FROM meetings "
+                              "WHERE id=? AND project=?", (which, pid)).fetchone()
+            if row is None:
+                raise Problem("Esa reunión ya no está.", "MEETING_GONE", 409)
+            return {"meeting": dict(row, day=told(row["held"]))}
 
     def add_note(self, pid, text):
         """Añade una nota sin guardar la conversación. La voz apunta, no transcribe."""

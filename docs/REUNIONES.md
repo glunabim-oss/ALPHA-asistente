@@ -35,6 +35,25 @@ pone al día cuando se para. Nada se descarta por ir con retraso.
   de dar la reunión por transcrita.
 - Un tramo en el que nadie habló no escribe una línea en blanco.
 
+## Las reuniones se quedan
+
+Hasta ahora solo cabía **una** reunión por proyecto: empezar otra borraba la anterior
+tras un aviso, y si no habías descargado el Word, se perdía. Ahora **Guardar y empezar
+otra** la archiva y deja el panel limpio para la siguiente.
+
+Las guardadas se ven en **Memoria · Reuniones guardadas**, con el día en que fueron. De
+cada una: **Ver**, que la vuelve a abrir en el panel, y **Word**, que descarga su acta.
+Y `/busca` las mira también, diciendo de qué reunión sale cada pasaje: para eso se
+guardan.
+
+Dos detalles que importan:
+
+- **Volver a guardar una reunión abierta la actualiza, no la duplica.** Dos actas de la
+  misma reunión son memoria que miente. Si al actualizar no escribes nombre, conserva el
+  que tenía.
+- **Sin nombre, se llama por su primera línea con algo que decir**, saltándose los
+  encabezados: dos reuniones llamadas «ACUERDOS» no se distinguen.
+
 ## Los pendientes que el acta deja escritos
 
 **Sacar los pendientes** lee el acta y propone lo que queda por hacer. Lo importante
