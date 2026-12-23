@@ -12,12 +12,14 @@ echo   Tarda un par de minutos: carga el oido y la voz de verdad.
 echo.
 pause
 
-set "VENV=%LOCALAPPDATA%\GELA\ALPHA\entorno"
-set "PY=%VENV%\Scripts\python.exe"
-if not exist "%PY%" set "PY=python"
+rem El mismo Python con el que arranca ALPHA. Antes esto buscaba un venv que
+rem no existe y caia en "python" a secas, que en Windows suele abrir la tienda
+rem de Microsoft: habria dado doce fallos por el motivo equivocado.
+call "%~dp0motor\python.cmd"
+if errorlevel 1 goto fail
 
 echo.
-"%PY%" -I -m motor.selftest
+"%ALPHAPY%" -E -s -B -u -m motor.selftest
 set CODIGO=%ERRORLEVEL%
 
 echo.
@@ -32,3 +34,11 @@ if "%CODIGO%"=="0" (
 echo   ---------------------------------------------------------------
 echo.
 pause
+exit /b %CODIGO%
+
+:fail
+echo.
+echo   No se ha encontrado Python. Ejecuta antes INICIAR_ALPHA.cmd.
+echo.
+pause
+exit /b 1

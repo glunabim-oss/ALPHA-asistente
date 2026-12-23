@@ -70,3 +70,46 @@ class ShippedTests(unittest.TestCase):
         cmd = (ROOT / "ACTIVAR_VOZ_NATURAL.cmd").read_text(encoding="ascii")
         self.assertIn("torch==!TORCH!+%%I", cmd)
         self.assertNotRegex(cmd, r"torch==!TORCH!\s", "pide el número a secas")
+
+    def test_no_launcher_calls_plain_python(self):
+        """«python» a secas no arranca en Windows: abre la tienda de Microsoft.
+
+        COMPROBAR_TODO.cmd buscaba un venv que no existe y caía justo en eso.
+        Habría dado doce fallos por el motivo equivocado, en la herramienta que
+        existe precisamente para no tener que adivinar.
+
+        Hay dos Python legítimos y cada uno tiene su sitio: el del sistema, que
+        encuentra motor\\python.cmd y deja en %ALPHAPY%, y el del entorno de voz,
+        donde viven Whisper y el motor de habla. Lo que no vale es ninguno de
+        los dos.
+
+        Se mira la PRIMERA palabra de cada línea, que es lo que se ejecuta.
+        Buscar «python» en todo el texto daba falsos positivos: la palabra
+        dentro de un mensaje, y «%ALPHAPY:python.exe=pythonw.exe%», que es una
+        sustitución de variable.
+        """
+        from pathlib import Path
+        root = Path(__file__).resolve().parent.parent
+        malos = ("python", "python.exe", "python3", "py")
+        for cmd in sorted(list(root.glob("*.cmd")) + list((root / "motor").glob("*.cmd"))):
+            for line in cmd.read_bytes().decode("ascii", "replace").splitlines():
+                words = line.strip().split()
+                if not words:
+                    continue
+                first = words[0].lower().strip('"')
+                if first in ("call", "start", "if", "for", "rem", "echo"):
+                    continue                  # No es la orden: es su envoltorio.
+                self.assertNotIn(first, malos,
+                                 "%s ejecuta «%s» sin ruta: %s"
+                                 % (cmd.name, first, line.strip()[:60]))
+
+    def test_the_launchers_are_readable_on_a_windows_console(self):
+        """Sin tildes ni eñes: la consola de Windows no las pinta bien."""
+        from pathlib import Path
+        root = Path(__file__).resolve().parent.parent
+        for cmd in sorted(list(root.glob("*.cmd")) + list((root / "motor").glob("*.cmd"))):
+            raw = cmd.read_bytes()
+            self.assertTrue(all(byte < 128 for byte in raw),
+                            "%s tiene caracteres que la consola no pinta" % cmd.name)
+            self.assertEqual(raw.count(b"\r\n"), raw.count(b"\n"),
+                             "%s tiene finales de linea de Unix" % cmd.name)
