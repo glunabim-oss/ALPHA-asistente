@@ -165,3 +165,31 @@ distingue dos problemas que se parecen pero no se arreglan igual:
 
 El número que importa es **las palabras por segundo**. Por debajo de 10, una conversación
 hablada no fluye por mucho que se afine el resto.
+
+## Cómo de suelta habla
+
+`motor/local.py` tiene ahora tres temperaturas, una por cada cosa que hace el
+modelo:
+
+| | valor | por qué |
+|---|---|---|
+| `HEAT_TALK` | 0,7 | conversar |
+| `HEAT_TOOLS` | 0,35 | elegir herramienta y contestar en la misma vuelta |
+| `HEAT_LOOK` | 0,1 | leer una pantalla |
+
+**Ninguno está medido en MOONBIM.** El 0,18 que había antes venía de la entrega
+original, cuando ALPHA era un cuaderno que recitaba datos; para conversar es muy
+bajo, y a esa temperatura un asistente contesta siempre igual. 0,7 es el rango
+normal para conversar, no un número que yo haya visto funcionar con Qwen aquí.
+
+Qué mirar, hablando:
+
+- **Si repite la misma frase** o suena plano, súbelo: 0,8.
+- **Si se inventa datos** —una fecha, un caudal, un nombre de proveedor—,
+  bájalo: 0,5. Inventar un dato es mucho peor que sonar plano.
+- **Si se salta pasos o pide herramientas mal**, baja `HEAT_TOOLS` a 0,2. Una
+  llamada mal formada se descarta entera, así que se nota en que ALPHA dice que
+  hizo algo menos de lo que pediste.
+
+Se cambian a mano en `motor/local.py`; no hay ajuste en pantalla todavía,
+precisamente porque el número bueno no se sabe.

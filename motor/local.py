@@ -144,6 +144,25 @@ def engine_state():
     return state
 
 
+# Cuanto se suelta el modelo, por para que es la llamada. El 0.18 venia de la
+# entrega original, cuando ALPHA era un cuaderno que recitaba datos: para leer
+# una fecha en voz alta no quieres imaginacion. Para conversar es muy bajo, y un
+# asistente a 0.18 contesta siempre igual y suena a maquina. Nadie lo decidio
+# para conversar: se heredo.
+#
+# Lo que SI esta decidido:
+#   - Mirar una pantalla va casi en cero: leer un dialogo no se improvisa.
+#   - Elegir herramienta va bajo: una llamada mal formada se descarta entera, y
+#     mas imaginacion ahi es mas pasos tirados.
+#   - Conversar va suelto, que es para lo que sirve.
+#
+# NO esta medido en MOONBIM. Es el rango normal para cada cosa, no un numero
+# que yo haya visto funcionar con Qwen en su PC.
+HEAT_TALK = 0.7            # Conversar.
+HEAT_TOOLS = 0.35          # Elegir herramienta y contestar en la misma vuelta.
+HEAT_LOOK = 0.1            # Leer una pantalla.
+
+
 def run_tools(model, messages, tools, tokens=700):
     """Una vuelta del bucle de agente: o pide una herramienta, o contesta.
 
@@ -155,7 +174,8 @@ def run_tools(model, messages, tools, tokens=700):
     start = time.monotonic()
     res = ask_server("chat", {
         "model": model, "stream": False, "think": False, "keep_alive": "30m",
-        "options": {"num_ctx": 8192, "num_predict": tokens, "temperature": 0.2},
+        "options": {"num_ctx": 8192, "num_predict": tokens,
+                    "temperature": HEAT_TOOLS},
         "messages": messages, "tools": tools,
     }, timeout=240)
     LAST.clear()
@@ -181,7 +201,8 @@ def run_model(model, system, prompt, tokens=950):
         "model": model, "stream": False, "think": False, "keep_alive": "30m",
         # 4096 se quedaba corto con 12 turnos mas el prompt mas los pasajes:
         # lo mas viejo se caia en silencio y ALPHA parecia olvidadiza.
-        "options": {"num_ctx": 8192, "num_predict": tokens, "temperature": 0.18},
+        "options": {"num_ctx": 8192, "num_predict": tokens,
+                    "temperature": HEAT_TALK},
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
     }, timeout=240)
     LAST.clear()
@@ -207,7 +228,8 @@ def look_at(image: bytes, asked: str, tokens=500):
     start = time.monotonic()
     res = ask_server("chat", {
         "model": EYES, "stream": False, "think": False, "keep_alive": "10m",
-        "options": {"num_ctx": 8192, "num_predict": tokens, "temperature": 0.1},
+        "options": {"num_ctx": 8192, "num_predict": tokens,
+                    "temperature": HEAT_LOOK},
         "messages": [{"role": "user", "content": asked,
                       "images": [base64.b64encode(image).decode("ascii")]}],
     }, timeout=240)

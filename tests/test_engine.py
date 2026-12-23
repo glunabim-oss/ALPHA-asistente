@@ -236,3 +236,58 @@ class EyesInstalledTests(unittest.TestCase):
         with self._tags("qwen3:8b", local.EYES):
             self.assertTrue(local.eyes_here(),
                             "con el modelo puesto, mirar la pantalla no puede negarse")
+
+
+class HeatTests(unittest.TestCase):
+    """Cuánto se suelta el modelo, según para qué es la llamada.
+
+    El 0.18 venía de la entrega original, cuando ALPHA era un cuaderno que
+    recitaba datos. Para conversar es muy bajo: a esa temperatura un asistente
+    contesta siempre igual, y eso es parte de lo que hace que suene a máquina.
+    Nadie lo decidió para conversar; se heredó.
+    """
+
+    def _options(self, call):
+        from motor import local
+        visto = {}
+
+        def fake(route, payload, timeout=0):
+            visto.update(payload)
+            return {"message": {"content": "listo"}, "response": "listo",
+                    "total_duration": 1_000_000_000}
+
+        old_ask, old_avail = local.ask_server, local.available
+        local.ask_server = fake
+        local.available = lambda: ("qwen3:8b",)
+        try:
+            call()
+        finally:
+            local.ask_server, local.available = old_ask, old_avail
+        return visto.get("options", {})
+
+    def test_talking_is_loose_enough_to_sound_human(self):
+        from motor import local
+        got = self._options(lambda: local.run_model("qwen3:8b", "eres ALPHA", "hola"))
+        self.assertGreaterEqual(got["temperature"], 0.5,
+                                "a esta temperatura contesta siempre igual")
+
+    def test_reading_a_screen_is_not_improvised(self):
+        from motor import local
+        self.assertLessEqual(local.HEAT_LOOK, 0.2,
+                             "leer un diálogo de Windows no se imagina")
+
+    def test_choosing_a_tool_stays_reliable(self):
+        from motor import local
+        # Una llamada mal formada se descarta entera: más imaginación aquí son
+        # más pasos tirados.
+        self.assertLess(local.HEAT_TOOLS, local.HEAT_TALK)
+        self.assertLessEqual(local.HEAT_TOOLS, 0.5)
+
+    def test_every_call_says_how_loose_it_is(self):
+        from motor import local
+        # Sin esto, una llamada nueva hereda el valor de al lado sin querer,
+        # que es exactamente como el 0.18 acabó en el bucle de agente.
+        from pathlib import Path
+        source = Path(local.__file__).read_text(encoding="utf-8")
+        self.assertNotIn('"temperature": 0', source,
+                         "hay una temperatura escrita a pelo en vez de con su nombre")
