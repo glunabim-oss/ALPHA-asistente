@@ -11,6 +11,7 @@ from motor.projects import Projects
 from motor.server import LocalServer
 from motor.services import Assistant, Engines
 from motor.voice import ROOT, probe_voice, transcribe
+from motor.window import close_with_window, minimize_console, open_window
 
 
 def main():
@@ -22,11 +23,20 @@ def main():
         print("No borres los datos. Consulta la seccion de recuperacion en LEEME.txt.")
         return 1
     assistant = Assistant(Projects(ROOT), engines)
-    with LocalServer(Harness(assistant, audit)) as server:
+    harness = Harness(assistant, audit)
+    with LocalServer(harness) as server:
         print(f"ALPHA {VERSION} / GELA Engineering Lab")
-        print("Deja esta ventana abierta mientras usas ALPHA. Cierra con Ctrl+C.")
-        print("Si no se abre el navegador, pega esta direccion privada en este PC:\n" + server.link)
-        threading.Timer(0.5, lambda: webbrowser.open(server.link, new=1)).start()
+        window = open_window(server.link, ROOT / "ventana")
+        if window is None:
+            print("Deja esta ventana abierta mientras usas ALPHA. Cierra con Ctrl+C.")
+            print("Si no se abre el navegador, pega esta direccion privada en este PC:\n" + server.link)
+            threading.Timer(0.5, lambda: webbrowser.open(server.link, new=1)).start()
+        else:
+            print("ALPHA se abrio en su propia ventana. Al cerrarla termina el servicio.")
+            print("Esta consola queda minimizada para el diagnostico. Cierra con Ctrl+C.")
+            threading.Thread(target=close_with_window, args=(window, server, harness),
+                             daemon=True).start()
+            minimize_console()
         try:
             server.serve_forever()
         except KeyboardInterrupt:

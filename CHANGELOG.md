@@ -10,6 +10,7 @@ Correcciones propuestas sobre 0.1.1-rc2, aún sin número de versión propio:
 - Cerrar la ventana a mitad de una operación ya no escribe un seguimiento de Python en la consola.
 - El navegador que no admite grabación muestra su propio código MIC_UNSUPPORTED.
 - Las comprobaciones se ejecutan también en GitHub, con revisión de nombres sin usar ni definir.
+- ALPHA se abre en su propia ventana de Windows, con perfil de navegador separado, consola minimizada y cierre del servicio al cerrar la ventana. Sin Edge ni Chrome se mantiene la pestaña del navegador predeterminado.
 
 ## 0.1.1-rc2 · 22 de diciembre de 2026
 

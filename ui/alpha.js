@@ -397,11 +397,11 @@ $('addResult').onclick=()=>task('Actualizando memoria…',async()=>{
 $('quit').onclick=()=>task('Cerrando…',async()=>{
   window.speechSynthesis?.cancel();await api('quit');
   document.body.replaceChildren();const h=document.createElement('h3');
-  h.textContent='ALPHA se cerró. Puedes cerrar esta pestaña.';document.body.append(h);
+  h.textContent='ALPHA se cerró. Ya puedes cerrar esta ventana.';document.body.append(h);
 });
 window.addEventListener('beforeunload',e=>{if(dirty!==saved||blocked){e.preventDefault();e.returnValue=''}});
 async function start(){
-  if(!secret){notice('Abre INICIAR_ALPHA.cmd y usa la pestaña nueva.',true,0);return}
+  if(!secret){notice('Abre INICIAR_ALPHA.cmd y usa la ventana que aparece.',true,0);return}
   busy(true,'Abriendo tus proyectos…');
   try{
     show(await api('open',{id:1}));await refresh();busy(false);
